@@ -23,8 +23,11 @@ IceSignal has four goals:
 - **Hard fork.** IceSignal stops tracking upstream and restructures freely.
 - **Fork point.** The fork is taken from upstream's most recent commit on the day development starts.
 - **Name.** IceSignal is the final name; the IceRSS brand kit is renamed.
-- **License.** AGPL-3.0, with upstream's MIT notices kept.
+- **License.** AGPL-3.0-or-later, with upstream's MIT notices kept.
 - **First-release sources beyond RSS:** Atom and JSON Feed; YouTube, Reddit and GitHub; Mastodon and Bluesky; web page changes.
+- **Delivery.** Discord in the first release; ntfy/Gotify, Matrix and Apprise in a later wave.
+- **Production deployment.** The all-in-one app image.
+- **Cutover.** IceRSS has no customizations, so there is nothing to carry over.
 
 **Fork readiness.** Nothing has to be written from scratch for the fork to work. At today's candidate fork point, every service and the control panel install and build on their own. Four things the code still gets from upstream need to be brought into the repository or repointed (chapter 4). A fork-audit tool in the repository re-checks all of this on fork day (chapter 3).
 
@@ -32,9 +35,10 @@ IceSignal has four goals:
 
 - The fork strategy changed from the recommended overlay fork to a hard fork. The upstream-sync branch, weekly sync workflow and seams register are gone.
 - New chapters: *The fork point* (chapter 3) and *Fork readiness* (chapter 4).
-- The license, name and first-release sources are now decisions rather than options.
+- The license, name, first-release sources, delivery destinations and deployment target are now decisions rather than options.
+- All open questions from the first edition are answered; the only one left is settled on fork day.
 - Branding now names the Glacier palette and IceSuite theme style as the parent look.
-- New-protocol planning is reorganized around the first-release list.
+- New-protocol planning is reorganized around the first-release list, and a section on delivery destinations is added.
 - Proofread throughout; personal details removed from the byline.
 
 # What we're working with
@@ -63,10 +67,10 @@ IceSignal forks from upstream's most recent commit on `main` on the day developm
 - **A large branch is likely to land first.** `platform-source` is 14 commits ahead of `main`, touches about 190 files and was still getting commits on 28 November. It is the source of `@monitorss/contracts` 0.4.1, already on npm. If it merges before fork day, IceSignal inherits it:
   - **A private package.** It adds `@synzen/platform-adapters` as an optional dependency. The package isn't on public npm and has no public repository. Upstream's code describes it as absent from open-source builds and leaves the feature inert without it. The audit confirmed all five services still build without it.
   - **A private registry setting.** New `.npmrc` files in `backend-api` and `feed-requests` send every `@synzen` package to GitHub Packages using upstream's token. IceSignal would remove them once `discord-rest` is vendored.
-  - **A platform-provider hook.** This is a way to fetch some sites through dedicated adapters instead of a plain HTTP fetch. It overlaps with IceSignal's new-sources goal, so on fork day decide whether IceSignal's adapters use this hook or replace it.
+  - **A platform-provider hook.** This is a way to fetch some sites through dedicated adapters instead of a plain HTTP fetch. It overlaps with IceSignal's new-sources goal. Decided: if the hook is in upstream `main` on fork day, evaluate it then against IceSignal's adapter contract and either build on it or remove it.
   - **Hosted-service billing.** Premium feeds and a metered rollout for platform feeds. These belong to upstream's paid service and stay switched off when self-hosted.
   - **Four new settings:** `BACKEND_API_MAINTENANCE_INTERVAL_MS`, `BACKEND_API_PLATFORM_FEED_URL_SYNC_ENABLED`, `BACKEND_API_PREMIUM_FEEDS_MIN_REFRESH_RATE_SECONDS` and `FEED_REQUESTS_PLATFORM_RESPONSE_FRESHNESS_SECONDS`.
-  - **A possible Reddit regression.** A commit titled "Remove reddit oauth" moves Reddit's signed-in fetching onto the platform layer. Since 28 November, a platform URL with no adapter falls back to normal fetching, so Reddit feeds should keep working, but a self-hosted install may lose fetching through a Reddit login. This hasn't been confirmed, and it matters because Reddit is on IceSignal's first-release list.
+  - **A possible Reddit regression.** A commit titled "Remove reddit oauth" moves Reddit's signed-in fetching onto the platform layer. Since 28 November, a platform URL with no adapter falls back to normal fetching, so Reddit feeds should keep working, but a self-hosted install may lose fetching through a Reddit login. This hasn't been confirmed. It doesn't affect the cutover, because no IceRSS feed uses a Reddit login, but it matters for IceSignal's own Reddit adapter in the first release.
 
 ## The fork-audit tool
 
@@ -86,7 +90,7 @@ The first report, for `b008573`, is in `docs/fork-audit/2026-11-28-b00857357.md`
 ## On fork day
 
 1. Run `node tools/fork-audit/fork-audit.mjs --build`. It compares against `b008573` by default.
-2. Settle anything new it reports, in particular the platform-provider decision and the Reddit check if `platform-source` has merged.
+2. Settle anything new it reports. If `platform-source` has merged, evaluate the platform-provider hook and decide whether to build on it or remove it.
 3. Record the fork commit and date in `NOTICE`, the README's upstream credit and IceSignal's first ADR.
 4. Rebase the planning branch onto the fork commit. It adds new files and three lines to `.gitignore`, so the rebase is mechanical.
 
@@ -105,7 +109,7 @@ Nothing has to be written from scratch. At `b008573`, all five services and the 
 | **Shared packages come from npm in image builds.** `@monitorss/contracts` and `@monitorss/logger` exist in `packages/`, but each Docker build sees only its own service folder and downloads them from npm. | Local development uses the in-repo copies and images use upstream's. Once IceSignal changes contracts, services built as images will disagree with each other, and nothing will flag it. | Build images from the repository root so they use `packages/`. Rename the scope (for example `@icesignal/*`) at the same time, so nothing can resolve to upstream's packages by accident. |
 | **The Discord delivery library lives outside the repository.** Both Discord services use `@synzen/discord-rest` 0.7.0-beta.17. | The public repository's default branch (`master`) stopped at 0.6.27 in June 2022. The source of the version in use is on its `dev` branch. | Copy the `dev` branch into `packages/discord-rest`. It is MIT-licensed and about 1,500 lines; its notice joins the others under `LICENSES/`. |
 | **Release workflow uses upstream's image names.** `release.yml` hard-codes `synzen/monitorss-*`. | Releases from IceSignal's repository would fail. | Point it at IceSignal's registry. |
-| **Compose pulls upstream's images.** `docker-compose.yml` pulls `ghcr.io/synzen/monitorss-*`. | A production install would run upstream's code, not IceSignal's. | Point it at `ghcr.io/stealthx3/icesignal-*`. The main image workflow already publishes under the repository's own account. |
+| **Compose pulls upstream's images.** `docker-compose.yml` pulls `ghcr.io/synzen/monitorss-*`. | A production install would run upstream's code, not IceSignal's. | Point it at IceSignal's own image (chapter 5). The main image workflow already publishes under the repository's own account. |
 
 ## Smaller fixes
 
@@ -134,31 +138,31 @@ Upstream's hosted-service code doesn't run on a self-hosted install, because eac
 - **A devcontainer.** A fresh lab VM is one command away from a running development stack.
 - **Release hygiene.** Conventional commits, release-please for versioning, and Renovate for dependency updates.
 
-## Deployment tiers
+## Deployment
 
-Three tiers, adopted in order.
+**Decided: production runs the all-in-one app image.** All Node services run in one container under s6-overlay, which leaves about five containers: the app plus MongoDB, Postgres, Redis and RabbitMQ. This is the usual shape for self-hosted apps and the biggest simplicity gain over today's 13 containers.
 
-**Tier 1: one compose file with profiles.**
+The image and its compose file include:
 
-- Healthchecks on every service.
-- Migrations run as dependencies with `condition: service_completed_successfully`.
-- An init container that generates secrets on first run.
-- A `.env` cut down to about five required values: bot token, client ID, client secret, domain, and the contact email for the user-agent string.
-- Images published to `ghcr.io/stealthx3/icesignal-*`.
+- healthchecks for the app and every datastore;
+- database migrations run by the app at startup, before its services start, instead of as separate one-shot containers;
+- secrets generated on first run instead of shipped in `.env.example`;
+- a `.env` cut down to about five required values: bot token, client ID, client secret, domain, and the contact email for the user-agent string;
+- publication as `ghcr.io/stealthx3/icesignal`.
 
-**Tier 2: an all-in-one app image.** All Node services run in one container under s6-overlay, leaving about five containers: the app plus MongoDB, Postgres, Redis and RabbitMQ. This is the usual shape for self-hosted apps and the biggest simplicity gain.
+**Development keeps separate containers.** The dev compose file still runs each service on its own, so one service can be restarted or debugged without the rest. Both setups build from the same multi-stage Dockerfiles.
 
-**Tier 3 (optional, later).** Podman Quadlet units or a Helm chart, if IceSuite moves off plain Docker Compose.
+**Later, if needed:** Podman Quadlet units or a Helm chart, if IceSuite moves off plain Docker Compose.
 
 # License and credit
 
 **The change is allowed.** The MIT license permits distributing a derivative work under the GPL family, provided the original MIT copyright and permission notice is kept for upstream's code.
 
-**Decided: AGPL-3.0.** IceSignal is a network service, and the AGPL requires anyone who runs a modified version as a service to offer that version's source to its users. It also matches Nextcloud and RomM elsewhere in the suite. One detail is still open: whether the SPDX identifier is `AGPL-3.0-only` or `AGPL-3.0-or-later` (see Open questions).
+**Decided: AGPL-3.0-or-later.** IceSignal is a network service, and the AGPL requires anyone who runs a modified version as a service to offer that version's source to its users. It also matches Nextcloud and RomM elsewhere in the suite. The *or later* form lets future versions of the AGPL apply without a relicense.
 
 ## File layout
 
-- **`LICENSE`:** the AGPL-3.0 text.
+- **`LICENSE`:** the AGPL-3.0 text; new files carry `SPDX-License-Identifier: AGPL-3.0-or-later`.
 - **`LICENSES/`:** upstream's MIT notices, preserved verbatim. The root notice reads "Copyright (c) 2023" with no holder named, and `packages/logger` carries "Copyright (c) 2021 MonitoRSS". The vendored `discord-rest` package adds its own notice.
 - **`NOTICE` and a README section:** credit to synzen and the MonitoRSS project, with the fork commit and date.
 - **SPDX headers** following the REUSE specification, so tooling can check the mixed licensing.
@@ -191,9 +195,9 @@ AGPL code can't flow back to MIT-licensed upstream on its own. The IceSignal mai
 - Keycloak OIDC as an optional control-panel login (Discord sign-in has to stay, because it grants the Discord server permissions);
 - a bot presence and user-agent string of `IceSignal/x.y`.
 
-**Cutover.** Run IceSignal against a copy of the IceRSS databases in a lab VM, compare deliveries, then switch over.
+**Cutover.** IceRSS runs MonitoRSS with no customizations, and none of its feeds use a Reddit login, so nothing has to be carried over. Run IceSignal against a copy of the IceRSS databases in a lab VM, compare deliveries, then switch over.
 
-# New sources
+# New sources and destinations
 
 ## The architecture change
 
@@ -239,6 +243,18 @@ If upstream's platform-provider hook is in the fork, decide on fork day whether 
 | **Bridges** | Inbound email to feed (newsletters); a generic incoming webhook endpoint |
 | **IceSuite-native** | New items in IceFin, IceRom and IceTome |
 
+## Delivery destinations
+
+**Decided:** the first release delivers to Discord only. A later wave adds three destinations:
+
+| Destination | What it reaches |
+|---|---|
+| **ntfy / Gotify** | Self-hosted push notifications to phones and desktops |
+| **Matrix** | Rooms on a Matrix homeserver |
+| **Apprise** | One adapter covering dozens of services, including email, Telegram and Slack |
+
+Upstream already isolates Discord in `delivery/discord/`, which is the branching point ADR-008 set up for other platforms. Each new destination becomes a sibling folder with its own payload builder, sending and error handling. Templates and filters stay shared, and each connection on a feed picks its destination. Message formatting currently assumes Discord embeds, so the first non-Discord destination includes a plain-text and Markdown rendering of each article.
+
 # Building features
 
 **Adapters are the main extension point.** Adding a source means adding one folder with a config schema, an adapter and test fixtures. A contract test harness runs every adapter in CI, with no pipeline edits.
@@ -258,16 +274,18 @@ If upstream's platform-provider hook is in the fork, decide on fork day whether 
 | 2026-11-27 | IceSignal is a hard fork of MonitoRSS, not an overlay fork that tracks upstream. |
 | 2026-11-28 | The fork point is upstream's most recent commit on the day development starts. |
 | 2026-11-28 | IceSignal is the final name; the IceRSS brand kit is renamed. |
-| 2026-11-28 | The license is AGPL-3.0, with upstream's MIT notices kept. |
+| 2026-11-28 | The license is AGPL-3.0-or-later, with upstream's MIT notices kept. |
 | 2026-11-28 | First-release sources beyond RSS: Atom and JSON Feed; YouTube, Reddit and GitHub; Mastodon and Bluesky; web page changes. |
+| 2026-11-28 | IceRSS has no customizations and no feeds that use a Reddit login; nothing is carried over at cutover. |
+| 2026-11-28 | The first release delivers to Discord only; ntfy/Gotify, Matrix and Apprise follow in a later wave. |
+| 2026-11-28 | Production runs the all-in-one app image. |
+| 2026-11-28 | If upstream's platform-provider hook is in `main` on fork day, it is evaluated then, and IceSignal either builds on it or removes it. |
 
-# Open questions
+# Open items
 
-1. **How customized is the current IceRSS deployment?** Stock MonitoRSS with branding, or code changes to carry over? Does it use Reddit feeds that depend on a Reddit login?
-2. **`AGPL-3.0-only` or `AGPL-3.0-or-later`?** The *or later* form lets future AGPL versions apply and matches common practice for self-hosted projects.
-3. **Delivery beyond Discord?** Upstream's delivery layer is already split by platform, so Matrix, ntfy or Apprise destinations could be added later.
-4. **Which deployment tier for production:** one compose file (Tier 1) or the all-in-one image (Tier 2)?
-5. **The platform-provider hook (if `platform-source` merges before fork day):** build IceSignal's adapters on it, or remove it?
+No planning questions are open. One decision is made on fork day:
+
+- **The platform-provider hook,** if `platform-source` has merged into upstream `main`: build IceSignal's adapters on it, or remove it (chapter 3).
 
 # Sources
 
