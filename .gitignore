@@ -152,6 +152,9 @@ skills-lock.json
 !docs/
 docs/*
 !docs/adr
+# IceSignal planning docs
+!docs/development-plan.md
+!docs/fork-audit
 
 discover.ps1
 prune.ps1

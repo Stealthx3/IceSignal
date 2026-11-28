@@ -1,0 +1,360 @@
+{
+  "upstream": "https://github.com/synzen/MonitoRSS",
+  "ranAt": "2026-11-28T13:50:09.716Z",
+  "target": {
+    "sha": "b00857357305fc64455f59c915a26686dea869a2",
+    "short": "b00857357",
+    "date": "2026-11-13T19:10:43-05:00",
+    "subject": "Improve delivery logging clarity (#521)"
+  },
+  "baseline": "b00857357305fc64455f59c915a26686dea869a2",
+  "changes": {
+    "known": true,
+    "count": 0,
+    "log": [],
+    "filesChanged": 0,
+    "byArea": {},
+    "watched": []
+  },
+  "settings": {
+    "added": [],
+    "removed": []
+  },
+  "dependencies": [
+    {
+      "manifest": "services/backend-api/package.json",
+      "name": "@monitorss/contracts",
+      "range": "^0.4.0",
+      "kind": "dependencies",
+      "lock": {
+        "version": "0.4.0",
+        "resolved": "https://registry.npmjs.org/@monitorss/contracts/-/contracts-0.4.0.tgz",
+        "link": false
+      }
+    },
+    {
+      "manifest": "services/backend-api/package.json",
+      "name": "@monitorss/logger",
+      "range": "^1.2.0",
+      "kind": "dependencies",
+      "lock": {
+        "version": "1.2.0",
+        "resolved": "https://registry.npmjs.org/@monitorss/logger/-/logger-1.2.0.tgz",
+        "link": false
+      }
+    },
+    {
+      "manifest": "services/bot-presence/package.json",
+      "name": "@monitorss/logger",
+      "range": "^1.2.0",
+      "kind": "dependencies",
+      "lock": {
+        "version": "1.2.0",
+        "resolved": "https://registry.npmjs.org/@monitorss/logger/-/logger-1.2.0.tgz",
+        "link": false
+      }
+    },
+    {
+      "manifest": "services/discord-rest-listener/package.json",
+      "name": "@monitorss/logger",
+      "range": "^1.2.0",
+      "kind": "dependencies",
+      "lock": {
+        "version": "1.2.0",
+        "resolved": "https://registry.npmjs.org/@monitorss/logger/-/logger-1.2.0.tgz",
+        "link": false
+      }
+    },
+    {
+      "manifest": "services/discord-rest-listener/package.json",
+      "name": "@synzen/discord-rest",
+      "range": "^0.7.0-beta.17",
+      "kind": "dependencies",
+      "lock": {
+        "version": "0.7.0-beta.17",
+        "resolved": "https://registry.npmjs.org/@synzen/discord-rest/-/discord-rest-0.7.0-beta.17.tgz",
+        "link": false
+      }
+    },
+    {
+      "manifest": "services/feed-requests/package.json",
+      "name": "@monitorss/contracts",
+      "range": "^0.4.0",
+      "kind": "dependencies",
+      "lock": {
+        "version": "0.4.0",
+        "resolved": "https://registry.npmjs.org/@monitorss/contracts/-/contracts-0.4.0.tgz",
+        "link": false
+      }
+    },
+    {
+      "manifest": "services/feed-requests/package.json",
+      "name": "@monitorss/logger",
+      "range": "^1.2.0",
+      "kind": "dependencies",
+      "lock": {
+        "version": "1.2.0",
+        "resolved": "https://registry.npmjs.org/@monitorss/logger/-/logger-1.2.0.tgz",
+        "link": false
+      }
+    },
+    {
+      "manifest": "services/user-feeds-next/package.json",
+      "name": "@monitorss/contracts",
+      "range": "^0.4.0",
+      "kind": "dependencies",
+      "lock": {
+        "version": "0.4.0",
+        "resolved": "https://registry.npmjs.org/@monitorss/contracts/-/contracts-0.4.0.tgz",
+        "link": false
+      }
+    },
+    {
+      "manifest": "services/user-feeds-next/package.json",
+      "name": "@monitorss/logger",
+      "range": "^1.2.0",
+      "kind": "dependencies",
+      "lock": {
+        "version": "1.2.0",
+        "resolved": "https://registry.npmjs.org/@monitorss/logger/-/logger-1.2.0.tgz",
+        "link": false
+      }
+    },
+    {
+      "manifest": "services/user-feeds-next/package.json",
+      "name": "@synzen/discord-rest",
+      "range": "0.7.0-beta.17",
+      "kind": "dependencies",
+      "lock": {
+        "version": "0.7.0-beta.17",
+        "resolved": "https://registry.npmjs.org/@synzen/discord-rest/-/discord-rest-0.7.0-beta.17.tgz",
+        "link": false
+      }
+    }
+  ],
+  "workspaces": {
+    "@monitorss/contracts": {
+      "path": "packages/contracts",
+      "version": "0.4.0"
+    },
+    "@monitorss/logger": {
+      "path": "packages/logger",
+      "version": "1.2.0"
+    }
+  },
+  "npm": {
+    "@monitorss/contracts": {
+      "published": true,
+      "latest": "0.4.1",
+      "license": "MIT",
+      "repository": "https://github.com/synzen/MonitoRSS"
+    },
+    "@monitorss/logger": {
+      "published": true,
+      "latest": "1.2.0",
+      "license": "MIT",
+      "repository": "https://github.com/MonitoRSS/typescript-template"
+    },
+    "@synzen/discord-rest": {
+      "published": true,
+      "latest": "0.7.0-beta.17",
+      "license": "MIT",
+      "repository": "https://github.com/synzen/discord-rest"
+    }
+  },
+  "sources": {
+    "@synzen/discord-rest": {
+      "checked": true,
+      "defaultBranch": "master",
+      "branches": [
+        {
+          "branch": "origin",
+          "date": "2022-06-13",
+          "version": "0.6.27"
+        },
+        {
+          "branch": "dev",
+          "date": "2026-10-21",
+          "version": "0.7.0-beta.17"
+        },
+        {
+          "branch": "feat/discordjs-rest",
+          "date": "2026-10-21",
+          "version": "0.7.0-beta.17"
+        },
+        {
+          "branch": "master",
+          "date": "2022-06-13",
+          "version": "0.6.27"
+        }
+      ],
+      "matching": [
+        {
+          "branch": "dev",
+          "date": "2026-10-21",
+          "version": "0.7.0-beta.17"
+        },
+        {
+          "branch": "feat/discordjs-rest",
+          "date": "2026-10-21",
+          "version": "0.7.0-beta.17"
+        }
+      ]
+    }
+  },
+  "images": [
+    ".github/workflows/release.yml:24:            image: synzen/monitorss-user-feeds",
+    ".github/workflows/release.yml:29:            image: synzen/monitorss-feed-requests",
+    ".github/workflows/release.yml:34:            image: synzen/monitorss-monolith",
+    ".github/workflows/release.yml:39:            image: synzen/monitorss-bot-presence",
+    ".github/workflows/release.yml:44:            image: synzen/monitorss-discord-rest-listener",
+    "docker-compose.yml:18:    image: ghcr.io/synzen/monitorss-bot-presence:${MONITORSS_VERSION:-7}",
+    "docker-compose.yml:46:    image: ghcr.io/synzen/monitorss-discord-rest-listener:${MONITORSS_VERSION:-7}",
+    "docker-compose.yml:56:    image: ghcr.io/synzen/monitorss-feed-requests:${MONITORSS_VERSION:-7}",
+    "docker-compose.yml:66:    image: ghcr.io/synzen/monitorss-feed-requests:${MONITORSS_VERSION:-7}",
+    "docker-compose.yml:76:    image: ghcr.io/synzen/monitorss-user-feeds:${MONITORSS_VERSION:-7}",
+    "docker-compose.yml:85:    image: ghcr.io/synzen/monitorss-user-feeds:${MONITORSS_VERSION:-7}",
+    "docker-compose.yml:95:    image: ghcr.io/synzen/monitorss-monolith:${MONITORSS_VERSION:-7}",
+    "docker-compose.yml:102:    image: ghcr.io/synzen/monitorss-monolith:${MONITORSS_VERSION:-7}"
+  ],
+  "registries": [],
+  "hosts": {
+    "monitorss.xyz": {
+      "files": 32,
+      "occurrences": 98
+    }
+  },
+  "branches": [
+    {
+      "branch": "platform-source",
+      "date": "2026-11-28",
+      "ahead": 14,
+      "files": 189,
+      "contracts": "0.4.1",
+      "newOwned": [
+        "@synzen/platform-adapters"
+      ]
+    }
+  ],
+  "build": {
+    "nodeVersion": "v22.23.4",
+    "results": [
+      {
+        "service": "backend-api",
+        "dockerNode": "24",
+        "steps": [
+          {
+            "label": "install",
+            "ok": true,
+            "tail": ""
+          },
+          {
+            "label": "build",
+            "ok": true,
+            "tail": ""
+          },
+          {
+            "label": "client install",
+            "ok": true,
+            "tail": ""
+          },
+          {
+            "label": "client build",
+            "ok": true,
+            "tail": ""
+          }
+        ]
+      },
+      {
+        "service": "bot-presence",
+        "dockerNode": "24",
+        "steps": [
+          {
+            "label": "install",
+            "ok": true,
+            "tail": ""
+          },
+          {
+            "label": "build",
+            "ok": true,
+            "tail": ""
+          }
+        ]
+      },
+      {
+        "service": "discord-rest-listener",
+        "dockerNode": "24",
+        "steps": [
+          {
+            "label": "install",
+            "ok": true,
+            "tail": ""
+          },
+          {
+            "label": "build",
+            "ok": true,
+            "tail": ""
+          }
+        ]
+      },
+      {
+        "service": "feed-requests",
+        "dockerNode": "24",
+        "steps": [
+          {
+            "label": "install",
+            "ok": true,
+            "tail": ""
+          },
+          {
+            "label": "build",
+            "ok": true,
+            "tail": ""
+          }
+        ]
+      },
+      {
+        "service": "user-feeds-next",
+        "dockerNode": "24",
+        "steps": [
+          {
+            "label": "install",
+            "ok": true,
+            "tail": ""
+          },
+          {
+            "label": "build",
+            "ok": true,
+            "tail": ""
+          }
+        ]
+      }
+    ]
+  },
+  "findings": [
+    {
+      "level": "ACTION",
+      "text": "`@monitorss/contracts` is in the repo at `packages/contracts` (version 0.4.0), but services/backend-api, services/feed-requests, services/user-feeds-next install it from npm (0.4.0). Image builds will not see changes made in `packages/contracts`."
+    },
+    {
+      "level": "INFO",
+      "text": "`@monitorss/contracts`: npm latest is 0.4.1, the repo has 0.4.0. Upstream has published from another branch."
+    },
+    {
+      "level": "ACTION",
+      "text": "`@monitorss/logger` is in the repo at `packages/logger` (version 1.2.0), but services/backend-api, services/bot-presence, services/discord-rest-listener, services/feed-requests, services/user-feeds-next install it from npm (1.2.0). Image builds will not see changes made in `packages/logger`."
+    },
+    {
+      "level": "ACTION",
+      "text": "`@synzen/discord-rest` 0.7.0-beta.17 has no source in this repo. It is MIT-licensed; its source is on branch `dev`, `feat/discordjs-rest` of https://github.com/synzen/discord-rest (not the default branch `master`). Vendor it into `packages/`."
+    },
+    {
+      "level": "ACTION",
+      "text": "13 line(s) reference upstream images under `synzen/`; repoint them to the IceSignal registry."
+    },
+    {
+      "level": "INFO",
+      "text": "Upstream branch `platform-source` (2026-11-28) is 14 commit(s) ahead of the fork point, touching 189 files. It adds `@synzen/platform-adapters`. Decide whether to wait for it."
+    }
+  ]
+}
