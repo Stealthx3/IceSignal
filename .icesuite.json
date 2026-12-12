@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "devkit": "1.0.0",
+  "project": { "name": "icesignal", "title": "IceSignal", "repo": "Stealthx3/IceSignal", "kind": "service" },
+  "plugins": { "icesuite-forkkit": "1.0.0" },
+  "fork": {
+    "upstream": "synzen/MonitoRSS",
+    "kind": "hard",
+    "track": "main",
+    "forkPoint": "b00857357305fc64455f59c915a26686dea869a2",
+    "branches": { "work": "main" },
+    "watch": { "paths": ["services/", "packages/"], "topics": ["security", "feed parsing", "delivery"] }
+  }
+}

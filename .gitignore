@@ -16,6 +16,7 @@
 !.gitattributes
 !.github
 !.gitignore
+!.icesuite.json
 !.gitkeep
 !.mailmap
 !.nycrc
