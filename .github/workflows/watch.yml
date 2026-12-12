@@ -1,0 +1,12 @@
+# IceSignal is a hard fork of MonitoRSS: it merges nothing from upstream. Each week icesuite-forkkit's watch
+# reports what MonitoRSS changed since the fork point (or the last report) in the paths and topics listed in
+# .icesuite.json, as one standing issue. Port what is worth taking by hand.
+name: watch
+on:
+  schedule:
+    - cron: "23 7 * * 1"
+  workflow_dispatch:
+jobs:
+  watch:
+    uses: Stealthx3/icesuite-forkkit/.github/workflows/fork-watch.yml@v1.0.0
+    permissions: { contents: read, issues: write }
