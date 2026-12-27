@@ -1,6 +1,6 @@
 # The platform-provider hook: build on it or remove it
 
-- **Status:** proposed, waiting on the owner (the development plan lists this decision as theirs)
+- **Status:** accepted: option C, "keep the seam" (owner, 27 Dec 2026, in the coordinating session; sitting-queue row 83)
 - **Date:** 2026-12-27
 - **Fork point:** upstream `main` at `b373a89` (26 Dec 2026)
 - **Plan reference:** *The fork point*, chapter 3, and *New sources and destinations*, chapter 8, of `docs/development-plan.md`
@@ -77,6 +77,8 @@ Why: it keeps the work upstream did on the safe, well-tested part (fetch policy,
 - IceSignal's first ADR (adapter contract) and the JSON Feed adapter.
 - Nothing in the fork-readiness items: root-context builds, vendoring `discord-rest`, and repointing the release workflow and Compose file don't depend on it. The private package stays optional, and all five services build without it (fork-day audit).
 
-## Until the owner decides
+## Decision
 
-Nothing changes. The hook stays inert, as upstream ships it without the package.
+**Option C** (owner, 27 Dec 2026). Keep the fetch seam behind an in-repo registry chosen by source kind, widen the adapter's return type to Articles, and remove the private package, the billing flags, the Reddit-only branch and ADR-012's out-of-repo rule.
+
+The work belongs to the plan's adapter chapter and comes after the four fork-readiness items. IceSignal's first ADR records the adapter contract and supersedes ADR-012. Until then, the hook stays inert, as upstream ships it without the package.
