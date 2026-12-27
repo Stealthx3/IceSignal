@@ -1,14 +1,10 @@
 name: Docker images
 
+# IceSignal: images are not published on pushes to main. Upstream's push trigger
+# published ghcr.io/<repo>-* images from every merge; the fork-readiness work
+# decides how IceSignal publishes. Pull requests still build without pushing.
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - "services/**"
-      - ".github/workflows/docker-images.yml"
-      - ".github/workflows/multi-platform-image.yml"
   pull_request:
     branches:
       - main
