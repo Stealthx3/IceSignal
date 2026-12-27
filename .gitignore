@@ -157,6 +157,7 @@ docs/*
 # IceSignal planning docs
 !docs/development-plan.md
 !docs/fork-audit
+!docs/decisions
 
 discover.ps1
 prune.ps1
