@@ -159,6 +159,7 @@ docs/*
 !docs/development-plan.md
 !docs/fork-audit
 !docs/decisions
+!docs/LAB.md
 
 discover.ps1
 prune.ps1
