@@ -1,5 +1,11 @@
 name: Release
 
+# IceSignal: images publish to this repository's packages as
+# ghcr.io/<owner>/<repo>-<name> (multi-platform-image.yml lowercases the name),
+# for example ghcr.io/stealthx3/icesignal-user-feeds, the same names
+# docker-images.yml builds. Upstream published ghcr.io/synzen/monitorss-<name>.
+# Only a v* tag runs this workflow, and tags are the owner's.
+
 on:
   push:
     tags:
@@ -40,7 +46,7 @@ jobs:
             file: services/discord-rest-listener/Dockerfile
     uses: ./.github/workflows/multi-platform-image.yml
     with:
-      image: ghcr.io/synzen/monitorss-${{ matrix.name }}
+      image: ghcr.io/${{ github.repository }}-${{ matrix.name }}
       scope: ${{ matrix.name }}
       context: ${{ matrix.context }}
       file: ${{ matrix.file }}
