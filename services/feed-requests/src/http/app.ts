@@ -9,6 +9,8 @@ import * as util from 'util';
 import compress from '@fastify/compress';
 import dayjs from 'dayjs';
 import qs from 'qs';
+import { z } from 'zod';
+import type { RequestBudget } from '@monitorss/contracts';
 import logger from '../utils/logger';
 import type { FeedFetcherService } from '../feed-fetcher/feed-fetcher';
 import {
@@ -104,7 +106,29 @@ export interface HttpAppDeps {
   feedFetcher: FeedFetcherService;
   partitionedRequestsStore: PartitionedRequestsStore;
   hostRateLimiter: HostRateLimiterService;
+  discoveryHints?: unknown[];
+  requestBudgetLimiter?: {
+    reserve(
+      scope: Extract<RequestBudget, { mode: 'limited' }>,
+    ): Promise<{ retryAfterSeconds: number }>;
+  };
+  // The same matcher the fetch path routes with, so backend-api's premium
+  // gating keys on exactly what would be served through a provider.
+  isPlatformUrl: (url: string) => boolean;
+  // Canonical destination form of a natural platform URL, or null when the
+  // URL is non-platform or has no provider equivalent (the caller keeps the
+  // raw input there). Feed creation stores the canonical form so identical
+  // sources dedupe into one provider fetch.
+  resolvePlatformUrl: (url: string) => string | null;
 }
+
+// Keeps a classification batch (backend scopes: all feed URLs of a user or
+// workspace) within one cheap request.
+const MAX_CLASSIFY_URLS = 500;
+
+const classifyUrlsInputSchema = z.object({
+  urls: z.array(z.string().min(1)).min(1).max(MAX_CLASSIFY_URLS),
+});
 
 export function createApp(deps: HttpAppDeps): FastifyInstance {
   const app = Fastify({
@@ -118,6 +142,8 @@ export function createApp(deps: HttpAppDeps): FastifyInstance {
   const fetchFeedFlow = createFetchFeedFlow({
     feedFetcher: deps.feedFetcher,
     partitionedRequestsStore: deps.partitionedRequestsStore,
+    requestBudgetLimiter: deps.requestBudgetLimiter,
+    cacheNamespaceSecret: deps.apiKey,
   });
 
   const requireApiKey = async (
@@ -140,6 +166,14 @@ export function createApp(deps: HttpAppDeps): FastifyInstance {
       return reply.code(403).send(response);
     }
   };
+
+  app.get(
+    '/v1/platform/discovery-hints',
+    { preHandler: requireApiKey },
+    async () => ({
+      hints: deps.discoveryHints ?? [],
+    }),
+  );
 
   app.setNotFoundHandler((request, reply) => {
     const response = {
@@ -167,12 +201,20 @@ export function createApp(deps: HttpAppDeps): FastifyInstance {
     const statusCode = getErrorStatusCode(err);
 
     if (statusCode !== undefined) {
+      const retryAfterSeconds = (err as { retryAfterSeconds?: number })
+        .retryAfterSeconds;
+
+      if (statusCode === 429 && retryAfterSeconds) {
+        reply.header('Retry-After', String(retryAfterSeconds));
+      }
+
       // Fastify body-parser failures (malformed JSON, oversized bodies, wrong
       // media types) keep their own status code and message, matching the
       // pre-migration BaseExceptionFilter's handling of http-shaped errors.
       return reply.code(statusCode).send({
         statusCode,
         message: error.message,
+        ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
       });
     }
 
@@ -294,6 +336,23 @@ export function createApp(deps: HttpAppDeps): FastifyInstance {
       return fetchFeedFlow.fetchFeed(parsedBody.data);
     },
   );
+  app.post(
+    '/v1/feed-requests/external-content',
+    { preHandler: requireApiKey },
+    async (request, reply) => {
+      const parsed = parseWithMessages(fetchFeedInputSchema, request.body);
+
+      if (!parsed.success) {
+        return reply.code(400).send({
+          statusCode: 400,
+          message: parsed.messages,
+          error: 'Bad Request',
+        });
+      }
+
+      return fetchFeedFlow.fetchExternalContent(parsed.data);
+    },
+  );
 
   app.post(
     '/v1/feed-requests/delivery-preview',
@@ -323,6 +382,73 @@ export function createApp(deps: HttpAppDeps): FastifyInstance {
       }
 
       return fetchFeedFlow.fetchFeedDeliveryPreview(parsedBody.data);
+    },
+  );
+  app.post(
+    '/v1/platform/classify-urls',
+    {
+      preHandler: requireApiKey,
+    },
+    async (request, reply) => {
+      const parsedBody = parseWithMessages(
+        classifyUrlsInputSchema,
+        request.body,
+      );
+
+      if (!parsedBody.success) {
+        const response = {
+          statusCode: 400,
+          message: parsedBody.messages,
+          error: 'Bad Request',
+        };
+
+        logHttpException(request, {
+          name: 'BadRequestException',
+          message: parsedBody.messages,
+          response,
+        });
+
+        return reply.code(400).send(response);
+      }
+
+      return {
+        results: parsedBody.data.urls.map((url) => deps.isPlatformUrl(url)),
+      };
+    },
+  );
+
+  app.post(
+    '/v1/platform/resolve-urls',
+    {
+      preHandler: requireApiKey,
+    },
+    async (request, reply) => {
+      const parsedBody = parseWithMessages(
+        classifyUrlsInputSchema,
+        request.body,
+      );
+
+      if (!parsedBody.success) {
+        const response = {
+          statusCode: 400,
+          message: parsedBody.messages,
+          error: 'Bad Request',
+        };
+
+        logHttpException(request, {
+          name: 'BadRequestException',
+          message: parsedBody.messages,
+          response,
+        });
+
+        return reply.code(400).send(response);
+      }
+
+      return {
+        results: parsedBody.data.urls.map((url) =>
+          deps.resolvePlatformUrl(url),
+        ),
+      };
     },
   );
 

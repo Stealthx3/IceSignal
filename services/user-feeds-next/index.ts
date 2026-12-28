@@ -1,3 +1,5 @@
+import "dotenv/config";
+import { shutdownTelemetry } from "./src/telemetry";
 import { config } from "dotenv";
 import { Connection } from "rabbitmq-client";
 import { logger } from "./src/shared/utils";
@@ -7,6 +9,7 @@ import {
   handleArticleDeliveryResult,
   parseFeedDeletedEvent,
   handleFeedDeletedEvent,
+  resetFeedBaseline,
   type ResponseHashStore,
 } from "./src/pipeline/feed-event-handler";
 import { MessageBrokerQueue } from "./src/shared/constants";
@@ -414,8 +417,11 @@ async function startServiceMode(
       confirm: true,
       maxAttempts: 3,
     });
-    await pub.send(queue, message);
-    await pub.close();
+    try {
+      await pub.send({ routingKey: queue, durable: true }, message);
+    } finally {
+      await pub.close();
+    }
   };
 
   // Create feed event consumer
@@ -443,6 +449,15 @@ async function startServiceMode(
           `User feed event for feed ${feedId} is already being processed, ignoring`
         );
         return;
+      }
+
+      if (event.resetBaseline) {
+        await resetFeedBaseline(feedId, {
+          responseHashStore: infrastructure.responseHashStore,
+          articleFieldStore: infrastructure.articleFieldStore,
+          feedRetryStore: infrastructure.feedRetryStore,
+        });
+        logger.info(`Reset stored article baseline for feed ${feedId}`);
       }
 
       try {
@@ -603,6 +618,7 @@ async function main() {
     logger.info(`Received signal ${signal}. Shutting down...`);
     await cleanup();
     await closeSharedInfrastructure();
+    await shutdownTelemetry();
     process.exit(0);
   };
 

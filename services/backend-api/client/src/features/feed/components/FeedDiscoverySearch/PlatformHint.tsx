@@ -1,10 +1,63 @@
 import { Box, Text } from "@chakra-ui/react";
+import type { PropsWithChildren } from "react";
+import type { DiscoveryHint } from "../../hooks/useDiscoveryHints";
 
 interface PlatformHintEntry {
   keywords: string[];
   description: string;
   example: string;
 }
+
+export function getPremiumProfileUrl(url: string, hints: DiscoveryHint[]) {
+  if (!URL.canParse(url)) return null;
+
+  const { hostname, pathname } = new URL(url);
+  const host = hostname.replace(/^(www|mobile|m)\./, "");
+
+  const hint = hints.find((entry) => entry.hosts.includes(host));
+  if (!hint) return null;
+  const path = pathname.toLowerCase();
+  return {
+    hint,
+    isPost:
+      !!hint.postPathPrefixes?.some((prefix) => path.startsWith(prefix)) ||
+      !!hint.postPathContains?.some((part) => path.includes(part)),
+  };
+}
+
+export function getPremiumProfileSearchHint(
+  query: string,
+  hints: DiscoveryHint[],
+) {
+  const term = query.trim().toLowerCase();
+  return hints.find((hint) => hint.keywords.includes(term)) ?? null;
+}
+
+const PlatformHintPanel = ({ children }: PropsWithChildren) => (
+  <Box
+    borderWidth="1px"
+    borderColor="colorPalette.emphasized"
+    borderRadius="l3"
+    bg="colorPalette.subtle"
+    colorPalette="brand"
+    px={4}
+    py={3}
+  >
+    {children}
+  </Box>
+);
+
+export const ProfileLinkHint = ({ hint }: { hint: DiscoveryHint }) => (
+  <PlatformHintPanel>
+    <Text fontSize="sm" color="fg">
+      {hint.description}{" "}
+      <Box as="code" fontFamily="mono">
+        {hint.example}
+      </Box>
+      .
+    </Text>
+  </PlatformHintPanel>
+);
 
 const PLATFORM_HINTS: PlatformHintEntry[] = [
   {
@@ -42,7 +95,10 @@ export function isExpectedResolutionUrl(url: string): boolean {
 export function getPlatformHint(query: string): PlatformHintEntry | null {
   const q = query.toLowerCase().trim();
 
-  return PLATFORM_HINTS.find((hint) => hint.keywords.some((kw) => q.includes(kw))) ?? null;
+  return (
+    PLATFORM_HINTS.find((hint) => hint.keywords.some((kw) => q.includes(kw))) ??
+    null
+  );
 }
 
 export function getNoResultsAnnouncement(query: string): string {
@@ -60,15 +116,7 @@ export const PlatformHint = ({ query }: { query: string }) => {
 
   if (hint) {
     return (
-      <Box
-        borderWidth="1px"
-        borderColor="colorPalette.emphasized"
-        borderRadius="l3"
-        bg="colorPalette.subtle"
-        colorPalette="brand"
-        px={4}
-        py={3}
-      >
+      <PlatformHintPanel>
         <Text fontSize="sm" color="fg">
           {hint.description}
         </Text>
@@ -78,21 +126,23 @@ export const PlatformHint = ({ query }: { query: string }) => {
             {hint.example}
           </Text>
         </Text>
-      </Box>
+      </PlatformHintPanel>
     );
   }
 
   return (
     <Text color="fg.muted">
-      No results for &ldquo;{query}&rdquo;. Many websites have feeds - try pasting a URL (e.g., a
-      YouTube channel or news site) and we&apos;ll check automatically.
+      No results for &ldquo;{query}&rdquo;. Many websites have feeds - try
+      pasting a URL (e.g., a YouTube channel or news site) and we&apos;ll check
+      automatically.
     </Text>
   );
 };
 
 export const SearchOwnFeedHint = () => (
   <Text fontSize="sm" color="fg.muted">
-    Don&apos;t see what you&apos;re looking for? Many websites have feeds - try pasting a URL (e.g.,
-    a YouTube channel or news site) above and we&apos;ll check automatically.
+    Don&apos;t see what you&apos;re looking for? Many websites have feeds - try
+    pasting a URL (e.g., a YouTube channel or news site) above and we&apos;ll
+    check automatically.
   </Text>
 );

@@ -1,9 +1,13 @@
+import type { RequestBudget } from "@monitorss/contracts";
+import { fetchExternalContent } from "../feed-fetcher/fetch-external-content";
+import { enrichExternalContent } from "./services/enrich-external-content";
 /**
  * Shared feed processing logic used by both the production feed event handler
  * and the diagnostic API. This ensures consistent behavior between both paths.
  */
 
 import { fetchFeed, FeedResponseRequestStatus } from "../feed-fetcher";
+import { observeFetch } from "../telemetry/observe-feed-event";
 import {
   FeedRequestInternalException,
   FeedRequestParseException,
@@ -70,6 +74,8 @@ export interface FeedProcessingOptions {
       url?: string;
       headers?: Record<string, string>;
     } | null;
+    usePlatformProvider?: boolean;
+    requestBudget?: RequestBudget;
   };
   feedRequestsServiceHost: string;
   hashToCompare?: string;
@@ -97,9 +103,9 @@ export interface FeedProcessingDeps {
  * @param options - Feed processing options
  * @param deps - Optional dependency overrides for testing
  */
-export async function fetchAndParseFeed(
+async function fetchAndParseFeedImpl(
   options: FeedProcessingOptions,
-  deps: FeedProcessingDeps = {}
+  deps: FeedProcessingDeps = {},
 ): Promise<FeedProcessingResult> {
   const doFetch = deps.fetchFeedFn ?? fetchFeed;
   const doParse = deps.parseArticlesFn ?? parseArticlesFromXml;
@@ -117,7 +123,9 @@ export async function fetchAndParseFeed(
         executeFetchIfStale: options.executeFetchIfStale,
         executeFetchIfNotInCache: options.executeFetchIfNotInCache,
         stalenessThresholdSeconds: options.stalenessThresholdSeconds,
-      }
+        usePlatformProvider: options.feed.usePlatformProvider,
+        requestBudget: options.feed.requestBudget,
+      },
     );
   } catch (err) {
     if (err instanceof FeedRequestInternalException) {
@@ -174,37 +182,23 @@ export async function fetchAndParseFeed(
   // 3. Parse articles
   const parserRules = getParserRules({ url: options.feed.url });
 
-  // Create external fetch function if needed (uses the injected fetch or default)
-  const externalFetchFn = options.feed.externalProperties?.length
-    ? async (url: string) => {
-        try {
-          const res = await doFetch(url, {
-            executeFetchIfNotInCache: true,
-            retries: 3,
-            serviceHost: options.feedRequestsServiceHost,
-          });
-          if (res.requestStatus === FeedResponseRequestStatus.Success) {
-            return { body: res.body, statusCode: 200 };
-          }
-          return { body: null };
-        } catch {
-          return { body: null };
-        }
-      }
-    : undefined;
-
   try {
     const result = await doParse(response.body, {
       timeout: 10000,
       formatOptions: options.feed.formatOptions,
       useParserRules: parserRules,
-      externalFeedProperties: options.feed.externalProperties,
-      externalFetchFn,
     });
+
+    const enriched = await enrichExternalContent(
+      result.articles,
+      options.feed.externalProperties ?? [],
+      (url) => fetchExternalContent(url, options.feedRequestsServiceHost),
+      { mode: "delivery" },
+    );
 
     return {
       status: "success",
-      articles: result.articles,
+      articles: enriched.articles,
       bodyHash: response.bodyHash,
     };
   } catch (err) {
@@ -245,7 +239,7 @@ export async function fetchAndParseFeed(
 export async function getHashToCompare(
   feedId: string,
   articleStore: HasPriorArticlesStore,
-  hashStore: HashStore
+  hashStore: HashStore,
 ): Promise<string | undefined> {
   const hasPriorArticles = await articleStore.hasPriorArticlesStored(feedId);
   if (!hasPriorArticles) {
@@ -254,4 +248,10 @@ export async function getHashToCompare(
 
   const storedHash = await hashStore.get(feedId);
   return storedHash ?? undefined;
+}
+
+export async function fetchAndParseFeed(
+  ...args: Parameters<typeof fetchAndParseFeedImpl>
+): ReturnType<typeof fetchAndParseFeedImpl> {
+  return observeFetch(() => fetchAndParseFeedImpl(...args));
 }

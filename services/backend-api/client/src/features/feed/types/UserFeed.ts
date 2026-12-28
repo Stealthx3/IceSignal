@@ -21,6 +21,7 @@ export const UserFeedSchema = object({
   isWorkspaceFeed: bool(),
   sharedAccessDetails: object({
     inviteId: string().required(),
+    connectionRestricted: bool().optional(),
   }).optional(),
   passingComparisons: array(string().required()).optional().default(undefined),
   blockingComparisons: array(string().required()).optional().default(undefined),
@@ -30,12 +31,12 @@ export const UserFeedSchema = object({
     .required(),
   updatedAt: string().transform((value) => (value ? new Date(value).toISOString() : value)),
   disabledCode: string().oneOf(Object.values(UserFeedDisabledCode)).optional(),
-  refreshRateOptions: array(
-    object({
-      rateSeconds: number().required(),
-      disabledCode: string().default(undefined),
-    }).required(),
-  ).required(),
+  refreshRateLimits: object({
+    minimumSeconds: number().required(),
+    maximumSeconds: number().required(),
+    canUpgrade: bool().required(),
+    limitedBy: string().oneOf(["plan", "platform"]).required(),
+  }).required(),
   healthStatus: string().oneOf(Object.values(UserFeedHealthStatus)).required(),
   connections: array(FeedConnectionSchema).required(),
   refreshRateSeconds: number().required(),
@@ -75,6 +76,7 @@ export const UserFeedSchema = object({
             connectionId: string().required(),
           }).required(),
         ).nullable(),
+        connectionRestricted: bool().optional(),
       }).required(),
     ).required(),
   })

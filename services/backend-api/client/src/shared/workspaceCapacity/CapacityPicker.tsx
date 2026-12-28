@@ -2,12 +2,23 @@ import { useEffect, useId, useState } from "react";
 import { Badge, Box, HStack, Input, RadioCard, SimpleGrid, Stack, Text } from "@chakra-ui/react";
 import {
   WORKSPACE_CAPACITY_QUICK_PICKS,
+  WORKSPACE_FIRST_UPGRADE_FEEDS,
   WORKSPACE_MAX_FEEDS,
   WORKSPACE_MIN_FEEDS,
   formatWorkspaceFeedCount,
+  formatWorkspaceFeedNumber,
 } from "./detents";
+import { resolveWorkspacePremiumFeeds } from "./features";
 
 const rangeMessage = `Choose a whole number from ${WORKSPACE_MIN_FEEDS} to ${new Intl.NumberFormat().format(WORKSPACE_MAX_FEEDS)} feeds.`;
+
+export const normalizeWorkspaceCapacity = (feeds: number) => {
+  const clamped = Math.min(WORKSPACE_MAX_FEEDS, Math.max(WORKSPACE_MIN_FEEDS, feeds));
+
+  return clamped > WORKSPACE_MIN_FEEDS && clamped < WORKSPACE_FIRST_UPGRADE_FEEDS
+    ? WORKSPACE_FIRST_UPGRADE_FEEDS
+    : clamped;
+};
 
 export const CapacityPicker = ({
   value,
@@ -43,7 +54,7 @@ export const CapacityPicker = ({
       return;
     }
 
-    const clamped = Math.min(WORKSPACE_MAX_FEEDS, Math.max(WORKSPACE_MIN_FEEDS, parsed));
+    const clamped = normalizeWorkspaceCapacity(parsed);
     setMessage(
       clamped === parsed
         ? undefined
@@ -88,16 +99,30 @@ export const CapacityPicker = ({
             return (
               <RadioCard.Item key={feeds} value={String(feeds)}>
                 <RadioCard.ItemHiddenInput />
-                <RadioCard.ItemControl>
+                <RadioCard.ItemControl borderColor="controlBorder">
                   <HStack gap={2} flex="1">
                     <RadioCard.ItemIndicator />
                     <RadioCard.ItemText fontWeight="medium">
-                      {formatWorkspaceFeedCount(feeds)}{" "}
-                      {isCurrent && (
-                        <Badge size="sm" ms={1}>
-                          Current
-                        </Badge>
-                      )}
+                      <Box as="span" display="block">
+                        {formatWorkspaceFeedCount(feeds)}{" "}
+                        {isCurrent && (
+                          <Badge size="sm" ms={1}>
+                            Current
+                          </Badge>
+                        )}
+                      </Box>
+                      <Box
+                        as="span"
+                        display="block"
+                        fontWeight="normal"
+                        color="fg.muted"
+                        fontSize="sm"
+                      >
+                        <Box as="span" fontWeight="semibold">
+                          {formatWorkspaceFeedNumber(resolveWorkspacePremiumFeeds(feeds))}
+                        </Box>{" "}
+                        premium
+                      </Box>
                     </RadioCard.ItemText>
                   </HStack>
                 </RadioCard.ItemControl>
@@ -106,7 +131,7 @@ export const CapacityPicker = ({
           })}
           <RadioCard.Item value="custom" data-testid="capacity-picker-custom-option">
             <RadioCard.ItemHiddenInput />
-            <RadioCard.ItemControl>
+            <RadioCard.ItemControl borderColor="controlBorder">
               <HStack gap={2} flex="1">
                 <RadioCard.ItemIndicator />
                 <RadioCard.ItemText fontWeight="medium">
@@ -178,6 +203,12 @@ export const CapacityPicker = ({
             </Text>
           </Stack>
         </Box>
+      )}
+      {/* Detents carry their premium count; this line resolves custom capacities. */}
+      {!WORKSPACE_CAPACITY_QUICK_PICKS.includes(value) && (
+        <Text fontSize="sm" color="fg.muted">
+          Includes {formatWorkspaceFeedNumber(resolveWorkspacePremiumFeeds(value))} premium feeds.
+        </Text>
       )}
     </Stack>
   );

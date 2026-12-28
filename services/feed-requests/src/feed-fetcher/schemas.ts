@@ -1,3 +1,4 @@
+import { RequestBudgetSchema } from '@monitorss/contracts';
 import { z } from 'zod';
 import { URL } from 'url';
 
@@ -72,6 +73,8 @@ export const fetchFeedInputSchema = z.object({
   executeFetchIfNotExists: optionalBoolean(),
   hashToCompare: optionalString('hashToCompare'),
   debug: optionalBoolean(),
+  usePlatformProvider: optionalBoolean(),
+  requestBudget: RequestBudgetSchema.optional(),
 });
 
 export const fetchFeedDeliveryPreviewInputSchema = z.object({
@@ -80,6 +83,8 @@ export const fetchFeedDeliveryPreviewInputSchema = z.object({
   headers: optionalObject(),
   stalenessThresholdSeconds: optionalNumber('stalenessThresholdSeconds'),
   hashToCompare: optionalString('hashToCompare'),
+  usePlatformProvider: optionalBoolean(),
+  requestBudget: RequestBudgetSchema.optional(),
 });
 
 // Query params arrive as strings; the pre-migration pipe coerced them with

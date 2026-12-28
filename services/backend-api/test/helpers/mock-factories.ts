@@ -6,7 +6,12 @@ import { GetArticlesResponseRequestStatus } from "../../src/services/feed-handle
 import type { IDiscordChannelConnection } from "../../src/repositories/interfaces/feed-connection.types";
 import type { FeedConnectionDisabledCode } from "../../src/repositories/shared/enums";
 import type { SessionAccessToken } from "../../src/services/discord-auth/types";
-import type { IUserFeed } from "../../src/repositories/interfaces/user-feed.types";
+import type { FeedBenefitsScope } from "../../src/services/supporters/feed-benefits-scope";
+import {
+  PREMIUM_FEED_ALLOWANCES,
+  FREE_PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS,
+  resolveWorkspacePremiumAllowance,
+} from "../../src/shared/utils/billing";
 import { generateTestId } from "./test-id";
 
 export function createMockAccessToken(userId: string): SessionAccessToken {
@@ -27,13 +32,29 @@ export interface MockFeedHandlerOptions {
   feedTitle?: string;
   requestStatus?: GetArticlesResponseRequestStatus;
   getArticlesError?: Error;
+  onGetArticles?: (
+    input: Parameters<
+      UserFeedsServiceDeps["feedHandlerService"]["getArticles"]
+    >[0],
+  ) => void;
+  onGetDeliveryPreview?: (
+    input: Parameters<
+      UserFeedsServiceDeps["feedHandlerService"]["getDeliveryPreview"]
+    >[0],
+  ) => void;
 }
 
 export function createMockFeedHandlerService(
   options: MockFeedHandlerOptions = {},
 ): UserFeedsServiceDeps["feedHandlerService"] {
   return {
-    getArticles: async () => {
+    getArticles: async (
+      input: Parameters<
+        UserFeedsServiceDeps["feedHandlerService"]["getArticles"]
+      >[0],
+    ) => {
+      options.onGetArticles?.(input);
+
       if (options.getArticlesError) {
         throw options.getArticlesError;
       }
@@ -44,6 +65,15 @@ export function createMockFeedHandlerService(
         articles: options.articles ?? [],
         feedTitle: options.feedTitle ?? "Test Feed",
       };
+    },
+    getDeliveryPreview: async (
+      input: Parameters<
+        UserFeedsServiceDeps["feedHandlerService"]["getDeliveryPreview"]
+      >[0],
+    ) => {
+      options.onGetDeliveryPreview?.(input);
+
+      return { result: {} };
     },
   } as unknown as UserFeedsServiceDeps["feedHandlerService"];
 }
@@ -61,6 +91,7 @@ export interface MockSupportersOptions {
   maxDailyArticles?: number;
   refreshRateSeconds?: number;
   isSupporter?: boolean;
+  billingEnabled?: boolean;
   defaultMaxUserFeeds?: number;
   defaultRefreshRateSeconds?: number;
   defaultSupporterRefreshRateSeconds?: number;
@@ -83,6 +114,10 @@ export function createMockSupportersService(
     maxFeeds: options.workspaceMaxFeeds ?? 5,
     maxDailyArticles: options.workspaceMaxDailyArticles ?? 100,
     refreshRateSeconds: options.workspaceRefreshRateSeconds ?? 600,
+    premiumFeedAllowance: resolveWorkspacePremiumAllowance(
+      options.workspaceMaxFeeds ?? 5,
+    ),
+    isSupporter: true,
     allowWebhooks: options.workspaceAllowWebhooks ?? false,
     dormant: false,
   };
@@ -94,10 +129,8 @@ export function createMockSupportersService(
       options.defaultSupporterRefreshRateSeconds ?? 120,
     getBenefitsOfDiscordUser: async () => personalBenefits,
     getWorkspaceBenefits: async () => workspaceBenefits,
-    resolveFeedBenefits: async (
-      feed: Pick<IUserFeed, "workspaceId" | "user">,
-    ) =>
-      feed.workspaceId
+    resolveFeedBenefits: async (scope: FeedBenefitsScope) =>
+      scope.scope === "workspace"
         ? {
             ...workspaceBenefits,
             allowCustomPlaceholders: true,
@@ -110,9 +143,17 @@ export function createMockSupportersService(
             ],
           }
         : {
+            isSupporter: personalBenefits.isSupporter,
             maxFeeds: personalBenefits.maxUserFeeds,
             maxDailyArticles: personalBenefits.maxDailyArticles,
             refreshRateSeconds: personalBenefits.refreshRateSeconds,
+            premiumFeedAllowance: personalBenefits.isSupporter
+              ? PREMIUM_FEED_ALLOWANCES.personal
+              : options.billingEnabled ? PREMIUM_FEED_ALLOWANCES.freePersonal : 0,
+            premiumFeedRefreshRateFloorSeconds:
+              !personalBenefits.isSupporter && options.billingEnabled
+                ? FREE_PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS
+                : 0,
             allowWebhooks: personalBenefits.isSupporter,
             allowCustomPlaceholders: personalBenefits.isSupporter,
             allowExternalProperties: personalBenefits.isSupporter,
@@ -308,11 +349,39 @@ export function createMockFeedFetcherService(
 export interface MockFeedFetcherApiServiceOptions {
   requestStatus?: string;
   statusCode?: number;
+  // Host suffixes the mock classifier treats as premium. The real
+  // classification comes from feed-requests' matcher over HTTP; tests
+  // enumerate the hosts they exercise.
+  premiumHostSuffixes?: string[];
+  // Thrown by the mock classifier to exercise the fail-closed gate.
+  classifyUrlsError?: Error;
+  // Optional canonicalizer for platform urls (mirrors the real resolve
+  // response); default keeps every URL raw.
+  resolvePlatformUrl?: (url: string) => string | null;
 }
+
+// The platform hosts the premium-gate tests exercise.
+const DEFAULT_PREMIUM_HOST_SUFFIXES = [
+  "reddit.com",
+  "x.com",
+  "twitter.com",
+  "instagram.com",
+];
 
 export function createMockFeedFetcherApiService(
   options: MockFeedFetcherApiServiceOptions = {},
 ): UserFeedsServiceDeps["feedFetcherApiService"] {
+  const suffixes = options.premiumHostSuffixes ?? DEFAULT_PREMIUM_HOST_SUFFIXES;
+  const isPremiumUrl = (url: string) => {
+    try {
+      const host = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+
+      return suffixes.some((s) => host === s || host.endsWith(`.${s}`));
+    } catch {
+      return false;
+    }
+  };
+
   return {
     fetchAndSave: mock.fn(async () => ({
       requestStatus: options.requestStatus ?? "SUCCESS",
@@ -320,6 +389,18 @@ export function createMockFeedFetcherApiService(
         ? { statusCode: options.statusCode }
         : undefined,
     })),
+    classifyUrls: mock.fn(async (urls: string[]) => {
+      if (options.classifyUrlsError) {
+        throw options.classifyUrlsError;
+      }
+
+      return urls.map(isPremiumUrl);
+    }),
+    resolvePlatformUrls: mock.fn(async (urls: string[]) =>
+      options.resolvePlatformUrl
+        ? urls.map((url) => options.resolvePlatformUrl!(url))
+        : urls.map(() => null),
+    ),
   } as unknown as UserFeedsServiceDeps["feedFetcherApiService"];
 }
 

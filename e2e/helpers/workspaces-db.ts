@@ -455,11 +455,15 @@ export async function seedWorkspaceWithMembershipsInDb(input: {
   // billing". Omit to leave it without a subscription (the freshly-created
   // default, which surfaces as needsBilling when billing is enabled).
   withActiveSubscription?: boolean;
+  // Simulates a pre-ladder Tier 2 subscription whose stored benefits included
+  // add-on capacity. Billing reads honor the stored allowance.
+  legacyTier2AddonQuantity?: number;
 }): Promise<{ workspaceId: string; slug: string }> {
   return withDb(async (db) => {
     const now = new Date();
     const workspaceId = new ObjectId();
     const slug = `seeded-${workspaceId.toHexString()}`;
+    const legacyTier2AddonQuantity = input.legacyTier2AddonQuantity ?? 0;
 
     await db.collection("workspaces").insertOne({
       _id: workspaceId,
@@ -489,12 +493,15 @@ export async function seedWorkspaceWithMembershipsInDb(input: {
                 // (getWorkspaceBenefits) resolve instead of throwing on a
                 // missing benefits subdocument.
                 benefits: {
-                  maxUserFeeds: 70,
+                  maxUserFeeds: 70 + legacyTier2AddonQuantity,
                   allowWebhooks: true,
                   dailyArticleLimit: 1000,
                   refreshRateSeconds: 120,
                 },
-                addons: [],
+                addons:
+                  legacyTier2AddonQuantity > 0
+                    ? [{ key: "t3feed", quantity: legacyTier2AddonQuantity }]
+                    : [],
                 cancellationDate: null,
                 nextBillDate: now,
                 createdAt: now,
@@ -589,9 +596,11 @@ export async function clearWorkspaceBulkRetryCooldownInDb(
   workspaceId: string,
 ): Promise<void> {
   await withDb(async (db) => {
-    await db.collection("workspaces").updateOne(
-      { _id: new ObjectId(workspaceId) },
-      { $set: { lastBulkRetryAt: new Date(Date.now() - 20 * 60_000) } },
-    );
+    await db
+      .collection("workspaces")
+      .updateOne(
+        { _id: new ObjectId(workspaceId) },
+        { $set: { lastBulkRetryAt: new Date(Date.now() - 20 * 60_000) } },
+      );
   });
 }

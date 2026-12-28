@@ -1,6 +1,9 @@
+import type { RequestBudget } from "@monitorss/contracts";
 export interface FeedFetchOptions {
+  requestBudget?: RequestBudget;
   getCachedResponse?: boolean;
   debug?: boolean;
+  usePlatformProvider?: boolean;
 }
 
 export enum FeedFetcherFetchStatus {

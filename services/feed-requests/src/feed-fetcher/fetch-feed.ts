@@ -1,4 +1,6 @@
 import dayjs from 'dayjs';
+import { createHash, createHmac } from 'node:crypto';
+import type { RequestBudget } from '@monitorss/contracts';
 import logger from '../utils/logger';
 import type { FeedFetcherService } from './feed-fetcher';
 import type {
@@ -73,12 +75,22 @@ function mapStatusToResponse(
   throw new Error(`Unhandled request status: ${status}`);
 }
 
-function buildFetchAndSaveOptions(data: FetchFeedInput) {
+function buildFetchAndSaveOptions(
+  data: {
+    debug?: boolean;
+    lookupDetails?: { key: string; headers?: Record<string, unknown> };
+    usePlatformProvider?: boolean;
+  },
+  headers = data.lookupDetails?.headers,
+  purpose: 'feed' | 'external' = 'feed',
+) {
   return {
     saveResponseToObjectStorage: data.debug,
     lookupDetails: data.lookupDetails,
     source: undefined,
-    headers: data.lookupDetails?.headers as Record<string, string> | undefined,
+    usePlatformProvider: data.usePlatformProvider,
+    outboundPurpose: purpose,
+    headers: headers as Record<string, string> | undefined,
   };
 }
 
@@ -99,6 +111,7 @@ async function fetchAndFlush(
 
 export interface FetchFeedFlow {
   fetchFeed(data: FetchFeedInput): Promise<FetchFeedDetails>;
+  fetchExternalContent(data: FetchFeedInput): Promise<FetchFeedDetails>;
   fetchFeedDeliveryPreview(
     data: FetchFeedDeliveryPreviewInput,
   ): Promise<FetchFeedDetails>;
@@ -107,13 +120,17 @@ export interface FetchFeedFlow {
 export function createFetchFeedFlow({
   feedFetcher,
   partitionedRequestsStore,
+  requestBudgetLimiter,
+  cacheNamespaceSecret,
 }: {
+  cacheNamespaceSecret: string;
   feedFetcher: Pick<
     FeedFetcherService,
     | 'fetchAndSaveResponse'
     | 'getLatestRequest'
     | 'getLatestRequestNon304'
     | 'decodeResponseContent'
+    | 'canReuseCachedResponse'
   >;
   partitionedRequestsStore: Pick<
     PartitionedRequestsStore,
@@ -121,13 +138,97 @@ export function createFetchFeedFlow({
     | 'getLatestRequestAnyStatus'
     | 'getLatestRequestWithResponseBody'
   >;
+  requestBudgetLimiter?: {
+    reserve(
+      scope: Extract<RequestBudget, { mode: 'limited' }>,
+    ): Promise<{ retryAfterSeconds: number }>;
+  };
 }): FetchFeedFlow {
   const deps = { feedFetcher, partitionedRequestsStore };
+  const inFlight = new Map<string, ReturnType<typeof fetchAndFlush>>();
 
-  async function fetchFeed(data: FetchFeedInput): Promise<FetchFeedDetails> {
+  async function reserve(scope?: Extract<RequestBudget, { mode: 'limited' }>) {
+    if (!scope) {
+      return;
+    }
+
+    if (!requestBudgetLimiter) {
+      throw new Error('Request budget unavailable');
+    }
+
+    const { retryAfterSeconds } = await requestBudgetLimiter.reserve(scope);
+
+    if (retryAfterSeconds > 0) {
+      throw Object.assign(new Error('Request budget exhausted'), {
+        statusCode: 429,
+        status: 429,
+        expose: true,
+        retryAfterSeconds,
+      });
+    }
+  }
+
+  async function fetchBudgeted(
+    url: string,
+    scope: RequestBudget | undefined,
+    options: NonNullable<
+      Parameters<FeedFetcherService['fetchAndSaveResponse']>[1]
+    >,
+  ) {
+    if (!scope || scope.mode === 'unlimited') {
+      return fetchAndFlush(deps, url, options);
+    }
+
+    const key = createHash('sha256')
+      .update(JSON.stringify({ url, scope, options }))
+      .digest('hex');
+    const existing = inFlight.get(key);
+
+    if (existing) {
+      return existing;
+    }
+
+    const pending = (async () => {
+      return fetchAndFlush(deps, url, {
+        ...options,
+        beforePlatformFetch: () => reserve(scope),
+      });
+    })();
+    inFlight.set(key, pending);
+
+    try {
+      return await pending;
+    } finally {
+      inFlight.delete(key);
+    }
+  }
+
+  async function fetchFeedWithPurpose(
+    data: FetchFeedInput,
+    purpose: 'feed' | 'external',
+  ): Promise<FetchFeedDetails> {
+    if (purpose === 'external') {
+      const urlHash = createHmac('sha256', cacheNamespaceSecret)
+        .update(data.url)
+        .digest('hex');
+
+      data = {
+        ...data,
+        lookupDetails: {
+          key: `external:v3:${urlHash}`,
+          headers: undefined,
+        },
+        usePlatformProvider: false,
+      };
+    }
+
     if (data.executeFetch) {
       try {
-        await fetchAndFlush(deps, data.url, buildFetchAndSaveOptions(data));
+        await fetchBudgeted(
+          data.url,
+          data.requestBudget,
+          buildFetchAndSaveOptions(data, undefined, purpose),
+        );
       } catch (err) {
         logger.error(`Failed to fetch and save response of feed ${data.url}`, {
           stack: (err as Error).stack,
@@ -142,6 +243,24 @@ export function createFetchFeedFlow({
       lookupKey: data.lookupDetails?.key,
     };
 
+    const getLatestRequest = async () => {
+      const result = await feedFetcher.getLatestRequest(lookupParams);
+
+      return result &&
+        feedFetcher.canReuseCachedResponse(result.request, purpose)
+        ? result
+        : null;
+    };
+
+    const getLatestRequestNon304 = async () => {
+      const result = await feedFetcher.getLatestRequestNon304(lookupParams);
+
+      return result &&
+        feedFetcher.canReuseCachedResponse(result.request, purpose)
+        ? result
+        : null;
+    };
+
     let latestRequest: {
       request: {
         response: {
@@ -153,7 +272,7 @@ export function createFetchFeedFlow({
         createdAt: Date;
       };
       decodedResponseText?: string | null;
-    } | null = await feedFetcher.getLatestRequest(lookupParams);
+    } | null = await getLatestRequest();
 
     const stalenessThresholdSeconds =
       data.stalenessThresholdSeconds ?? DEFAULT_STALENESS_THRESHOLD_SECONDS;
@@ -162,14 +281,18 @@ export function createFetchFeedFlow({
       isStaleSince(latestRequest.request.createdAt, stalenessThresholdSeconds);
 
     if (data.executeFetchIfStale && isStale) {
-      await fetchAndFlush(deps, data.url, buildFetchAndSaveOptions(data));
-      latestRequest = await feedFetcher.getLatestRequest(lookupParams);
+      await fetchBudgeted(
+        data.url,
+        data.requestBudget,
+        buildFetchAndSaveOptions(data, undefined, purpose),
+      );
+      latestRequest = await getLatestRequest();
     }
 
     // If there's no request with a response body, try to get latest non-304 request
     // (this will return errors like SSL certificate issues to the user)
     if (!latestRequest) {
-      latestRequest = await feedFetcher.getLatestRequestNon304(lookupParams);
+      latestRequest = await getLatestRequestNon304();
 
       // Check staleness on error records too - a stale error should not prevent
       // a fresh fetch attempt (e.g. a transient network error days ago)
@@ -180,14 +303,17 @@ export function createFetchFeedFlow({
         );
 
         if (isErrorStale) {
-          await fetchAndFlush(deps, data.url, buildFetchAndSaveOptions(data));
+          await fetchBudgeted(
+            data.url,
+            data.requestBudget,
+            buildFetchAndSaveOptions(data, undefined, purpose),
+          );
 
           // Try to get a request with body first (in case the re-fetch succeeded)
-          latestRequest = await feedFetcher.getLatestRequest(lookupParams);
+          latestRequest = await getLatestRequest();
 
           if (!latestRequest) {
-            latestRequest =
-              await feedFetcher.getLatestRequestNon304(lookupParams);
+            latestRequest = await getLatestRequestNon304();
           }
         }
       }
@@ -196,10 +322,10 @@ export function createFetchFeedFlow({
     // Only fetch fresh if there's no non-304 request
     // (meaning either all requests are 304, or there are no requests at all)
     if (!latestRequest) {
-      const savedData = await fetchAndFlush(
-        deps,
+      const savedData = await fetchBudgeted(
         data.url,
-        buildFetchAndSaveOptions(data),
+        data.requestBudget,
+        buildFetchAndSaveOptions(data, undefined, purpose),
       );
 
       latestRequest = {
@@ -235,6 +361,13 @@ export function createFetchFeedFlow({
     let latestRequest =
       await partitionedRequestsStore.getLatestRequestAnyStatus(lookupKey);
 
+    if (
+      latestRequest &&
+      !feedFetcher.canReuseCachedResponse(latestRequest, 'feed')
+    ) {
+      latestRequest = null;
+    }
+
     // 2. Check staleness
     const threshold =
       data.stalenessThresholdSeconds ?? DEFAULT_STALENESS_THRESHOLD_SECONDS;
@@ -243,15 +376,29 @@ export function createFetchFeedFlow({
 
     // 3. If stale, fetch new
     if (isStale) {
-      await fetchAndFlush(deps, data.url, {
-        lookupDetails: data.lookupKey ? { key: data.lookupKey } : undefined,
-        headers: data.headers as Record<string, string> | undefined,
-        source: undefined,
-      });
+      await fetchBudgeted(
+        data.url,
+        data.requestBudget,
+        buildFetchAndSaveOptions(
+          {
+            debug: undefined,
+            lookupDetails: data.lookupKey ? { key: data.lookupKey } : undefined,
+            usePlatformProvider: data.usePlatformProvider,
+          },
+          data.headers,
+        ),
+      );
 
       // Re-fetch latest
       latestRequest =
         await partitionedRequestsStore.getLatestRequestAnyStatus(lookupKey);
+
+      if (
+        latestRequest &&
+        !feedFetcher.canReuseCachedResponse(latestRequest, 'feed')
+      ) {
+        latestRequest = null;
+      }
     }
 
     // 4. Map to response
@@ -275,7 +422,10 @@ export function createFetchFeedFlow({
           lookupKey,
         );
 
-      if (lastWithBody?.response?.content) {
+      if (
+        lastWithBody?.response?.content &&
+        feedFetcher.canReuseCachedResponse(lastWithBody, 'feed')
+      ) {
         latestRequest = {
           ...latestRequest,
           response: {
@@ -284,6 +434,8 @@ export function createFetchFeedFlow({
             textHash: lastWithBody.response.textHash,
           },
         };
+      } else {
+        return { requestStatus: 'FETCH_ERROR' };
       }
     }
 
@@ -298,5 +450,9 @@ export function createFetchFeedFlow({
     );
   }
 
-  return { fetchFeed, fetchFeedDeliveryPreview };
+  return {
+    fetchFeed: (data) => fetchFeedWithPurpose(data, 'feed'),
+    fetchExternalContent: (data) => fetchFeedWithPurpose(data, 'external'),
+    fetchFeedDeliveryPreview,
+  };
 }

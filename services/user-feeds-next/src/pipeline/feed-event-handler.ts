@@ -1,5 +1,6 @@
 import { feedV2EventSchema, type FeedV2Event } from "../shared/schemas";
 import { z } from "zod";
+import { observeFeedEvent } from "../telemetry/observe-feed-event";
 import { logger } from "../shared/utils";
 import type { ExternalFeedProperty } from "../articles/parser";
 import { fetchAndParseFeed, getHashToCompare } from "./shared-processing";
@@ -46,6 +47,7 @@ export {
   type FeedDeletedEvent,
   parseFeedDeletedEvent,
   handleFeedDeletedEvent,
+  resetFeedBaseline,
 } from "./feed-cleanup-handler";
 
 export function parseFeedV2Event(event: unknown): FeedV2Event | null {
@@ -69,7 +71,7 @@ export function parseFeedV2Event(event: unknown): FeedV2Event | null {
   }
 }
 
-export async function handleFeedV2Event(
+async function handleFeedV2EventImpl(
   event: FeedV2Event,
   options: {
     responseHashStore: ResponseHashStore;
@@ -95,14 +97,14 @@ export async function handleFeedV2Event(
     feedRequestsServiceHost,
   } = options;
   const { feed } = event.data;
-  const isDebugFeed = event.debug === true;
   const startTime = Date.now();
 
   const debugLog = (message: string, data?: Record<string, unknown>) => {
-    if (isDebugFeed) {
-      logger.datadog(message, data);
+    if (event.debug === true) {
+      logger.info(message, data);
+    } else {
+      logger.debug(message, data);
     }
-    logger.debug(message, data);
   };
 
   let numberOfArticles = 0;
@@ -184,7 +186,7 @@ export async function handleFeedV2Event(
         }
 
         const finishedTs = Date.now() - startTime;
-        logger.datadog(
+        logger.debug(
           !eventError
             ? `Finished handling user feed event in ${finishedTs}ms`
             : `Error while handling user event feed`,
@@ -199,6 +201,12 @@ export async function handleFeedV2Event(
       }
     })
   );
+}
+
+export async function handleFeedV2Event(
+  ...args: Parameters<typeof handleFeedV2EventImpl>
+): ReturnType<typeof handleFeedV2EventImpl> {
+  return observeFeedEvent(() => handleFeedV2EventImpl(...args), args[0].data.feed.id);
 }
 
 async function handleFeedV2EventInternal({

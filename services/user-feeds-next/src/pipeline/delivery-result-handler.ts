@@ -6,6 +6,7 @@ import {
   type MediumRejectionEvent,
 } from "../delivery";
 import { logger } from "../shared/utils";
+import { recordDeliveryResult } from "../telemetry/observe-feed-event";
 import { MessageBrokerQueue } from "../shared/constants";
 import {
   type DeliveryRecordStore,
@@ -21,6 +22,7 @@ export async function handleArticleDeliveryResult(
   deliveryRecordStore: DeliveryRecordStore
 ): Promise<void> {
   const { processed, rejectionEvent } = processDeliveryResult(deliveryResult);
+  recordDeliveryResult(processed.status);
 
   logger.debug(
     `Delivery result for medium ${processed.meta.mediumId}: status=${processed.status}`,
@@ -32,13 +34,10 @@ export async function handleArticleDeliveryResult(
 
   const deliveryId = deliveryResult.job.meta?.id;
 
-  // For debug feeds, surface the terminal delivery outcome to Datadog. This is
-  // the step that transitions a record out of `pending-delivery`; without it a
-  // debug-feed trace ends at enqueue and cannot distinguish a delivered article
-  // from one silently stuck pending. Mirrors the `debugLog` gate in
-  // feed-event-handler (feed id in the message text, not an attribute).
+  // Keep the terminal outcome searchable for debug feeds; this distinguishes a
+  // delivered article from one that remains pending after enqueue.
   if (processed.meta.debug) {
-    logger.datadog(
+    logger.info(
       `Debug feed ${processed.meta.feedId}: delivery ${
         deliveryId ?? "unknown"
       } resolved: ${processed.status}`,

@@ -12,6 +12,26 @@ import {
 } from "../../helpers/constants";
 
 test.describe("Feed Discovery", () => {
+  test("shows discovery guidance supplied by the adapter package", async ({ page }, testInfo) => {
+    let term = process.env.E2E_DISCOVERY_HINT_TERM;
+    let example = process.env.E2E_DISCOVERY_HINT_EXAMPLE;
+    if ((!term || !example) && process.env.E2E_PLATFORM === "1") {
+      const adapters = await import("@synzen/platform-adapters") as unknown as {
+        platformDiscoveryHints: Array<{ keywords: string[]; example: string }>;
+      };
+      expect(adapters.platformDiscoveryHints.length).toBeGreaterThan(0);
+      term = adapters.platformDiscoveryHints[0]?.keywords[0];
+      example = adapters.platformDiscoveryHints[0]?.example;
+    }
+    testInfo.skip(!term || !example, "Requires a discovery hint fixture");
+    await page.goto("/feeds");
+    const search = page.getByRole("textbox", { name: "Search popular feeds or paste a URL" });
+    await search.fill(term!);
+    await page.getByRole("button", { name: "Go", exact: true }).click();
+    await expect(page.getByText(example!, { exact: true })).toBeVisible();
+    await testInfo.attach("discovery-hint", { body: await page.screenshot(), contentType: "image/png" });
+  });
+
   test.describe("Empty State - Read Only", () => {
     test("shows discovery UI when user has zero feeds", async ({ page }) => {
       await page.goto("/feeds");
@@ -88,6 +108,33 @@ test.describe("Feed Discovery", () => {
       ).toBeVisible();
     });
 
+    test("guides a supported source search and post link to a profile link", async ({ page }) => {
+      await page.route("**/api/v1/curated-feeds/discovery-hints", (route) =>
+        route.fulfill({
+          json: { result: { hints: [{
+            name: "Example", keywords: ["example-source"], hosts: ["example.test"],
+            postPathPrefixes: ["/post/"],
+            description: "To follow an account, paste its profile link, such as",
+            example: "https://example.test/profile",
+          }] } },
+        }),
+      );
+      await page.goto("/feeds");
+      const search = page.getByRole("textbox", {
+        name: "Search popular feeds or paste a URL",
+      });
+
+      for (const query of ["example-source", "https://example.test/post/123"]) {
+        await search.fill(query);
+        await page.getByRole("button", { name: "Go", exact: true }).click();
+        await expect(page.getByText("https://example.test/profile", { exact: true })).toBeVisible();
+
+        if (query.startsWith("https://")) {
+          await expect(search).toHaveValue(query);
+        }
+      }
+    });
+
     test("clearing search returns to category cards", async ({ page }) => {
       await page.goto("/feeds");
       await expect(
@@ -131,6 +178,7 @@ test.describe("Feed Discovery", () => {
       await expect(
         page.getByRole("button", { name: /^Add .+ feed$/i }).first(),
       ).toBeVisible({ timeout: 30000 });
+      await expect(page.getByText("Test Article 1", { exact: true })).toBeVisible({ timeout: 30000 });
     });
 
     test("invalid URL shows error message", async ({ page }) => {
@@ -1127,43 +1175,6 @@ test.describe("Feed Discovery", () => {
       await expect(
         page.getByRole("alert").filter({ hasText: /1 feed added/ }),
       ).toBeVisible({ timeout: 5000 });
-    });
-  });
-
-  test.describe("Reddit connection gate", () => {
-    test("pasting a subreddit URL without a connection shows the connect prompt, not an Add button", async ({
-      page,
-    }) => {
-      test.setTimeout(60000);
-      await page.goto("/feeds");
-      await expect(
-        page.getByRole("heading", {
-          name: "Get news delivered to your Discord",
-        }),
-      ).toBeVisible({ timeout: 15000 });
-
-      const searchInput = page.getByRole("textbox", {
-        name: "Search popular feeds or paste a URL",
-      });
-      await searchInput.fill("https://www.reddit.com/r/gaming/.rss");
-      await page.getByRole("button", { name: "Go", exact: true }).click();
-
-      // The mandatory-connection prompt is rendered in place of the feed card.
-      await expect(
-        page.getByText("Connect your Reddit account to continue"),
-      ).toBeVisible({ timeout: 30000 });
-      await expect(
-        page.getByRole("button", { name: "Connect Reddit" }),
-      ).toBeVisible();
-
-      // Gate short-circuits before any fetch: no feed card / Add button, and no
-      // generic validation-failure alert.
-      await expect(
-        page.getByRole("button", { name: /^Add .+ feed$/i }),
-      ).toHaveCount(0);
-      await expect(
-        page.getByText("Failed to validate feed"),
-      ).toHaveCount(0);
     });
   });
 });

@@ -6,6 +6,7 @@ Delivers highly-customized news feeds to Discord!
   - [Get Started](#get-started)
     - [Use Public Instance](#use-public-instance)
     - [Self Host](#self-host)
+      - [Configure Feed Network Access](#configure-feed-network-access)
       - [Customize Site Domain](#customize-site-domain)
       - [Enable Email Notifications](#enable-email-notifications)
       - [Enable Reddit Authorizations](#enable-reddit-authorizations)
@@ -32,9 +33,15 @@ Docker is required to easily coordinate and run multiple services at once.
 
 1. Install [Docker Engine](https://docs.docker.com/engine/install/)
 2. Install [Docker Compose](https://docs.docker.com/compose/install/)
-3. Clone this repo's `main` (the default) branch - `git clone https://github.com/synzen/MonitoRSS.git`
+3. Clone the stable v7 branch and enter its directory:
+
+   ```sh
+   git clone --branch stable/v7 https://github.com/synzen/MonitoRSS.git
+   cd MonitoRSS
+   ```
+
 4. Create a Discord application through [Discord's developer portal](https://discord.com/developers/applications) if you do not already have one
-5. Create a copy of the existing `.env.example` file and rename it to `.env`
+5. Create a copy of `.env.example` and name it `.env`
 6. Replace all relevant values in the `.env` file with your own values
    1. If you have your own MongoDB instance, set `BACKEND_API_MONGODB_URI` to your MongoDB URI
    2. Add your email at the end of `FEED_REQUESTS_FEED_REQUEST_DEFAULT_USER_AGENT` for feed hosts to be able to contact you if you violate their usage policies. For example, `MonitoRSS [Self-Hosted]/1.0 youremail@email.com`.
@@ -49,6 +56,23 @@ Docker is required to easily coordinate and run multiple services at once.
    - Any containers ending in `-migration` do not need to be running
    - If any containers are failing to start, troubleshoot by getting the last few logs for the container with `docker logs <container_name or ID> --tail 100`
 8. Access the control panel via http://localhost:8000
+
+#### Configure Feed Network Access
+
+By default, MonitoRSS can fetch public feeds but blocks addresses on private networks. To allow feeds on a private network, add its IP range to `.env`:
+
+```env
+FEED_REQUESTS_ALLOWED_FEED_IP_RANGES=10.20.0.0/16
+```
+
+Use the narrowest range that covers the feeds you need. Anyone who can submit a feed URL can request addresses in the allowed range.
+
+Two additional settings are available:
+
+- `FEED_REQUESTS_ALLOWED_EXTERNAL_IP_RANGES` allows MonitoRSS to fetch content from article-linked pages in the listed ranges.
+- `FEED_REQUESTS_BLOCKED_IP_RANGES` blocks the listed ranges for both feeds and article-linked pages, even if they are otherwise allowed.
+
+These settings accept comma-separated CIDR ranges. If your network uses public IP addresses for internal systems, add those ranges to the blocklist unless users should be able to reach them.
 
 #### Customize Site Domain
 
@@ -86,13 +110,13 @@ Releases follow [semantic versioning](https://semver.org/) and are published on 
 
 1. Back up your MongoDB data as a precaution (regular backups are a good idea regardless)
 2. Stop containers with `docker compose rm --stop -f`
-3. Set your desired version in the `.env` file by updating `MONITORSS_VERSION` (e.g., `MONITORSS_VERSION=7` for version 7)
+3. Review the release notes and apply any required configuration changes to your own Compose file. Set your desired version in `.env` using `MONITORSS_VERSION` (e.g., `MONITORSS_VERSION=7` for version 7).
 4. Pull latest images with `docker compose pull`
 5. Start containers with `docker compose up -d`
 
 ##### Major Version Updates
 
-Breaking changes to either the application and Docker compose files may happen between major versions. Check the [Releases page](../../releases) for instructons on upgrading major versions.
+Breaking changes to the application and example Compose configuration may happen between major versions. Read the upgrade instructions in the [release notes](../../releases) before upgrading. The release example is a starting point: maintain your own configuration and apply relevant changes without overwriting local settings or volumes.
 
 ## Migrating from v6
 
@@ -100,9 +124,9 @@ If you've been using MonitoRSS v6 (used by the repo https://github.com/synzen/Mo
 
 It's recommended that you don't delete your v6 files until you've confirmed that all your feeds are working as expected post-migration.
 
-1. Follow the instructions above to self host. Be sure to clone this repo - the [clone repo](https://github.com/synzen/MonitoRSS-Clone) is no longer used or maintained.
+1. Follow the instructions above to self host. The old [clone repo](https://github.com/synzen/MonitoRSS-Clone) is no longer used or maintained.
 2. In your `.env` file, set `BACKEND_API_MONGODB_URI` to your MongoDB URI
-3. Run `docker compose --parallel 1 up -d --build`
+3. Run `docker compose --parallel 1 up -d`
    - If you run into issues with network timeouts, pass the parallel flag to only build 1 container at once: `docker compose --parallel 1 up -d`
 4. Convert legacy feeds to personal feeds using the migration script below. Legacy feed articles will not be fetched/delivered until they are converted.
 5. After verifying that all is working as expected, you may delete your v6 files.

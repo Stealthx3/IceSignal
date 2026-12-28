@@ -16,6 +16,7 @@ import {
 } from "../schemas";
 import { findOrFetchFeedArticles } from "../../pipeline/services/articles.service";
 import type { ParsedArticlesCacheStore } from "../../stores/interfaces/parsed-articles-cache";
+import { RequestBudgetExceededException } from "../../feed-fetcher/exceptions";
 import {
   paginateArticles,
   queryForArticleProperties,
@@ -30,6 +31,8 @@ import {
   FiltersRegexEvalException,
 } from "../../formatting/exceptions";
 import { enrichFlattenedArticle } from "../../articles/parser";
+import { fetchExternalContent } from "../../feed-fetcher/fetch-external-content";
+import { enrichExternalContent } from "../../pipeline/services/enrich-external-content";
 import {
   evaluateExpression,
   buildFilterReferences,
@@ -106,13 +109,14 @@ export async function handleGetArticles(
         findRssFromHtml: input.findRssFromHtml,
         executeFetch: input.executeFetch,
         executeFetchIfStale: input.executeFetchIfStale,
+        usePlatformProvider: input.usePlatformProvider,
+        requestBudget: input.requestBudget,
         requestLookupDetails: input.requestLookupDetails
           ? {
               key: input.requestLookupDetails.key,
               url: input.requestLookupDetails.url ?? undefined,
               headers: input.requestLookupDetails.headers as
-                | Record<string, string>
-                | undefined,
+                Record<string, string> | undefined,
             }
           : null,
         feedRequestsServiceHost,
@@ -136,7 +140,7 @@ export async function handleGetArticles(
       }
 
       // Step 1: Paginate on lightweight (unformatted) articles
-      const { articles: paginatedArticles, totalArticles } = paginateArticles({
+      const { articles: selectedArticles, totalArticles } = paginateArticles({
         articles: fetchResult.articles,
         limit: input.limit,
         skip: input.skip,
@@ -144,15 +148,20 @@ export async function handleGetArticles(
         selectProperties: input.selectProperties,
         selectPropertyTypes: input.selectPropertyTypes,
         customPlaceholders: input.formatter.customPlaceholders as
-          | CustomPlaceholder[]
-          | null
-          | undefined,
+          CustomPlaceholder[] | null | undefined,
         filters: {
           articleId: input.filters?.articleId,
           articleIdHashes: input.filters?.articleIdHashes,
           search: input.filters?.search,
         },
       });
+
+      const { articles: paginatedArticles, errors: externalContentErrors } = await enrichExternalContent(
+        selectedArticles,
+        input.formatter.externalProperties ?? [],
+        (url) => fetchExternalContent(url, feedRequestsServiceHost),
+        { mode: "preview", includeHtmlInErrors: input.includeHtmlInErrors },
+      );
 
       // Step 2: Enrich the paginated subset with extracted::/processed:: fields
       const enrichedArticles = paginatedArticles.map((article) => ({
@@ -249,7 +258,7 @@ export async function handleGetArticles(
       const returnedArticleIds = new Set(
         trimmedArticles.map((a) => a.flattened.id),
       );
-      const filteredErrors = fetchResult.externalContentErrors?.filter((err) =>
+      const filteredErrors = externalContentErrors.filter((err) =>
         returnedArticleIds.has(err.articleId),
       );
 
@@ -270,6 +279,12 @@ export async function handleGetArticles(
         },
       });
     } catch (err) {
+      if (err instanceof RequestBudgetExceededException) {
+        return jsonResponse(
+          { message: err.message, retryAfterSeconds: err.retryAfterSeconds },
+          429,
+        );
+      }
       // Handle regex evaluation errors
       if (err instanceof CustomPlaceholderRegexEvalException) {
         return jsonResponse(

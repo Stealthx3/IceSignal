@@ -11,7 +11,7 @@ import {
   createTestHttpServer,
   type TestHttpServer,
 } from "../../helpers/test-http-server";
-import type { MockApi } from "../../helpers/mock-apis";
+import { registerDefaultClassifyRoute, type MockApi } from "../../helpers/mock-apis";
 import {
   TEST_PADDLE_WEBHOOK_SECRET,
   createWebhookSignature,
@@ -28,6 +28,7 @@ interface WorkspaceDetailResult {
   result: {
     id: string;
     maxFeeds: number;
+    maxDailyArticles: number;
     subscription: { productKey: string; status: string } | null;
   };
 }
@@ -68,6 +69,7 @@ describe(
     before(async () => {
       paddleApi = createMockPaddleApi();
       feedApiMockServer = createTestHttpServer();
+      registerDefaultClassifyRoute(feedApiMockServer);
       ctx = await createAppTestContext({
         configOverrides: {
           BACKEND_API_PADDLE_WEBHOOK_SECRET: TEST_PADDLE_WEBHOOK_SECRET,
@@ -195,9 +197,10 @@ describe(
       );
 
       assert.strictEqual(detail.result.maxFeeds, 70);
+      assert.strictEqual(detail.result.maxDailyArticles, 1000);
     });
 
-    it("resolves the Team base item plus 1,930 additional feeds to 2,000 feeds", async () => {
+    it("honors a Tier 2 add-on allowance", async () => {
       const discordUserId = randomUUID();
       await seedWorkspaceUser(ctx, discordUserId);
       const { user, workspaceId, slug } = await createWorkspaceAsUser(discordUserId);
@@ -439,6 +442,7 @@ describe(
 
     before(async () => {
       feedApiMockServer = createTestHttpServer();
+      registerDefaultClassifyRoute(feedApiMockServer);
       ctx = await createAppTestContext({
         configOverrides: {
           BACKEND_API_USER_FEEDS_API_HOST: feedApiMockServer.host,

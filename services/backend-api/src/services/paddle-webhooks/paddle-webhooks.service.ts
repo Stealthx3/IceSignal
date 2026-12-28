@@ -1,5 +1,6 @@
 import { createHmac } from "crypto";
 import logger from "../../infra/logger";
+import premiumFeedPolicy from "../../shared/premium-feed-policy.json";
 import {
   WORKSPACE_BASE_TIER_KEYS,
   WORKSPACE_TIER_FEED_LIMITS,
@@ -27,19 +28,19 @@ const BENEFITS_BY_TIER: Partial<
     allowWebhooks: true,
     dailyArticleLimit: 1000,
     maxUserFeeds: 35,
-    refreshRateSeconds: 120,
+    refreshRateSeconds: premiumFeedPolicy.paidPlanMinimumIntervalSeconds,
   },
   [SubscriptionProductKey.Tier2]: {
     allowWebhooks: true,
     dailyArticleLimit: 1000,
     maxUserFeeds: WORKSPACE_TIER_FEED_LIMITS[SubscriptionProductKey.Tier2],
-    refreshRateSeconds: 120,
+    refreshRateSeconds: premiumFeedPolicy.paidPlanMinimumIntervalSeconds,
   },
   [SubscriptionProductKey.Tier3]: {
     allowWebhooks: true,
     dailyArticleLimit: 1000,
     maxUserFeeds: WORKSPACE_TIER_FEED_LIMITS[SubscriptionProductKey.Tier3],
-    refreshRateSeconds: 120,
+    refreshRateSeconds: premiumFeedPolicy.paidPlanMinimumIntervalSeconds,
   },
   [LegacySubscriptionProductKey.Tier1Legacy]: {
     allowWebhooks: true,
@@ -310,10 +311,11 @@ export class PaddleWebhooksService {
         }
       }
 
-      const workspace = await this.deps.workspaceRepository.upsertPaddleCustomer(
-        workspaceId,
-        { ...paddleCustomer, email: workspaceBillingEmail },
-      );
+      const workspace =
+        await this.deps.workspaceRepository.upsertPaddleCustomer(workspaceId, {
+          ...paddleCustomer,
+          email: workspaceBillingEmail,
+        });
 
       if (!workspace) {
         // Deleted between the existence check above and this write; ack as well.
@@ -327,9 +329,15 @@ export class PaddleWebhooksService {
       if (workspace.pendingCapacityGrant) {
         const authoritativeLimit = useBenefits.maxUserFeeds;
         if (authoritativeLimit >= workspace.pendingCapacityGrant.feeds) {
-          await this.deps.workspaceRepository.clearPendingCapacityGrant(workspaceId);
-        } else if (workspace.pendingCapacityGrant.expiresAt.getTime() <= Date.now()) {
-          await this.deps.workspaceRepository.clearPendingCapacityGrant(workspaceId);
+          await this.deps.workspaceRepository.clearPendingCapacityGrant(
+            workspaceId,
+          );
+        } else if (
+          workspace.pendingCapacityGrant.expiresAt.getTime() <= Date.now()
+        ) {
+          await this.deps.workspaceRepository.clearPendingCapacityGrant(
+            workspaceId,
+          );
         }
       }
 
@@ -420,7 +428,9 @@ export class PaddleWebhooksService {
     if (workspace) {
       // A cancelled subscription loses the courtesy grant; over-capacity policy follows
       if (workspace.pendingCapacityGrant) {
-        await this.deps.workspaceRepository.clearPendingCapacityGrant(workspace.id);
+        await this.deps.workspaceRepository.clearPendingCapacityGrant(
+          workspace.id,
+        );
       }
 
       await this.enforceWorkspaceFeedLimits(workspace.id);
@@ -473,7 +483,7 @@ export class PaddleWebhooksService {
   // already-gone workspace. An activation, by contrast, is a brand-new paid
   // subscription with no workspace to attach it to: the customer was charged and
   // nothing surfaces the subscription to them. That must page (logger.error ->
-  // Datadog), not sit quietly in warn-level logs.
+  // telemetry), not sit quietly in warn-level logs.
   private logMissingWorkspace(
     event: PaddleEventSubscriptionUpdated | PaddleEventSubscriptionActivated,
     workspaceId: string,

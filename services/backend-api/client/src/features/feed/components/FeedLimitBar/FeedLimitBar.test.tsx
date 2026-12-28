@@ -38,7 +38,7 @@ describe("FeedLimitBar", () => {
   describe("Normal state (12/25)", () => {
     beforeEach(() => {
       vi.mocked(useUserFeeds).mockReturnValue({
-        data: { results: [], total: 12 },
+        data: { results: [], total: 12, premiumFeedCount: 0, premiumFeedLimit: 2 },
       } as never);
       vi.mocked(useDiscordUserMe).mockReturnValue({
         data: { maxUserFeeds: 25 },
@@ -51,23 +51,37 @@ describe("FeedLimitBar", () => {
       expect(screen.getByText("Feed Limit: 12/25")).toBeInTheDocument();
     });
 
+    it("shows Premium Feed Limit below the feed limit", () => {
+      vi.mocked(useUserFeeds).mockReturnValue({
+        data: { results: [], total: 12, premiumFeedCount: 2, premiumFeedLimit: 2 },
+      } as never);
+
+      renderBar();
+
+      expect(screen.getByText("Premium Feed Limit: 2/2")).toBeInTheDocument();
+    });
+
     it("shows Increase Limits button", () => {
       renderBar();
 
-      expect(screen.getByRole("button", { name: /increase limits/i })).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /increase limits/i }),
+      ).toBeInTheDocument();
     });
 
     it("limit count area has role status", () => {
       renderBar();
 
-      expect(screen.getByRole("status")).toHaveTextContent("Feed Limit: 12/25");
+      expect(screen.getAllByRole("status")[0]).toHaveTextContent(
+        "Feed Limit: 12/25",
+      );
     });
   });
 
   describe("Boundary: 4 remaining (21/25)", () => {
     beforeEach(() => {
       vi.mocked(useUserFeeds).mockReturnValue({
-        data: { results: [], total: 21 },
+        data: { results: [], total: 21, premiumFeedCount: 0, premiumFeedLimit: 2 },
       } as never);
       vi.mocked(useDiscordUserMe).mockReturnValue({
         data: { maxUserFeeds: 25 },
@@ -85,7 +99,7 @@ describe("FeedLimitBar", () => {
   describe("Boundary: 3 remaining (22/25)", () => {
     beforeEach(() => {
       vi.mocked(useUserFeeds).mockReturnValue({
-        data: { results: [], total: 22 },
+        data: { results: [], total: 22, premiumFeedCount: 0, premiumFeedLimit: 2 },
       } as never);
       vi.mocked(useDiscordUserMe).mockReturnValue({
         data: { maxUserFeeds: 25 },
@@ -95,7 +109,7 @@ describe("FeedLimitBar", () => {
     it("shows warning with Warning: and remaining count", () => {
       renderBar();
 
-      const status = screen.getByRole("status");
+      const status = screen.getAllByRole("status")[0];
       expect(status).toHaveTextContent(/warning/i);
       expect(status).toHaveTextContent("3 remaining");
     });
@@ -103,14 +117,16 @@ describe("FeedLimitBar", () => {
     it("shows Increase Limits button", () => {
       renderBar();
 
-      expect(screen.getByRole("button", { name: /increase limits/i })).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /increase limits/i }),
+      ).toBeInTheDocument();
     });
   });
 
   describe("At limit (25/25)", () => {
     beforeEach(() => {
       vi.mocked(useUserFeeds).mockReturnValue({
-        data: { results: [], total: 25 },
+        data: { results: [], total: 25, premiumFeedCount: 0, premiumFeedLimit: 2 },
       } as never);
       vi.mocked(useDiscordUserMe).mockReturnValue({
         data: { maxUserFeeds: 25 },
@@ -120,20 +136,24 @@ describe("FeedLimitBar", () => {
     it("shows feed limit reached text", () => {
       renderBar();
 
-      expect(screen.getByRole("status")).toHaveTextContent("Feed limit reached (25/25)");
+      expect(screen.getAllByRole("status")[0]).toHaveTextContent(
+        "Feed limit reached (25/25)",
+      );
     });
 
     it("shows Increase Limits button", () => {
       renderBar();
 
-      expect(screen.getByRole("button", { name: /increase limits/i })).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /increase limits/i }),
+      ).toBeInTheDocument();
     });
   });
 
   describe("Interactions", () => {
     it("Increase Limits click calls onOpen from PricingDialogContext", () => {
       vi.mocked(useUserFeeds).mockReturnValue({
-        data: { results: [], total: 12 },
+        data: { results: [], total: 12, premiumFeedCount: 0, premiumFeedLimit: 2 },
       } as never);
       vi.mocked(useDiscordUserMe).mockReturnValue({
         data: { maxUserFeeds: 25 },
@@ -147,7 +167,7 @@ describe("FeedLimitBar", () => {
 
     it("Increase Limits click at limit opens the pricing dialog targeted at the workspace panel", () => {
       vi.mocked(useUserFeeds).mockReturnValue({
-        data: { results: [], total: 25 },
+        data: { results: [], total: 25, premiumFeedCount: 0, premiumFeedLimit: 2 },
       } as never);
       vi.mocked(useDiscordUserMe).mockReturnValue({
         data: { maxUserFeeds: 25 },
@@ -164,9 +184,22 @@ describe("FeedLimitBar", () => {
   });
 
   describe("showOnlyWhenConstrained", () => {
-    it("hides bar when user has plenty of headroom", () => {
+    it("shows the bar when only the premium limit is reached", () => {
       vi.mocked(useUserFeeds).mockReturnValue({
-        data: { results: [], total: 12 },
+        data: { results: [], total: 12, premiumFeedCount: 2, premiumFeedLimit: 2 },
+      } as never);
+      vi.mocked(useDiscordUserMe).mockReturnValue({
+        data: { maxUserFeeds: 25 },
+      } as never);
+
+      renderBar({ showOnlyWhenConstrained: true });
+
+      expect(screen.getByText("Premium Feed Limit: 2/2")).toBeInTheDocument();
+    });
+
+    it("hides the bar when a user with no premium allowance has regular feed headroom", () => {
+      vi.mocked(useUserFeeds).mockReturnValue({
+        data: { results: [], total: 12, premiumFeedCount: 0, premiumFeedLimit: 0 },
       } as never);
       vi.mocked(useDiscordUserMe).mockReturnValue({
         data: { maxUserFeeds: 25 },
@@ -179,7 +212,7 @@ describe("FeedLimitBar", () => {
 
     it("shows bar when near limit (3 remaining)", () => {
       vi.mocked(useUserFeeds).mockReturnValue({
-        data: { results: [], total: 22 },
+        data: { results: [], total: 22, premiumFeedCount: 0, premiumFeedLimit: 2 },
       } as never);
       vi.mocked(useDiscordUserMe).mockReturnValue({
         data: { maxUserFeeds: 25 },
@@ -187,12 +220,12 @@ describe("FeedLimitBar", () => {
 
       renderBar({ showOnlyWhenConstrained: true });
 
-      expect(screen.getByRole("status")).toHaveTextContent("3 remaining");
+      expect(screen.getAllByRole("status")[0]).toHaveTextContent("3 remaining");
     });
 
     it("shows bar when at limit", () => {
       vi.mocked(useUserFeeds).mockReturnValue({
-        data: { results: [], total: 25 },
+        data: { results: [], total: 25, premiumFeedCount: 0, premiumFeedLimit: 2 },
       } as never);
       vi.mocked(useDiscordUserMe).mockReturnValue({
         data: { maxUserFeeds: 25 },
@@ -200,12 +233,14 @@ describe("FeedLimitBar", () => {
 
       renderBar({ showOnlyWhenConstrained: true });
 
-      expect(screen.getByRole("status")).toHaveTextContent("Feed limit reached (25/25)");
+      expect(screen.getAllByRole("status")[0]).toHaveTextContent(
+        "Feed limit reached (25/25)",
+      );
     });
 
     it("does not show warning for small limits with plenty of headroom (0/3)", () => {
       vi.mocked(useUserFeeds).mockReturnValue({
-        data: { results: [], total: 0 },
+        data: { results: [], total: 0, premiumFeedCount: 0, premiumFeedLimit: 2 },
       } as never);
       vi.mocked(useDiscordUserMe).mockReturnValue({
         data: { maxUserFeeds: 3 },
@@ -218,7 +253,7 @@ describe("FeedLimitBar", () => {
 
     it("shows warning for small limits when at limit (3/3)", () => {
       vi.mocked(useUserFeeds).mockReturnValue({
-        data: { results: [], total: 3 },
+        data: { results: [], total: 3, premiumFeedCount: 0, premiumFeedLimit: 2 },
       } as never);
       vi.mocked(useDiscordUserMe).mockReturnValue({
         data: { maxUserFeeds: 3 },
@@ -226,7 +261,9 @@ describe("FeedLimitBar", () => {
 
       renderBar({ showOnlyWhenConstrained: true });
 
-      expect(screen.getByRole("status")).toHaveTextContent("Feed limit reached (3/3)");
+      expect(screen.getAllByRole("status")[0]).toHaveTextContent(
+        "Feed limit reached (3/3)",
+      );
     });
   });
 
@@ -266,7 +303,11 @@ describe("FeedLimitBar", () => {
         <ChakraProvider value={system}>
           <PricingDialogContext.Provider value={{ onOpen: mockOnOpen }}>
             <FeedScopeProvider
-              value={{ workspaceId: "t1", workspaceSlug: "my-workspace", maxFeeds: 140 }}
+              value={{
+                workspaceId: "t1",
+                workspaceSlug: "my-workspace",
+                maxFeeds: 140,
+              }}
             >
               <FeedLimitBar />
             </FeedScopeProvider>
@@ -276,7 +317,7 @@ describe("FeedLimitBar", () => {
 
     beforeEach(() => {
       vi.mocked(useUserFeeds).mockReturnValue({
-        data: { results: [], total: 5 },
+        data: { results: [], total: 5, premiumFeedCount: 1, premiumFeedLimit: 5 },
       } as never);
       // Personal max must be ignored in workspace scope.
       vi.mocked(useDiscordUserMe).mockReturnValue({
@@ -288,12 +329,15 @@ describe("FeedLimitBar", () => {
       renderWorkspaceBar();
 
       expect(screen.getByText("Feed Limit: 5/140")).toBeInTheDocument();
+      expect(screen.getByText("Premium Feed Limit: 1/5")).toBeInTheDocument();
     });
 
     it("hides the Increase Limits upsell in workspace scope", () => {
       renderWorkspaceBar();
 
-      expect(screen.queryByRole("button", { name: /increase limits/i })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: /increase limits/i }),
+      ).not.toBeInTheDocument();
     });
   });
 });

@@ -60,7 +60,8 @@ import {
 import type { SlotWindow } from "../../shared/types/slot-window.types";
 import { getCommonFeedAggregateStages } from "../../shared/utils/get-common-feed-aggregate-stages";
 import { calculateSlotOffsetMs } from "../../shared/utils/fnv1a-hash";
-import { getEffectiveRefreshRateSeconds } from "../../shared/utils/get-effective-refresh-rate";
+import { FREE_PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS } from "../../shared/utils/billing";
+import { resolvePremiumFeedIntervalSeconds } from "../../shared/utils/premium-feed-rates";
 import { UserFeedComputedStatus } from "../interfaces/user-feed.types";
 import type {
   IDiscordChannelConnection,
@@ -91,6 +92,7 @@ interface ShareManageUserDoc {
   discordUserId: string;
   status: string;
   connections?: ShareInviteConnectionDoc[];
+  connectionRestricted?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -156,6 +158,7 @@ const UserFeedUserShareManageUserSchema = new Schema(
       default: UserFeedManagerStatus.Pending,
     },
     connections: { type: [UserFeedShareInviteConnectionSchema] },
+    connectionRestricted: { type: Boolean },
   },
   { _id: false, timestamps: true },
 );
@@ -193,6 +196,7 @@ const UserFeedSchema = new Schema(
     shareManageOptions: { type: UserFeedShareManageOptionsSchema },
     legacyFeedId: { type: Schema.Types.ObjectId },
     refreshRateSeconds: { type: Number },
+    isMeteredPlatformFeed: { type: Boolean },
     maxDailyArticles: { type: Number },
     userRefreshRateSeconds: { type: Number },
     slotOffsetMs: { type: Number },
@@ -351,6 +355,7 @@ export class UserFeedMongooseRepository
               type: invite.type as UserFeedManagerInviteType,
               discordUserId: invite.discordUserId,
               status: invite.status as UserFeedManagerStatus,
+              connectionRestricted: invite.connectionRestricted,
               connections: invite.connections?.map((c) => ({
                 connectionId: c.connectionId.toString(),
               })),
@@ -361,12 +366,12 @@ export class UserFeedMongooseRepository
         : undefined,
       legacyFeedId: this.objectIdToString(doc.legacyFeedId ?? undefined),
       refreshRateSeconds: doc.refreshRateSeconds ?? undefined,
+      isMeteredPlatformFeed: doc.isMeteredPlatformFeed ?? undefined,
       maxDailyArticles: doc.maxDailyArticles ?? undefined,
       userRefreshRateSeconds: doc.userRefreshRateSeconds ?? undefined,
       slotOffsetMs: doc.slotOffsetMs ?? undefined,
       scheduleMode: (doc.scheduleMode ?? undefined) as
-        | UserFeedScheduleMode
-        | undefined,
+        UserFeedScheduleMode | undefined,
       schedule: doc.schedule
         ? {
             times: doc.schedule.times as string[],
@@ -448,6 +453,7 @@ export class UserFeedMongooseRepository
                 type: invite.type as UserFeedManagerInviteType,
                 discordUserId: invite.discordUserId,
                 status: invite.status as UserFeedManagerStatus,
+                connectionRestricted: invite.connectionRestricted,
                 connections: invite.connections?.map((c) => ({
                   connectionId: c.connectionId.toString(),
                 })),
@@ -471,7 +477,15 @@ export class UserFeedMongooseRepository
       updateOne: {
         filter: {
           _id: this.stringToObjectId(op.feedId),
-          "shareManageOptions.invites.discordUserId": op.discordUserId,
+          "shareManageOptions.invites": {
+            $elemMatch: {
+              discordUserId: op.discordUserId,
+              $or: [
+                { connectionRestricted: true },
+                { "connections.0": { $exists: true } },
+              ],
+            },
+          },
         },
         update: {
           $push: {
@@ -501,16 +515,68 @@ export class UserFeedMongooseRepository
       this.stringToObjectId(id),
     );
 
-    await this.model.updateOne(
-      { _id: this.stringToObjectId(feedId) },
+    await this.model.updateOne({ _id: this.stringToObjectId(feedId) }, [
       {
-        $pull: {
-          "shareManageOptions.invites.$[].connections": {
-            connectionId: { $in: connectionObjectIds },
+        $set: {
+          "shareManageOptions.invites": {
+            $map: {
+              input: { $ifNull: ["$shareManageOptions.invites", []] },
+              as: "invite",
+              in: {
+                $cond: [
+                  {
+                    $gt: [
+                      {
+                        $size: {
+                          $setIntersection: [
+                            {
+                              $map: {
+                                input: {
+                                  $ifNull: ["$$invite.connections", []],
+                                },
+                                as: "connection",
+                                in: "$$connection.connectionId",
+                              },
+                            },
+                            connectionObjectIds,
+                          ],
+                        },
+                      },
+                      0,
+                    ],
+                  },
+                  {
+                    $mergeObjects: [
+                      "$$invite",
+                      {
+                        connectionRestricted: true,
+                        connections: {
+                          $filter: {
+                            input: "$$invite.connections",
+                            as: "connection",
+                            cond: {
+                              $not: [
+                                {
+                                  $in: [
+                                    "$$connection.connectionId",
+                                    connectionObjectIds,
+                                  ],
+                                },
+                              ],
+                            },
+                          },
+                        },
+                      },
+                    ],
+                  },
+                  "$$invite",
+                ],
+              },
+            },
           },
         },
       },
-    );
+    ], { updatePipeline: true });
   }
 
   private buildCreateDoc(input: CreateUserFeedInput) {
@@ -530,6 +596,7 @@ export class UserFeedMongooseRepository
         ? new Types.ObjectId(input.workspaceId)
         : undefined,
       refreshRateSeconds: input.refreshRateSeconds,
+      isMeteredPlatformFeed: input.isMeteredPlatformFeed,
       maxDailyArticles: input.maxDailyArticles,
       dateCheckOptions: input.dateCheckOptions,
       shareManageOptions: input.shareManageOptions
@@ -632,16 +699,36 @@ export class UserFeedMongooseRepository
     } = sourceFeed;
 
     const url = overrides.url;
-    const effectiveRefreshRate =
-      getEffectiveRefreshRateSeconds(cloneableFields);
+    const refreshRateSeconds =
+      overrides.refreshRateSeconds ?? cloneableFields.refreshRateSeconds;
+    const userRefreshRateSeconds =
+      overrides.userRefreshRateSeconds !== undefined
+        ? overrides.userRefreshRateSeconds
+        : cloneableFields.userRefreshRateSeconds;
+    const effectiveRefreshRate = userRefreshRateSeconds ?? refreshRateSeconds;
+    const {
+      isMeteredPlatformFeed: _sourceIsMeteredPlatformFeed,
+      refreshRateSeconds: _sourceRefreshRateSeconds,
+      userRefreshRateSeconds: _sourceUserRefreshRateSeconds,
+      title: _sourceTitle,
+      url: _sourceUrl,
+      inputUrl: _sourceInputUrl,
+      ...remainingCloneableFields
+    } = cloneableFields;
 
     return {
-      ...cloneableFields,
-      title: overrides.title || cloneableFields.title,
+      ...remainingCloneableFields,
+      refreshRateSeconds,
+      userRefreshRateSeconds,
+      title: overrides.title || sourceFeed.title,
       url,
       inputUrl: overrides.inputUrl,
       workspaceId: overrides.workspaceId,
       connections: { discordChannels: [] },
+      isMeteredPlatformFeed: overrides.isMeteredPlatformFeed,
+      ...(overrides.feedRequestLookupKey
+        ? { feedRequestLookupKey: overrides.feedRequestLookupKey }
+        : {}),
       slotOffsetMs: effectiveRefreshRate
         ? calculateSlotOffsetMs(url, effectiveRefreshRate)
         : undefined,
@@ -702,6 +789,27 @@ export class UserFeedMongooseRepository
     }
 
     return { $or };
+  }
+
+  private getFeedManagementFilter(discordUserId: string) {
+    return {
+      $or: [
+        { "user.discordUserId": discordUserId },
+        {
+          "shareManageOptions.invites": {
+            $elemMatch: {
+              discordUserId,
+              status: UserFeedManagerStatus.Accepted,
+              connectionRestricted: { $ne: true },
+              $or: [
+                { connections: { $exists: false } },
+                { connections: { $size: 0 } },
+              ],
+            },
+          },
+        },
+      ],
+    };
   }
 
   private escapeRegExp(string: string): string {
@@ -1040,6 +1148,23 @@ export class UserFeedMongooseRepository
     return results[0]?.count || 0;
   }
 
+  async getPremiumFeedCount(
+    input: Pick<UserFeedListingInput, "discordUserId" | "workspaceId">,
+  ): Promise<number> {
+    const scopeMatch = input.workspaceId
+      ? { workspaceId: this.stringToObjectId(input.workspaceId) }
+      : {
+          $and: [
+            this.getOwnershipFilter(input.discordUserId),
+            { workspaceId: null },
+          ],
+        };
+
+    return this.model.countDocuments({
+      $and: [scopeMatch, { isMeteredPlatformFeed: true }],
+    });
+  }
+
   async findFeedIdsByFilters(input: UserFeedListingInput): Promise<string[]> {
     const pipeline = this.buildListingPipeline(input);
     pipeline.push({ $project: { _id: 1 } });
@@ -1125,7 +1250,9 @@ export class UserFeedMongooseRepository
     workspaceId: string,
     limit: number,
     excludeDisabledCodes: UserFeedDisabledCode[],
-  ): Promise<Array<{ id: string; title: string; url: string; createdAt: Date }>> {
+  ): Promise<
+    Array<{ id: string; title: string; url: string; createdAt: Date }>
+  > {
     const docs = await this.model
       .find({
         workspaceId: this.stringToObjectId(workspaceId),
@@ -1220,6 +1347,51 @@ export class UserFeedMongooseRepository
       .lean();
 
     return docs.map((doc) => ({ url: doc.url }));
+  }
+
+  async findPersonalFeedUrlsByOwner(
+    discordUserId: string,
+  ): Promise<Array<{ url: string }>> {
+    const docs = await this.model
+      .find({
+        $and: [this.getOwnershipFilter(discordUserId), { workspaceId: null }],
+      })
+      .select("url")
+      .lean();
+
+    return docs.map((doc) => ({ url: doc.url }));
+  }
+
+  async findWorkspaceFeedUrls(
+    workspaceId: string,
+  ): Promise<Array<{ url: string }>> {
+    const docs = await this.model
+      .find({ workspaceId: this.stringToObjectId(workspaceId) })
+      .select("url")
+      .lean();
+
+    return docs.map((doc) => ({ url: doc.url }));
+  }
+
+  async findFeedUrlsForCopyTarget(target: CopySettingsTarget): Promise<
+    Array<{
+      id: string;
+      url: string;
+      discordUserId?: string;
+      workspaceId?: string;
+    }>
+  > {
+    const docs = await this.model
+      .find(this.buildCopySettingsFilter(target))
+      .select("url user.discordUserId workspaceId")
+      .lean();
+
+    return docs.map((doc) => ({
+      id: (doc._id as Types.ObjectId).toString(),
+      url: doc.url as string,
+      discordUserId: doc.user.discordUserId as string | undefined,
+      workspaceId: doc.workspaceId?.toString(),
+    }));
   }
 
   async updateById(
@@ -2257,46 +2429,33 @@ export class UserFeedMongooseRepository
   async cloneConnectionToFeeds(
     input: CloneConnectionToFeedsInput,
   ): Promise<CloneConnectionToFeedsResult> {
-    const {
-      targetFeedIds,
-      ownershipDiscordUserId,
-      search,
-      excludeFeedIds,
-      connectionData,
-    } = input;
-
-    const useSelectedFeeds = targetFeedIds && targetFeedIds.length > 0;
-
-    let feedQuery: Record<string, unknown>;
-
-    if (useSelectedFeeds) {
-      feedQuery = {
-        _id: {
-          $in: targetFeedIds.map((id) => this.stringToObjectId(id)),
-        },
-        ...(ownershipDiscordUserId
-          ? this.getOwnershipFilter(ownershipDiscordUserId)
-          : {}),
-      };
-    } else if (ownershipDiscordUserId) {
-      feedQuery = {
-        ...(excludeFeedIds?.length
-          ? {
-              _id: {
-                $nin: excludeFeedIds.map((id) => this.stringToObjectId(id)),
-              },
-            }
-          : {}),
-        $and: [
-          this.getOwnershipFilter(ownershipDiscordUserId),
-          ...(search ? [this.getSearchFilter(search)] : []),
-        ],
-      };
-    } else {
-      feedQuery = {};
+    const { ownerDiscordUserId, target, connectionData } = input;
+    if (!ownerDiscordUserId) {
+      throw new TypeError("An owner is required to clone connections to feeds");
     }
 
-    const feedsToUpdate = this.model.find(feedQuery).cursor();
+    const ownershipFilter = this.getFeedManagementFilter(ownerDiscordUserId);
+    const selectionFilter =
+      target.type === "selected"
+        ? {
+            _id: { $in: target.feedIds.map((id) => this.stringToObjectId(id)) },
+          }
+        : {
+            ...(target.excludeFeedIds?.length
+              ? {
+                  _id: {
+                    $nin: target.excludeFeedIds.map((id) =>
+                      this.stringToObjectId(id),
+                    ),
+                  },
+                }
+              : {}),
+            ...(target.search ? this.getSearchFilter(target.search) : {}),
+          };
+
+    const feedsToUpdate = this.model
+      .find({ $and: [ownershipFilter, selectionFilter] })
+      .cursor();
     const bulkWriteDocs: Parameters<typeof this.model.bulkWrite>[0] = [];
     const feedIdToConnectionId: Array<{
       feedId: string;
@@ -2314,7 +2473,7 @@ export class UserFeedMongooseRepository
 
       bulkWriteDocs.push({
         updateOne: {
-          filter: { _id: feedDoc._id },
+          filter: { _id: feedDoc._id, ...ownershipFilter },
           update: {
             $push: {
               "connections.discordChannels": {
@@ -2327,15 +2486,47 @@ export class UserFeedMongooseRepository
       });
     }
 
-    if (bulkWriteDocs.length > 0) {
-      await this.model.bulkWrite(bulkWriteDocs);
+    if (bulkWriteDocs.length === 0) {
+      return { feedIdToConnectionId };
     }
 
-    return { feedIdToConnectionId };
+    const result = await this.model.bulkWrite(bulkWriteDocs);
+    if (result.modifiedCount === bulkWriteDocs.length) {
+      return { feedIdToConnectionId };
+    }
+
+    // A feed can disappear or change ownership after the cursor selects it.
+    const updatedFeeds = await this.model
+      .find(
+        {
+          _id: {
+            $in: feedIdToConnectionId.map(({ feedId }) =>
+              this.stringToObjectId(feedId),
+            ),
+          },
+        },
+        { "connections.discordChannels.id": 1 },
+      )
+      .lean();
+    const updatedConnectionIds = new Set(
+      updatedFeeds.flatMap(
+        (feed) =>
+          feed.connections?.discordChannels?.map(({ id }) => id.toString()) ??
+          [],
+      ),
+    );
+
+    return {
+      feedIdToConnectionId: feedIdToConnectionId.filter(({ connectionId }) =>
+        updatedConnectionIds.has(connectionId),
+      ),
+    };
   }
 
   private buildCopySettingsFilter(target: CopySettingsTarget) {
-    const ownershipFilter = this.getOwnershipFilter(target.ownerDiscordUserId);
+    const ownershipFilter = this.getFeedManagementFilter(
+      target.ownerDiscordUserId,
+    );
 
     if (target.type === "selected" && target.feedIds) {
       return {
@@ -2599,9 +2790,15 @@ export class UserFeedMongooseRepository
 
     if (updates.connections !== undefined) {
       if (updates.connections === null) {
+        unsetUpdates[
+          `shareManageOptions.invites.${inviteIndex}.connectionRestricted`
+        ] = "";
         unsetUpdates[`shareManageOptions.invites.${inviteIndex}.connections`] =
           "";
       } else {
+        setUpdates[
+          `shareManageOptions.invites.${inviteIndex}.connectionRestricted`
+        ] = true;
         setUpdates[`shareManageOptions.invites.${inviteIndex}.connections`] =
           updates.connections.map((c) => ({
             connectionId: this.stringToObjectId(c.connectionId),
@@ -2717,36 +2914,108 @@ export class UserFeedMongooseRepository
   }
 
   async syncRefreshRates(input: RefreshRateSyncInput): Promise<void> {
-    const { supporterLimits, defaultRefreshRateSeconds } = input;
+    const {
+      supporterLimits,
+      defaultRefreshRateSeconds,
+      premiumFloorSeconds,
+      defaultPremiumFloorSeconds = 0,
+      supporterPremiumFloorSeconds = 0,
+    } = input;
 
     const allSupporterUserIds = supporterLimits.flatMap(
       (s) => s.discordUserIds,
     );
 
+    // Metered platform feeds never sync below the provider floor; all other
+    // feeds follow their tier rate.
+    const rateOpsForGroup = (
+      filter: Record<string, unknown>,
+      refreshRateSeconds: number,
+      additionalPremiumFloorSeconds = 0,
+    ): Array<Parameters<typeof this.model.bulkWrite>[0][number]> => {
+      const premiumRateSeconds = Math.max(
+        refreshRateSeconds,
+        premiumFloorSeconds,
+        additionalPremiumFloorSeconds,
+      );
+
+      return [
+        {
+          updateMany: {
+            filter: {
+              ...filter,
+              isMeteredPlatformFeed: true,
+              refreshRateSeconds: { $ne: premiumRateSeconds },
+            },
+            update: { $set: { refreshRateSeconds: premiumRateSeconds } },
+          },
+        },
+        ...(premiumFloorSeconds > 0
+          ? [
+              {
+                updateMany: {
+                  filter: {
+                    ...filter,
+                    isMeteredPlatformFeed: true,
+                    userRefreshRateSeconds: {
+                      $lt: premiumFloorSeconds,
+                    },
+                  },
+                  update: {
+                    $set: { userRefreshRateSeconds: premiumFloorSeconds },
+                  },
+                },
+              },
+            ]
+          : []),
+        ...(additionalPremiumFloorSeconds > 0
+          ? [
+              {
+                updateMany: {
+                  filter: {
+                    ...filter,
+                    isMeteredPlatformFeed: true,
+                    userRefreshRateSeconds: {
+                      $lt: additionalPremiumFloorSeconds,
+                    },
+                  },
+                  update: { $unset: { userRefreshRateSeconds: "" } },
+                },
+              },
+            ]
+          : []),
+        {
+          updateMany: {
+            filter: {
+              ...filter,
+              isMeteredPlatformFeed: { $ne: true },
+              refreshRateSeconds: { $ne: refreshRateSeconds },
+            },
+            update: { $set: { refreshRateSeconds } },
+          },
+        },
+      ];
+    };
+
     const bulkOps: Parameters<typeof this.model.bulkWrite>[0] = [
       // workspaceId: null excludes workspace feeds — their refresh rate comes
       // from workspace benefits at creation, not the creator's personal
       // benefits.
-      ...supporterLimits.map(({ discordUserIds, refreshRateSeconds }) => ({
-        updateMany: {
-          filter: {
-            "user.discordUserId": { $in: discordUserIds },
-            workspaceId: null,
-            refreshRateSeconds: { $ne: refreshRateSeconds },
-          },
-          update: { $set: { refreshRateSeconds } },
+      ...supporterLimits.flatMap(({ discordUserIds, refreshRateSeconds }) =>
+        rateOpsForGroup(
+          { "user.discordUserId": { $in: discordUserIds }, workspaceId: null },
+          refreshRateSeconds,
+          supporterPremiumFloorSeconds,
+        ),
+      ),
+      ...rateOpsForGroup(
+        {
+          "user.discordUserId": { $nin: allSupporterUserIds },
+          workspaceId: null,
         },
-      })),
-      {
-        updateMany: {
-          filter: {
-            "user.discordUserId": { $nin: allSupporterUserIds },
-            workspaceId: null,
-            refreshRateSeconds: { $ne: defaultRefreshRateSeconds },
-          },
-          update: { $set: { refreshRateSeconds: defaultRefreshRateSeconds } },
-        },
-      },
+        defaultRefreshRateSeconds,
+        defaultPremiumFloorSeconds,
+      ),
     ];
 
     if (bulkOps.length > 0) {
@@ -2797,18 +3066,49 @@ export class UserFeedMongooseRepository
   async syncWorkspaceRefreshRates(
     input: WorkspaceRefreshRateSyncInput,
   ): Promise<void> {
+    // Same metered-provider floor as the personal-feed sync: a workspace tier
+    // rate must not push metered feeds below their per-fetch cost floor.
     const bulkOps: Parameters<typeof this.model.bulkWrite>[0] =
-      input.workspaceLimits.map(({ workspaceIds, refreshRateSeconds }) => ({
-        updateMany: {
-          filter: {
-            workspaceId: {
-              $in: workspaceIds.map((id) => this.stringToObjectId(id)),
-            },
-            refreshRateSeconds: { $ne: refreshRateSeconds },
+      input.workspaceLimits.flatMap(({ workspaceIds, refreshRateSeconds }) => {
+        const workspaceFilter = {
+          workspaceId: {
+            $in: workspaceIds.map((id) => this.stringToObjectId(id)),
           },
-          update: { $set: { refreshRateSeconds } },
-        },
-      }));
+        };
+        const premiumRateSeconds = resolvePremiumFeedIntervalSeconds(
+          refreshRateSeconds,
+          input.premiumFloorSeconds,
+        );
+
+        return [
+          ...(premiumRateSeconds !== refreshRateSeconds
+            ? [
+                {
+                  updateMany: {
+                    filter: {
+                      ...workspaceFilter,
+                      isMeteredPlatformFeed: true,
+                      refreshRateSeconds: { $ne: premiumRateSeconds },
+                    },
+                    update: {
+                      $set: { refreshRateSeconds: premiumRateSeconds },
+                    },
+                  },
+                },
+              ]
+            : []),
+          {
+            updateMany: {
+              filter: {
+                ...workspaceFilter,
+                isMeteredPlatformFeed: { $ne: true },
+                refreshRateSeconds: { $ne: refreshRateSeconds },
+              },
+              update: { $set: { refreshRateSeconds } },
+            },
+          },
+        ];
+      });
 
     if (bulkOps.length > 0) {
       await this.model.bulkWrite(bulkOps);
@@ -2841,19 +3141,48 @@ export class UserFeedMongooseRepository
   ): AsyncIterable<
     FeedForSlotOffsetRecalculation & { newRefreshRateSeconds: number }
   > {
-    const { supporterLimits, defaultRefreshRateSeconds } = input;
+    const {
+      supporterLimits,
+      defaultRefreshRateSeconds,
+      premiumFloorSeconds,
+      defaultPremiumFloorSeconds = 0,
+      supporterPremiumFloorSeconds = 0,
+    } = input;
     const allSupporterUserIds = supporterLimits.flatMap(
       (s) => s.discordUserIds,
     );
 
     for (const { discordUserIds, refreshRateSeconds } of supporterLimits) {
+      const premiumRateSeconds = resolvePremiumFeedIntervalSeconds(
+        refreshRateSeconds,
+        premiumFloorSeconds,
+        supporterPremiumFloorSeconds,
+      );
       const cursor = this.model
         .find({
           "user.discordUserId": { $in: discordUserIds },
           workspaceId: null,
-          refreshRateSeconds: { $ne: refreshRateSeconds },
+          $or: [
+            {
+              isMeteredPlatformFeed: { $ne: true },
+              refreshRateSeconds: { $ne: refreshRateSeconds },
+            },
+            {
+              isMeteredPlatformFeed: true,
+              refreshRateSeconds: { $ne: premiumRateSeconds },
+            },
+            {
+              isMeteredPlatformFeed: true,
+              userRefreshRateSeconds: {
+                $lt: Math.max(
+                  premiumFloorSeconds,
+                  supporterPremiumFloorSeconds,
+                ),
+              },
+            },
+          ],
         })
-        .select("_id url userRefreshRateSeconds")
+        .select("_id url userRefreshRateSeconds isMeteredPlatformFeed")
         .lean()
         .cursor();
 
@@ -2861,32 +3190,80 @@ export class UserFeedMongooseRepository
         yield {
           id: (feed._id as Types.ObjectId).toString(),
           url: feed.url as string,
-          userRefreshRateSeconds: feed.userRefreshRateSeconds as
-            | number
-            | undefined,
-          newRefreshRateSeconds: refreshRateSeconds,
+          userRefreshRateSeconds:
+            feed.isMeteredPlatformFeed &&
+            typeof feed.userRefreshRateSeconds === "number"
+              ? Math.max(
+                  feed.userRefreshRateSeconds,
+                  premiumFloorSeconds,
+                  supporterPremiumFloorSeconds,
+                )
+              : (feed.userRefreshRateSeconds as number | undefined),
+          isMeteredPlatformFeed: feed.isMeteredPlatformFeed as
+            boolean | undefined,
+          newRefreshRateSeconds: feed.isMeteredPlatformFeed
+            ? premiumRateSeconds
+            : refreshRateSeconds,
         };
       }
     }
 
+    const defaultPlatformFloorSeconds = resolvePremiumFeedIntervalSeconds(
+      premiumFloorSeconds,
+      defaultPremiumFloorSeconds,
+    );
+    const defaultPlatformRateSeconds = resolvePremiumFeedIntervalSeconds(
+      defaultRefreshRateSeconds,
+      defaultPlatformFloorSeconds,
+    );
     const cursor = this.model
       .find({
         "user.discordUserId": { $nin: allSupporterUserIds },
         workspaceId: null,
-        refreshRateSeconds: { $ne: defaultRefreshRateSeconds },
+        $or: [
+          {
+            isMeteredPlatformFeed: { $ne: true },
+            refreshRateSeconds: { $ne: defaultRefreshRateSeconds },
+          },
+          {
+            isMeteredPlatformFeed: true,
+            refreshRateSeconds: { $ne: defaultPlatformRateSeconds },
+          },
+          {
+            isMeteredPlatformFeed: true,
+            userRefreshRateSeconds: { $lt: defaultPlatformFloorSeconds },
+          },
+        ],
       })
-      .select("_id url userRefreshRateSeconds")
+      .select("_id url userRefreshRateSeconds isMeteredPlatformFeed")
       .lean()
       .cursor();
 
     for await (const feed of cursor) {
+      const storedUserRefreshRateSeconds =
+        typeof feed.userRefreshRateSeconds === "number"
+          ? feed.userRefreshRateSeconds
+          : undefined;
+      const clampedUserRefreshRateSeconds =
+        feed.isMeteredPlatformFeed && storedUserRefreshRateSeconds !== undefined
+          ? Math.max(storedUserRefreshRateSeconds, premiumFloorSeconds)
+          : storedUserRefreshRateSeconds;
+      const userRefreshRateSeconds =
+        feed.isMeteredPlatformFeed &&
+        clampedUserRefreshRateSeconds !== undefined &&
+        clampedUserRefreshRateSeconds < defaultPremiumFloorSeconds
+          ? undefined
+          : clampedUserRefreshRateSeconds;
+
       yield {
         id: (feed._id as Types.ObjectId).toString(),
         url: feed.url as string,
-        userRefreshRateSeconds: feed.userRefreshRateSeconds as
-          | number
-          | undefined,
-        newRefreshRateSeconds: defaultRefreshRateSeconds,
+        userRefreshRateSeconds,
+        isMeteredPlatformFeed: feed.isMeteredPlatformFeed as
+          boolean | undefined,
+        newRefreshRateSeconds: feed.isMeteredPlatformFeed
+          ? defaultPlatformRateSeconds
+          : defaultRefreshRateSeconds,
       };
     }
   }
@@ -2904,7 +3281,7 @@ export class UserFeedMongooseRepository
           },
           refreshRateSeconds: { $ne: refreshRateSeconds },
         })
-        .select("_id url userRefreshRateSeconds")
+        .select("_id url userRefreshRateSeconds isMeteredPlatformFeed")
         .lean()
         .cursor();
 
@@ -2913,9 +3290,12 @@ export class UserFeedMongooseRepository
           id: (feed._id as Types.ObjectId).toString(),
           url: feed.url as string,
           userRefreshRateSeconds: feed.userRefreshRateSeconds as
-            | number
-            | undefined,
-          newRefreshRateSeconds: refreshRateSeconds,
+            number | undefined,
+          isMeteredPlatformFeed: feed.isMeteredPlatformFeed as
+            boolean | undefined,
+          newRefreshRateSeconds: feed.isMeteredPlatformFeed
+            ? Math.max(refreshRateSeconds, input.premiumFloorSeconds)
+            : refreshRateSeconds,
         };
       }
     }
@@ -2933,6 +3313,7 @@ export class UserFeedMongooseRepository
     pipeline.push({
       $group: {
         _id: "$url",
+        isMeteredPlatformFeed: { $max: "$isMeteredPlatformFeed" },
       },
     });
 
@@ -2946,6 +3327,7 @@ export class UserFeedMongooseRepository
       if (doc._id) {
         yield {
           url: doc._id,
+          isMeteredPlatformFeed: doc.isMeteredPlatformFeed === true,
         };
       }
     }
@@ -2964,6 +3346,7 @@ export class UserFeedMongooseRepository
     pipeline.push({
       $project: {
         url: 1,
+        isMeteredPlatformFeed: 1,
         feedRequestLookupKey: 1,
         workspaceId: 1,
         users: 1,
@@ -2980,6 +3363,7 @@ export class UserFeedMongooseRepository
     for await (const doc of cursor) {
       yield {
         url: doc.url,
+        isMeteredPlatformFeed: doc.isMeteredPlatformFeed === true,
         feedRequestLookupKey: doc.feedRequestLookupKey,
         workspaceId: doc.workspaceId?.toString(),
         users: doc.users || [],
@@ -3136,6 +3520,8 @@ export class UserFeedMongooseRepository
     pipeline.push({
       $project: {
         url: 1,
+        isMeteredPlatformFeed: 1,
+        refreshRateSeconds: 1,
         schedule: 1,
         lastScheduledFiredAt: 1,
         feedRequestLookupKey: 1,
@@ -3155,6 +3541,14 @@ export class UserFeedMongooseRepository
       yield {
         id: (doc._id as Types.ObjectId).toString(),
         url: doc.url,
+        isMeteredPlatformFeed: doc.isMeteredPlatformFeed === true,
+        minimumIntervalSeconds:
+          doc.isMeteredPlatformFeed === true &&
+          typeof doc.refreshRateSeconds === "number" &&
+          doc.refreshRateSeconds >=
+            FREE_PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS
+            ? doc.refreshRateSeconds
+            : undefined,
         schedule: doc.schedule,
         lastScheduledFiredAt: doc.lastScheduledFiredAt
           ? new Date(doc.lastScheduledFiredAt).getTime()
