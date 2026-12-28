@@ -19,7 +19,7 @@ services:
         required: false
     environment:
       - BOT_PRESENCE_RABBITMQ_URL=${BOT_PRESENCE_RABBITMQ_URL:-amqp://rabbitmq-broker:5672}
-    image: ghcr.io/synzen/monitorss-bot-presence:${MONITORSS_VERSION:-8}
+    image: ghcr.io/stealthx3/icesignal-bot-presence:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
     networks:
       monitorss-default: null
     restart: on-failure:5
@@ -41,7 +41,7 @@ services:
       - DISCORD_REST_LISTENER_RABBITMQ_URI=${DISCORD_REST_LISTENER_RABBITMQ_URI:-amqp://rabbitmq-broker:5672}
       - DISCORD_REST_LISTENER_MAX_REQ_PER_SEC=${DISCORD_REST_LISTENER_MAX_REQ_PER_SEC:-40}
       - NODE_ENV=${NODE_ENV:-production}
-    image: ghcr.io/synzen/monitorss-discord-rest-listener:${MONITORSS_VERSION:-8}
+    image: ghcr.io/stealthx3/icesignal-discord-rest-listener:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
     networks:
       monitorss-default: null
     restart: on-failure:10
@@ -94,7 +94,7 @@ services:
       - FEED_REQUESTS_REDIS_URI=${FEED_REQUESTS_REDIS_URI:-redis://feed-requests-redis-cache:6379}
       - FEED_REQUESTS_REDIS_DISABLE_CLUSTER=${FEED_REQUESTS_REDIS_DISABLE_CLUSTER:-true}
       - NODE_ENV=${NODE_ENV:-production}
-    image: ghcr.io/synzen/monitorss-feed-requests:${MONITORSS_VERSION:-8}
+    image: ghcr.io/stealthx3/icesignal-feed-requests:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
     networks:
       monitorss-default: null
     restart: on-failure:5
@@ -138,7 +138,7 @@ services:
       retries: 3
       test: wget --no-verbose --tries=1 --spider http://127.0.0.1:5000/v1/feed-requests/health || exit 1
       timeout: 5s
-    image: ghcr.io/synzen/monitorss-feed-requests:${MONITORSS_VERSION:-8}
+    image: ghcr.io/stealthx3/icesignal-feed-requests:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
     networks:
       monitorss-default: null
     restart: on-failure:5
@@ -184,7 +184,7 @@ services:
       - BACKEND_API_FEED_REQUESTS_API_KEY=${BACKEND_API_FEED_REQUESTS_API_KEY:-feed-requests-api-key}
       - LOG_LEVEL=${LOG_LEVEL:-info}
       - NODE_ENV=${NODE_ENV:-production}
-    image: ghcr.io/synzen/monitorss-monolith:${MONITORSS_VERSION:-8}
+    image: ghcr.io/stealthx3/icesignal-monolith:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
     networks:
       monitorss-default: null
     ports:
@@ -229,7 +229,7 @@ services:
       - BACKEND_API_FEED_USER_AGENT=${BACKEND_API_FEED_USER_AGENT:-----IRRELEVANT----}
       - BACKEND_API_RABBITMQ_BROKER_URL=${BACKEND_API_RABBITMQ_BROKER_URL:-amqp://guest:guest@rabbitmq-broker:5672/}
       - NODE_ENV=${NODE_ENV:-production}
-    image: ghcr.io/synzen/monitorss-monolith:${MONITORSS_VERSION:-8}
+    image: ghcr.io/stealthx3/icesignal-monolith:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
     networks:
       monitorss-default: null
     restart: on-failure:10
@@ -245,7 +245,7 @@ services:
     environment:
       - USER_FEEDS_POSTGRES_URI=${USER_FEEDS_POSTGRES_URI:-postgres://postgres:postgres@feed-requests-postgres-db:5432/userfeeds}
       - NODE_ENV=${NODE_ENV:-production}
-    image: ghcr.io/synzen/monitorss-user-feeds:${MONITORSS_VERSION:-8}
+    image: ghcr.io/stealthx3/icesignal-user-feeds:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
     networks:
       monitorss-default: null
     restart: on-failure:5
@@ -278,7 +278,7 @@ services:
       retries: 3
       test: wget --no-verbose --tries=1 --spider http://127.0.0.1:5000/v1/user-feeds/health || exit 1
       timeout: 5s
-    image: ghcr.io/synzen/monitorss-user-feeds:${MONITORSS_VERSION:-8}
+    image: ghcr.io/stealthx3/icesignal-user-feeds:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
     networks:
       monitorss-default: null
     restart: on-failure:5
