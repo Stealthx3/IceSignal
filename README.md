@@ -110,7 +110,7 @@ Releases follow [semantic versioning](https://semver.org/) and are published on 
 
 1. Back up your MongoDB data as a precaution (regular backups are a good idea regardless)
 2. Stop containers with `docker compose rm --stop -f`
-3. Review the release notes and apply any required configuration changes to your own Compose file. Set your desired version in `.env` using `MONITORSS_VERSION` (e.g., `MONITORSS_VERSION=7` for version 7).
+3. Review the release notes and apply any required configuration changes to your own Compose file. Set the version to run in `.env` using `ICESIGNAL_VERSION` (e.g., `ICESIGNAL_VERSION=0.1.0`). It has no default, so Compose stops if it is unset. Coming from upstream MonitoRSS? Rename `MONITORSS_VERSION` to `ICESIGNAL_VERSION`; IceSignal's versions start again at 0.x and don't continue upstream's 8.x.
 4. Pull latest images with `docker compose pull`
 5. Start containers with `docker compose up -d`
 

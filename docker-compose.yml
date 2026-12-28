@@ -1,8 +1,10 @@
 name: monitorss-prod
 
-# To update to a specific version, add MONITORSS_VERSION to your .env.prod file (e.g., MONITORSS_VERSION=7.0.1)
-# For major version updates (e.g., 7 to 8), run `git pull` first to get the latest docker-compose changes.
-# See releases: https://github.com/synzen/MonitoRSS/releases
+# Set ICESIGNAL_VERSION in your .env.prod or .env file to the IceSignal release
+# to run (e.g., ICESIGNAL_VERSION=0.1.0). There is no default: Compose stops if
+# it is unset. Upstream MonitoRSS called it MONITORSS_VERSION; rename it.
+# For major version updates, run `git pull` first to get the latest docker-compose changes.
+# See releases: https://github.com/Stealthx3/IceSignal/releases
 
 x-env-files: &env-files
   - path: ./.env.prod
@@ -15,7 +17,7 @@ services:
     extends:
       file: ./docker-compose.base.yml
       service: bot-presence-service
-    image: ghcr.io/synzen/monitorss-bot-presence:${MONITORSS_VERSION:-7}
+    image: ghcr.io/stealthx3/icesignal-bot-presence:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
     command: ["node", "dist/main.js"]
     env_file: *env-files
 
@@ -43,7 +45,7 @@ services:
     extends:
       file: ./docker-compose.base.yml
       service: discord-rest-listener-service
-    image: ghcr.io/synzen/monitorss-discord-rest-listener:${MONITORSS_VERSION:-7}
+    image: ghcr.io/stealthx3/icesignal-discord-rest-listener:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
     command: ["node", "build/app.js"]
     env_file: *env-files
     environment:
@@ -53,7 +55,7 @@ services:
     extends:
       file: ./docker-compose.base.yml
       service: feed-requests-service
-    image: ghcr.io/synzen/monitorss-feed-requests:${MONITORSS_VERSION:-7}
+    image: ghcr.io/stealthx3/icesignal-feed-requests:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
     command: ["node", "dist/main.js"]
     env_file: *env-files
     environment:
@@ -63,7 +65,7 @@ services:
     extends:
       file: ./docker-compose.base.yml
       service: feed-requests-postgres-migration
-    image: ghcr.io/synzen/monitorss-feed-requests:${MONITORSS_VERSION:-7}
+    image: ghcr.io/stealthx3/icesignal-feed-requests:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
     command: "npm run migration:up"
     env_file: *env-files
     environment:
@@ -73,7 +75,7 @@ services:
     extends:
       file: ./docker-compose.base.yml
       service: user-feeds-next-service
-    image: ghcr.io/synzen/monitorss-user-feeds:${MONITORSS_VERSION:-7}
+    image: ghcr.io/stealthx3/icesignal-user-feeds:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
     env_file: *env-files
     environment:
       - NODE_ENV=${NODE_ENV:-production}
@@ -82,7 +84,7 @@ services:
     extends:
       file: ./docker-compose.base.yml
       service: user-feeds-next-postgres-migration
-    image: ghcr.io/synzen/monitorss-user-feeds:${MONITORSS_VERSION:-7}
+    image: ghcr.io/stealthx3/icesignal-user-feeds:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
     command: "node ./dist/src/scripts/run-migrations.js"
     env_file: *env-files
     environment:
@@ -92,14 +94,14 @@ services:
     extends:
       file: ./docker-compose.base.yml
       service: schedule-emitter-service
-    image: ghcr.io/synzen/monitorss-monolith:${MONITORSS_VERSION:-7}
+    image: ghcr.io/stealthx3/icesignal-monolith:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
     command: ["node", "dist/scripts/schedule-emitter.js"]
     env_file: *env-files
     environment:
       - NODE_ENV=${NODE_ENV:-production}
 
   monolith:
-    image: ghcr.io/synzen/monitorss-monolith:${MONITORSS_VERSION:-7}
+    image: ghcr.io/stealthx3/icesignal-monolith:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
     restart: on-failure:3
     depends_on:
       - mongo
