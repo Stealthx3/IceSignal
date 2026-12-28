@@ -3,11 +3,12 @@ services:
   discord-rest-listener:
     restart: on-failure:3
     build:
-      dockerfile: Dockerfile
+      context: ../..
+      dockerfile: services/discord-rest-listener/Dockerfile
       target: build
     volumes:
-      - ./:/usr/src/app
-      - /usr/src/app/node_modules/
+      - ./:/usr/src/app/services/discord-rest-listener
+      - /usr/src/app/services/discord-rest-listener/node_modules/
     command: npm start
     env_file:
       - ./.env

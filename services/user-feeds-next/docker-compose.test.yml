@@ -23,8 +23,8 @@ services:
 
   tests:
     build:
-      context: .
-      dockerfile: Dockerfile.test
+      context: ../..
+      dockerfile: services/user-feeds-next/Dockerfile.test
     depends_on:
       postgres:
         condition: service_healthy
@@ -36,7 +36,7 @@ services:
       USER_FEEDS_REDIS_DISABLE_CLUSTER: "true"
       USER_FEEDS_API_KEY: test-api-key
     volumes:
-      - ./src:/app/src
-      - ./test:/app/test
-      - ./index.ts:/app/index.ts
+      - ./src:/app/services/user-feeds-next/src
+      - ./test:/app/services/user-feeds-next/test
+      - ./index.ts:/app/services/user-feeds-next/index.ts
     command: sh -c "${TEST_COMMAND}"

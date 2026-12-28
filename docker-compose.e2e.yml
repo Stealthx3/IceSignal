@@ -79,8 +79,8 @@ services:
   feed-requests-postgres-migration:
     # The build stage keeps dev deps (tsx) and mirrors docker-compose.base.yml.
     build:
-      context: services/feed-requests
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/feed-requests/Dockerfile
       target: build
       # Set NPM_TOKEN (GitHub read:packages) in the root .env to build the
       # private adapters package in; empty keeps the OSS build (silent skip).
@@ -108,8 +108,8 @@ services:
 
   user-feeds-postgres-migration:
     build:
-      context: services/user-feeds-next
-      dockerfile: Dockerfile.dev
+      context: .
+      dockerfile: services/user-feeds-next/Dockerfile.dev
     restart: "no"
     command: npx tsx ./src/scripts/run-migrations.ts
     depends_on:
@@ -125,8 +125,8 @@ services:
 
   feed-requests-service:
     build:
-      context: services/feed-requests
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/feed-requests/Dockerfile
       args:
         NPM_TOKEN: ${NPM_TOKEN:-}
     restart: "no"
@@ -180,8 +180,8 @@ services:
 
   feed-requests-api:
     build:
-      context: services/feed-requests
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/feed-requests/Dockerfile
       args:
         NPM_TOKEN: ${NPM_TOKEN:-}
     restart: "no"
@@ -236,8 +236,8 @@ services:
         ipv4_address: 11.254.${E2E_INSTANCE:-0}.2
   e2e-user-feeds-service:
     build:
-      context: services/user-feeds-next
-      dockerfile: Dockerfile.dev
+      context: .
+      dockerfile: services/user-feeds-next/Dockerfile.dev
     restart: "no"
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -273,8 +273,8 @@ services:
   # consumer resolve the same queue.
   discord-rest-listener:
     build:
-      context: services/discord-rest-listener
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/discord-rest-listener/Dockerfile
       target: build
     # The Dockerfile's CMD lives in the prod stage, so the build target (which
     # contains build/app.js, per docker-compose.base.yml's comment) has no
@@ -300,8 +300,8 @@ services:
 
   e2e-user-feeds-api:
     build:
-      context: services/user-feeds-next
-      dockerfile: Dockerfile.dev
+      context: .
+      dockerfile: services/user-feeds-next/Dockerfile.dev
     restart: "no"
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -337,8 +337,8 @@ services:
 
   web-api:
     build:
-      context: services/backend-api
-      dockerfile: Dockerfile.dev
+      context: .
+      dockerfile: services/backend-api/Dockerfile.dev
     restart: "no"
     # Source is bind-mounted (narrowly: src only, node_modules stays in the
     # image) so a fresh `up` always runs current backend code — image rebuilds
@@ -346,7 +346,7 @@ services:
     # cached build silently running old source) is structurally impossible.
     # Node reads modules once at boot.
     volumes:
-      - ./services/backend-api/src:/usr/src/app/src
+      - ./services/backend-api/src:/usr/src/app/services/backend-api/src
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -431,11 +431,11 @@ services:
   # fetch-side backoff logic never runs in E2E.
   schedule-emitter:
     build:
-      context: services/backend-api
-      dockerfile: Dockerfile.dev
+      context: .
+      dockerfile: services/backend-api/Dockerfile.dev
     restart: "no"
     volumes:
-      - ./services/backend-api/src:/usr/src/app/src
+      - ./services/backend-api/src:/usr/src/app/services/backend-api/src
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -483,16 +483,16 @@ services:
 
   web-client:
     build:
-      context: services/backend-api
-      dockerfile: Dockerfile.dev
-    working_dir: /usr/src/app/client
+      context: .
+      dockerfile: services/backend-api/Dockerfile.dev
+    working_dir: /usr/src/app/services/backend-api/client
     restart: "no"
     volumes:
-      - ./services/backend-api/client/src:/usr/src/app/client/src:ro
-      - ./services/backend-api/client/public:/usr/src/app/client/public:ro
-      - ./services/backend-api/client/index.html:/usr/src/app/client/index.html:ro
-      - ./services/backend-api/client/vite.config.ts:/usr/src/app/client/vite.config.ts:ro
-      - ./services/backend-api/client/tsconfig.json:/usr/src/app/client/tsconfig.json:ro
+      - ./services/backend-api/client/src:/usr/src/app/services/backend-api/client/src:ro
+      - ./services/backend-api/client/public:/usr/src/app/services/backend-api/client/public:ro
+      - ./services/backend-api/client/index.html:/usr/src/app/services/backend-api/client/index.html:ro
+      - ./services/backend-api/client/vite.config.ts:/usr/src/app/services/backend-api/client/vite.config.ts:ro
+      - ./services/backend-api/client/tsconfig.json:/usr/src/app/services/backend-api/client/tsconfig.json:ro
     depends_on:
       web-api:
         condition: service_healthy

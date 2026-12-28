@@ -1,5 +1,11 @@
+# Build from the repository root (docker-compose.test.yml sets context: ../..):
+# the service installs against the root package-lock.json and uses packages/*
+# as workspaces.
 FROM node:24
 WORKDIR /app
-COPY package*.json ./
-RUN npm install
-COPY tsconfig.json ./
+COPY package.json package-lock.json ./
+COPY packages ./packages
+COPY services/discord-rest-listener/package.json ./services/discord-rest-listener/
+RUN npm ci --workspace=services/discord-rest-listener --no-audit --no-fund
+WORKDIR /app/services/discord-rest-listener
+COPY services/discord-rest-listener/tsconfig.json ./

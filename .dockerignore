@@ -1,9 +1,33 @@
-# The e2e feed-requests image builds from the repo root (workspace-mode
-# contracts); keep that context small. No other image builds from this context.
+# Every image builds from the repository root (context: .), so this file
+# applies to all of them. Keep the context small and free of local state.
 .git
+**/.git
+.github
 **/node_modules
+**/dist
+**/coverage
+**/.env*
+**/npm-debug.log
+**/*.log
+**/*.tsbuildinfo
+**/.tsbuildinfo
+**/*.heapsnapshot
+packages/*/build
+services/discord-rest-listener/build
+services/backend-api/client/dist
 e2e/playwright-report
 e2e/playwright-report-*
 e2e/test-results
 e2e/test-results-*
 e2e/logs
+e2e/**/test-results
+e2e/**/playwright-report
+
+# Tests no image needs, as the old per-service files excluded them. The
+# backend-api, discord-rest-listener and user-feeds-next test images mount
+# their tests as volumes; feed-requests runs its tests from the build stage,
+# so its tests stay in the context.
+services/bot-presence/test
+services/user-feeds-next/test
+services/user-feeds-next/**/*.test.ts
+services/user-feeds-next/**/*.e2e-spec.ts

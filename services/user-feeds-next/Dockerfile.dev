@@ -1,10 +1,15 @@
+# Build from the repository root (context: .): the service installs against the
+# root package-lock.json and uses packages/* as workspaces.
 FROM node:24
 
 WORKDIR /usr/src/app
 
-COPY package*.json ./
-RUN npm install
+COPY package.json package-lock.json ./
+COPY packages ./packages
+COPY services/user-feeds-next/package.json ./services/user-feeds-next/
+RUN npm ci --workspace=services/user-feeds-next --no-audit --no-fund
 
-COPY . .
+COPY services/user-feeds-next ./services/user-feeds-next
+WORKDIR /usr/src/app/services/user-feeds-next
 
 CMD ["npx", "tsx", "--watch", "index.ts"]

@@ -54,8 +54,8 @@ services:
   bot-presence-service:
     restart: on-failure:5
     build:
-      context: services/bot-presence
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/bot-presence/Dockerfile
       target: build
     depends_on:
       rabbitmq-broker:
@@ -70,8 +70,8 @@ services:
   discord-rest-listener-service:
     restart: on-failure:10
     build:
-      context: services/discord-rest-listener
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/discord-rest-listener/Dockerfile
       target: build
     depends_on:
       rabbitmq-broker:
@@ -87,8 +87,8 @@ services:
   feed-requests-postgres-migration:
     restart: on-failure:5
     build:
-      context: services/feed-requests
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/feed-requests/Dockerfile
       target: build
     command: "npm run migration:up"
     depends_on:
@@ -112,8 +112,8 @@ services:
   feed-requests-service:
     restart: on-failure:5
     build:
-      context: services/feed-requests
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/feed-requests/Dockerfile
       target: build
     healthcheck:
       test: "wget --no-verbose --tries=1 --spider http://127.0.0.1:5000/v1/feed-requests/health || exit 1"
@@ -140,8 +140,8 @@ services:
   user-feeds-service:
     restart: on-failure:5
     build:
-      context: services/user-feeds
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/user-feeds/Dockerfile
       target: build
     depends_on:
       - feed-requests-postgres-db
@@ -172,8 +172,8 @@ services:
   user-feeds-postgres-migration:
     restart: on-failure:5
     build:
-      context: services/user-feeds
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/user-feeds/Dockerfile
       target: build
     command: npm run migration:up
     depends_on:
@@ -198,8 +198,8 @@ services:
   user-feeds-next-service:
     restart: on-failure:5
     build:
-      context: services/user-feeds-next
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/user-feeds-next/Dockerfile
     depends_on:
       - feed-requests-postgres-db
       - feed-requests-service
@@ -224,8 +224,8 @@ services:
   user-feeds-next-postgres-migration:
     restart: on-failure:5
     build:
-      context: services/user-feeds-next
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/user-feeds-next/Dockerfile
     command: node ./dist/src/scripts/run-migrations.js
     depends_on:
       - feed-requests-postgres-db
@@ -237,8 +237,8 @@ services:
   # Schedule emitter
   schedule-emitter-service:
     build:
-      context: services/backend-api
-      dockerfile: dockerfiles/web/mixed.Dockerfile
+      context: .
+      dockerfile: services/backend-api/dockerfiles/web/mixed.Dockerfile
       target: build
     restart: on-failure:10
     depends_on:
