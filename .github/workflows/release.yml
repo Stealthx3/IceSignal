@@ -93,16 +93,24 @@ jobs:
           if [[ "${{ steps.version.outputs.PRERELEASE }}" == "true" ]]; then
             flags+=(--prerelease)
           fi
-          assets=()
-          major="${VERSION%%.*}"
-          if (( 10#$major >= 8 )); then
-            mkdir -p release-assets
-            sed "s/MONITORSS_VERSION:-8/MONITORSS_VERSION:-$VERSION/g" examples/docker-compose.yml > release-assets/docker-compose.yml
-            sed "s/^MONITORSS_VERSION=.*/MONITORSS_VERSION=$VERSION/" .env.example > release-assets/example.env
-            printf '\n' >> release-assets/example.env
-            cat examples/otel.env >> release-assets/example.env
-            assets=(release-assets/docker-compose.yml release-assets/example.env)
+          # Every release attaches the example Compose file and env file with
+          # this release's version written in, so a downloaded example runs
+          # the images it shipped with. The repository's copies have no
+          # default, and Compose stops until ICESIGNAL_VERSION is set.
+          mkdir -p release-assets
+          # The replacement keeps ${...} literal for Compose to interpolate.
+          # shellcheck disable=SC2016
+          sed -E 's/\$\{ICESIGNAL_VERSION:\?[^}]*\}/${ICESIGNAL_VERSION:-'"$VERSION"'}/g' \
+            examples/docker-compose.yml > release-assets/docker-compose.yml
+          sed "s/^ICESIGNAL_VERSION=.*/ICESIGNAL_VERSION=$VERSION/" .env.example > release-assets/example.env
+          if grep -q 'ICESIGNAL_VERSION:?' release-assets/docker-compose.yml \
+            || ! grep -qx "ICESIGNAL_VERSION=$VERSION" release-assets/example.env; then
+            echo "Could not write $VERSION into the release examples" >&2
+            exit 1
           fi
+          printf '\n' >> release-assets/example.env
+          cat examples/otel.env >> release-assets/example.env
+          assets=(release-assets/docker-compose.yml release-assets/example.env)
           gh release create "$GITHUB_REF_NAME" \
             "${assets[@]}" \
             --generate-notes \
