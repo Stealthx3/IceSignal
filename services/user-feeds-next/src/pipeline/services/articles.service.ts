@@ -1,4 +1,4 @@
-import type { RequestBudget } from "@monitorss/contracts";
+import type { RequestBudget } from "@icesignal/contracts";
 import { fetchExternalContent } from "../../feed-fetcher/fetch-external-content";
 import { enrichExternalContent } from "./enrich-external-content";
 /**

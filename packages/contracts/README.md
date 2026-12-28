@@ -1,4 +1,4 @@
-# @monitorss/contracts
+# @icesignal/contracts
 
 Single source of truth for RabbitMQ event names, event payload schemas, and shared HTTP schemas across MonitoRSS services.
 
@@ -9,7 +9,7 @@ See [`docs/adr/007-packages-contracts.md`](../../docs/adr/007-packages-contracts
 **Producer:**
 
 ```ts
-import { MessageBrokerQueue, FeedDeliverArticlesSchema } from "@monitorss/contracts";
+import { MessageBrokerQueue, FeedDeliverArticlesSchema } from "@icesignal/contracts";
 
 const payload = FeedDeliverArticlesSchema.parse(builtPayload); // fail fast on producer-side misshape
 await publishMessage(MessageBrokerQueue.FeedDeliverArticles, payload);
@@ -18,7 +18,7 @@ await publishMessage(MessageBrokerQueue.FeedDeliverArticles, payload);
 **Consumer:**
 
 ```ts
-import { MessageBrokerQueue, FeedDeliverArticlesSchema } from "@monitorss/contracts";
+import { MessageBrokerQueue, FeedDeliverArticlesSchema } from "@icesignal/contracts";
 
 connection.createConsumer(
   { queue: MessageBrokerQueue.FeedDeliverArticles },

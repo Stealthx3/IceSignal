@@ -1,4 +1,4 @@
-import setupLogger from "@monitorss/logger";
+import setupLogger from "@icesignal/logger";
 
 const otlpEndpoint = process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
 const otlpHeaders = process.env.OTEL_EXPORTER_OTLP_HEADERS;

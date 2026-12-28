@@ -1,4 +1,4 @@
-import { RequestBudgetSchema } from "@monitorss/contracts";
+import { RequestBudgetSchema } from "@icesignal/contracts";
 /**
  * Zod schema for GET /v1/user-feeds/get-articles request
  * Matches user-feeds GetUserFeedArticlesInputDto

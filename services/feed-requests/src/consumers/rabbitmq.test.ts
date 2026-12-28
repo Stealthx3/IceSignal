@@ -1,6 +1,6 @@
 import { describe, it, mock } from 'node:test';
 import assert from 'node:assert';
-import { MessageBrokerQueue } from '@monitorss/contracts';
+import { MessageBrokerQueue } from '@icesignal/contracts';
 import { createPublisher, createQueueConsumer } from './rabbitmq';
 import { silenceLogger } from '../test/helpers/silence-logger';
 

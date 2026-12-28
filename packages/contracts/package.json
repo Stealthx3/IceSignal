@@ -1,5 +1,5 @@
 {
-  "name": "@monitorss/contracts",
+  "name": "@icesignal/contracts",
   "version": "0.5.0",
   "description": "Canonical RabbitMQ event names and shared wire schemas for MonitoRSS services.",
   "main": "build/index.js",
@@ -7,9 +7,7 @@
   "files": [
     "build"
   ],
-  "publishConfig": {
-    "access": "public"
-  },
+  "private": true,
   "repository": {
     "type": "git",
     "url": "git+https://github.com/synzen/MonitoRSS.git",

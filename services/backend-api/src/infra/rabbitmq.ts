@@ -2,8 +2,8 @@ import { Connection } from "rabbitmq-client";
 import logger from "./logger";
 
 // Re-export the canonical MessageBrokerQueue enum so existing imports keep working.
-// New code should import directly from "@monitorss/contracts".
-export { MessageBrokerQueue } from "@monitorss/contracts";
+// New code should import directly from "@icesignal/contracts".
+export { MessageBrokerQueue } from "@icesignal/contracts";
 
 export async function createRabbitConnection(url: string): Promise<Connection> {
   const connection = new Connection(encodeURI(url));

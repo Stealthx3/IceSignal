@@ -40,10 +40,10 @@ export const MAX_ARTICLE_INJECTION_ARTICLE_COUNT = 50;
 /**
  * Message broker queue names for RabbitMQ.
  *
- * Canonical definition lives in `@monitorss/contracts`. This re-export keeps
- * existing imports working; new code should import from "@monitorss/contracts" directly.
+ * Canonical definition lives in `@icesignal/contracts`. This re-export keeps
+ * existing imports working; new code should import from "@icesignal/contracts" directly.
  */
-export { MessageBrokerQueue } from "@monitorss/contracts";
+export { MessageBrokerQueue } from "@icesignal/contracts";
 
 /**
  * Codes indicating why a feed was disabled.
