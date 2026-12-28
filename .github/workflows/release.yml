@@ -15,28 +15,29 @@ jobs:
       id-token: write
     strategy:
       fail-fast: false
+      # Every image builds from the repository root against the root lockfile.
       matrix:
         include:
           - name: user-feeds
-            context: services/user-feeds-next
+            context: .
             target: ""
-            file: ""
+            file: services/user-feeds-next/Dockerfile
           - name: feed-requests
-            context: services/feed-requests
+            context: .
             target: build
-            file: ""
+            file: services/feed-requests/Dockerfile
           - name: monolith
-            context: services/backend-api
+            context: .
             target: prod
             file: services/backend-api/dockerfiles/web/mixed.Dockerfile
           - name: bot-presence
-            context: services/bot-presence
+            context: .
             target: prod
-            file: ""
+            file: services/bot-presence/Dockerfile
           - name: discord-rest-listener
-            context: services/discord-rest-listener
+            context: .
             target: prod
-            file: ""
+            file: services/discord-rest-listener/Dockerfile
     uses: ./.github/workflows/multi-platform-image.yml
     with:
       image: ghcr.io/synzen/monitorss-${{ matrix.name }}

@@ -3,6 +3,8 @@ name: Docker images
 # IceSignal: images are not published on pushes to main. Upstream's push trigger
 # published ghcr.io/<repo>-* images from every merge; the fork-readiness work
 # decides how IceSignal publishes. Pull requests still build without pushing.
+# Every image builds from the repository root (context: .) against the root
+# package-lock.json, so packages/* and the root manifests count as changes too.
 on:
   workflow_dispatch:
   pull_request:
@@ -10,6 +12,11 @@ on:
       - main
     paths:
       - "services/**"
+      - "packages/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".dockerignore"
+      - "scripts/docker/**"
       - ".github/workflows/docker-images.yml"
       - ".github/workflows/multi-platform-image.yml"
 
@@ -35,22 +42,47 @@ jobs:
           filters: |
             user-feeds:
               - 'services/user-feeds-next/**'
+              - 'packages/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - '.dockerignore'
+              - 'scripts/docker/**'
               - '.github/workflows/docker-images.yml'
               - '.github/workflows/multi-platform-image.yml'
             feed-requests:
               - 'services/feed-requests/**'
+              - 'packages/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - '.dockerignore'
+              - 'scripts/docker/**'
               - '.github/workflows/docker-images.yml'
               - '.github/workflows/multi-platform-image.yml'
             backend-api:
               - 'services/backend-api/**'
+              - 'packages/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - '.dockerignore'
+              - 'scripts/docker/**'
               - '.github/workflows/docker-images.yml'
               - '.github/workflows/multi-platform-image.yml'
             bot-presence:
               - 'services/bot-presence/**'
+              - 'packages/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - '.dockerignore'
+              - 'scripts/docker/**'
               - '.github/workflows/docker-images.yml'
               - '.github/workflows/multi-platform-image.yml'
             discord-rest-listener:
               - 'services/discord-rest-listener/**'
+              - 'packages/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - '.dockerignore'
+              - 'scripts/docker/**'
               - '.github/workflows/docker-images.yml'
               - '.github/workflows/multi-platform-image.yml'
 
@@ -62,7 +94,8 @@ jobs:
     with:
       image: ghcr.io/${{ github.repository }}-user-feeds
       scope: user-feeds
-      context: services/user-feeds-next
+      context: .
+      file: services/user-feeds-next/Dockerfile
       push: ${{ github.event_name == 'push' }}
       tags: |
         type=ref,event=branch
@@ -76,7 +109,8 @@ jobs:
     with:
       image: ghcr.io/${{ github.repository }}-feed-requests
       scope: feed-requests
-      context: services/feed-requests
+      context: .
+      file: services/feed-requests/Dockerfile
       target: build
       push: ${{ github.event_name == 'push' }}
       tags: |
@@ -91,7 +125,7 @@ jobs:
     with:
       image: ghcr.io/${{ github.repository }}-monolith
       scope: monolith
-      context: services/backend-api
+      context: .
       file: services/backend-api/dockerfiles/web/mixed.Dockerfile
       target: prod
       push: ${{ github.event_name == 'push' }}
@@ -107,7 +141,8 @@ jobs:
     with:
       image: ghcr.io/${{ github.repository }}-bot-presence
       scope: bot-presence
-      context: services/bot-presence
+      context: .
+      file: services/bot-presence/Dockerfile
       target: prod
       push: ${{ github.event_name == 'push' }}
       tags: |
@@ -122,7 +157,8 @@ jobs:
     with:
       image: ghcr.io/${{ github.repository }}-discord-rest-listener
       scope: discord-rest-listener
-      context: services/discord-rest-listener
+      context: .
+      file: services/discord-rest-listener/Dockerfile
       target: prod
       push: ${{ github.event_name == 'push' }}
       tags: |

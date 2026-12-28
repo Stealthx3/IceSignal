@@ -5,11 +5,17 @@ on:
     branches: [main]
     paths:
       - "services/discord-rest-listener/**"
+      - "packages/**"
+      - "package*.json"
+      - ".dockerignore"
       - ".github/workflows/discord-rest-listener-tests.yml"
   pull_request:
     branches: [main]
     paths:
       - "services/discord-rest-listener/**"
+      - "packages/**"
+      - "package*.json"
+      - ".dockerignore"
       - ".github/workflows/discord-rest-listener-tests.yml"
 
 permissions:

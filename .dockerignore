@@ -1,7 +1,18 @@
-# The e2e feed-requests image builds from the repo root (workspace-mode
-# contracts); keep that context small. No other image builds from this context.
+# Every image builds from the repository root (context: .), so this file
+# applies to all of them. Keep the context small and free of local state.
 .git
 **/node_modules
+**/dist
+**/coverage
+**/.env*
+**/npm-debug.log
+**/*.log
+**/*.tsbuildinfo
+**/.tsbuildinfo
+**/*.heapsnapshot
+packages/*/build
+services/discord-rest-listener/build
+services/backend-api/client/dist
 e2e/playwright-report
 e2e/playwright-report-*
 e2e/test-results

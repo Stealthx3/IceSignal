@@ -18,8 +18,8 @@ services:
 
   tests:
     build:
-      context: .
-      dockerfile: Dockerfile.test
+      context: ../..
+      dockerfile: services/discord-rest-listener/Dockerfile.test
     depends_on:
       mongo:
         condition: service_healthy
@@ -35,7 +35,7 @@ services:
       TS_NODE_FILES: "true"
       NODE_OPTIONS: "--require ts-node/register"
     volumes:
-      - ./src:/app/src
-      - ./test:/app/test
-      - ./tsconfig.json:/app/tsconfig.json
+      - ./src:/app/services/discord-rest-listener/src
+      - ./test:/app/services/discord-rest-listener/test
+      - ./tsconfig.json:/app/services/discord-rest-listener/tsconfig.json
     command: sh -c "${TEST_COMMAND}"

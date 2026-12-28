@@ -5,10 +5,16 @@ on:
     branches: [main]
     paths:
       - 'services/backend-api/**'
+      - 'packages/**'
+      - 'package*.json'
+      - '.dockerignore'
   pull_request:
     branches: [main]
     paths:
       - 'services/backend-api/**'
+      - 'packages/**'
+      - 'package*.json'
+      - '.dockerignore'
 
 permissions:
   contents: read

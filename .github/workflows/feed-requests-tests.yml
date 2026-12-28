@@ -8,6 +8,7 @@ on:
       - "packages/contracts/**"
       - "packages/logger/**"
       - "package*.json"
+      - ".dockerignore"
       - ".github/workflows/feed-requests-tests.yml"
   pull_request:
     branches: [main]
@@ -16,6 +17,7 @@ on:
       - "packages/contracts/**"
       - "packages/logger/**"
       - "package*.json"
+      - ".dockerignore"
       - ".github/workflows/feed-requests-tests.yml"
 
 permissions:
