@@ -11,7 +11,7 @@
     "e2e"
   ],
   "scripts": {
-    "build:packages": "npm run build --workspace=packages/contracts --workspace=packages/logger",
+    "build:packages": "npm run build --workspace=packages/contracts --workspace=packages/logger --workspace=packages/discord-rest",
     "dev": "npm run dev --workspace=e2e",
     "e2e": "tsx e2e/scripts/run-e2e.ts",
     "e2e:doctor": "tsx e2e/scripts/run-e2e.ts --doctor",

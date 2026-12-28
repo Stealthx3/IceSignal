@@ -1,10 +1,10 @@
 import { describe, it, before, after, beforeEach } from "node:test";
 import assert from "node:assert";
-import type { JobResponse } from "@synzen/discord-rest";
+import type { JobResponse } from "@icesignal/discord-rest";
 import type {
   JobData,
   JobResponseError,
-} from "@synzen/discord-rest/dist/RESTConsumer";
+} from "@icesignal/discord-rest/build/RESTConsumer";
 import { processDeliveryResult } from "./discord/result-processor";
 import { getUnderLimitCheck } from "./rate-limiting";
 import {

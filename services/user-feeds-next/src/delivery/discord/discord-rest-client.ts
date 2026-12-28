@@ -2,7 +2,7 @@
  * Discord REST Client abstraction.
  *
  * Provides an interface for Discord API operations, allowing different
- * implementations for production (using @synzen/discord-rest) and testing.
+ * implementations for production (using @icesignal/discord-rest) and testing.
  *
  * Follows the same pattern as delivery-record-store.ts.
  */

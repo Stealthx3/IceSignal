@@ -1,12 +1,12 @@
 /**
- * Production Discord REST client using @synzen/discord-rest.
+ * Production Discord REST client using @icesignal/discord-rest.
  *
  * This implementation uses:
  * - RESTProducer for async message enqueuing via RabbitMQ
  * - RESTHandler for synchronous Discord API calls
  */
 
-import { RESTProducer, RESTHandler } from "@synzen/discord-rest";
+import { RESTProducer, RESTHandler } from "@icesignal/discord-rest";
 import type {
   DiscordRestClient,
   DiscordEnqueueOptions,
@@ -35,7 +35,7 @@ const DISCORD_API_BASE_URL =
 // ============================================================================
 
 /**
- * Create a production Discord REST client using @synzen/discord-rest.
+ * Create a production Discord REST client using @icesignal/discord-rest.
  *
  * The client must be initialized before use by calling `initialize()`.
  */
