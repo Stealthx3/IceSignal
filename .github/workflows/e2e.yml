@@ -82,8 +82,31 @@ jobs:
             e2e/logs/
           retention-days: 30
 
-  e2e-paddle:
+  # IceSignal: e2e-paddle needs upstream's Paddle sandbox secrets, which this
+  # repository does not have. This gate reads them (already mapped into the
+  # workflow-level env above) and e2e-paddle is skipped when either is empty.
+  # A job-level `if:` cannot read env or secrets, hence the separate gate job.
+  # The billing removal under the platform-provider decision (option C, see
+  # docs/decisions/2026-12-27-platform-provider-hook.md) deletes this gate and
+  # the e2e-paddle job together.
+  paddle-secrets:
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    outputs:
+      present: ${{ steps.check.outputs.present }}
+    steps:
+      - id: check
+        run: |
+          if [ -n "$BACKEND_API_PADDLE_KEY" ] && [ -n "$VITE_PADDLE_CLIENT_TOKEN" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Paddle secrets are not set; e2e-paddle is skipped."
+          fi
+
+  e2e-paddle:
+    needs: paddle-secrets
+    if: needs.paddle-secrets.outputs.present == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
