@@ -1,4 +1,4 @@
-import { RESTProducer } from "@synzen/discord-rest"
+import { RESTProducer } from "@icesignal/discord-rest"
 import { createConsumerApp, type ConsumerAppHandle } from "../../src/app"
 import { AmqpChannel } from "../../src/constants/amqpChannels"
 import { setupTestEnvironment, type TestEnvironment } from "./setup-integration-tests"

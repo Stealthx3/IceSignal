@@ -7,6 +7,7 @@ on:
       - "services/user-feeds-next/**"
       - "packages/contracts/**"
       - "packages/logger/**"
+      - "packages/discord-rest/**"
       - "package*.json"
       - "services/*/package.json"
       - "e2e/package.json"
@@ -19,6 +20,7 @@ on:
       - "services/user-feeds-next/**"
       - "packages/contracts/**"
       - "packages/logger/**"
+      - "packages/discord-rest/**"
       - "package*.json"
       - "services/*/package.json"
       - "e2e/package.json"
@@ -43,7 +45,9 @@ jobs:
       - name: Check @icesignal packages are workspace links
         run: node scripts/ci/check-workspace-links.mjs
       - name: Install user-feeds workspaces
-        run: npm ci --workspace=services/user-feeds-next --workspace=packages/contracts --workspace=packages/logger --include-workspace-root
+        run: npm ci --workspace=services/user-feeds-next --workspace=packages/contracts --workspace=packages/logger --workspace=packages/discord-rest --include-workspace-root
+      - name: Test the vendored discord-rest package
+        run: npm test --workspace=packages/discord-rest
       - name: Build user-feeds
         run: npm run build --workspace=user-feeds-next
       - name: Run user-feeds tests

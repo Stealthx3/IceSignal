@@ -5,7 +5,7 @@
  * Matches the pattern from user-feeds discord-message-enqueue.service.ts.
  */
 
-import { RESTProducer } from "@synzen/discord-rest";
+import { RESTProducer } from "@icesignal/discord-rest";
 import type { Article } from "../../articles/parser";
 import type { DiscordMessageApiPayload } from "./formatting-types";
 import {

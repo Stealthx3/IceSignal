@@ -1,8 +1,8 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert";
 import { randomUUID } from "crypto";
-import type { JobResponse } from "@synzen/discord-rest";
-import type { JobResponseError } from "@synzen/discord-rest/dist/RESTConsumer";
+import type { JobResponse } from "@icesignal/discord-rest";
+import type { JobResponseError } from "@icesignal/discord-rest/build/RESTConsumer";
 import {
   handleArticleDeliveryResult,
   type QueuePublisher,

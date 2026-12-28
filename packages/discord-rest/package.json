@@ -1,0 +1,41 @@
+{
+  "name": "@icesignal/discord-rest",
+  "version": "0.7.0-beta.17",
+  "description": "Discord REST requests over RabbitMQ with rate-limit handling. Vendored from synzen/discord-rest; see VENDORED.md.",
+  "main": "build/index.js",
+  "types": "build/index.d.ts",
+  "files": [
+    "build"
+  ],
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/synzen/discord-rest"
+  },
+  "scripts": {
+    "prepare": "tsc",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "test": "node --import tsx --test \"src/*.test.ts\"",
+    "test-e2e": "node --import tsx --test \"test/*.test.ts\""
+  },
+  "author": "synzen",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "@discordjs/rest": "^2.6.3",
+    "amqp-connection-manager": "^5.0.1",
+    "amqplib": "^2.2.0",
+    "dayjs": "^1.11.23",
+    "nanoid": "^3.3.20",
+    "source-map-support": "^0.5.21",
+    "yup": "^1.7.1"
+  }
+}
