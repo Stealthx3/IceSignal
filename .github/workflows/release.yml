@@ -11,6 +11,10 @@ on:
     tags:
       - 'v*'
 
+# No default token permissions: each job asks for what it needs. Only
+# build-images (the publish job) can write packages.
+permissions: {}
+
 jobs:
   build-images:
     name: Build ${{ matrix.name }}
@@ -64,8 +68,7 @@ jobs:
       contents: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
-
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Get version from tag
         id: version
         run: |
