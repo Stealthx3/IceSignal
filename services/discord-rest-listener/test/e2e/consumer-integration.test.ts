@@ -250,7 +250,7 @@ describe("consumer integration", () => {
   })
 
   // ==========================================================================
-  // LIBRARY — these encode @synzen/discord-rest-specific behavior. The wiring
+  // LIBRARY — these encode @icesignal/discord-rest-specific behavior. The wiring
   // (events, retry policy, header detection) may not survive the discord.js
   // migration unchanged. During migration, decide for each whether to
   // re-implement the underlying behavior or accept a difference (and update or

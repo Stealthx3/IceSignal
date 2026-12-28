@@ -265,7 +265,7 @@ services:
       - e2e-default
 
   # Consumes the Discord-message queue the delivery pipeline enqueues onto
-  # (@synzen/discord-rest RESTProducer in user-feeds-next) and performs the
+  # (@icesignal/discord-rest RESTProducer in user-feeds-next) and performs the
   # actual Discord API calls, forwarding job results back to user-feeds-next
   # via the delivery-result queue. Without it, delivery records stay
   # pending-delivery forever and no message ever reaches the mock Discord.

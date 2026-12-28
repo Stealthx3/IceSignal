@@ -1,8 +1,8 @@
-import type { JobResponse } from "@synzen/discord-rest";
+import type { JobResponse } from "@icesignal/discord-rest";
 import type {
   JobData,
   JobResponseError,
-} from "@synzen/discord-rest/dist/RESTConsumer";
+} from "@icesignal/discord-rest/build/RESTConsumer";
 import type { LogicalExpression } from "../articles/filters";
 import type { FeedV2Event } from "../shared/schemas";
 import type { FilterExplainBlockedDetail } from "../shared/delivery-preview";
