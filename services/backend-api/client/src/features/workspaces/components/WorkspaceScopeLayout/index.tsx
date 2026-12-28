@@ -55,7 +55,9 @@ export const WorkspaceScopeLayout = ({ header }: { header?: ReactNode }) => {
         value={{
           workspaceId: workspace?.id,
           workspaceSlug: workspace?.slug ?? workspaceSlug,
+          workspaceName: workspace?.name,
           maxFeeds: workspace?.maxFeeds,
+          maxDailyArticles: workspace?.maxDailyArticles,
           // Dormant = billing exists on this instance but the workspace has no
           // active subscription; feed UI swaps to activation prompts.
           workspaceDormant: workspace ? isPaddleConfigured && !workspace.subscription : undefined,

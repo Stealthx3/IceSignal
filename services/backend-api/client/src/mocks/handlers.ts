@@ -1,5 +1,6 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { delay, HttpResponse, http } from "msw";
+import premiumFeedPolicy from "@/shared/premium-feed-policy.json";
 import {
   GetDiscordAuthStatusOutput,
   GetDiscordBotOutput,
@@ -109,6 +110,16 @@ function escapeRegex(input: string): string {
 }
 
 const handlers = [
+  http.get("/api/v1/curated-feeds/discovery-hints", () =>
+    HttpResponse.json({ result: { hints: [] } }),
+  ),
+  http.get("/api/v1/subscription-products/premium-feed-policy", () =>
+    HttpResponse.json({ data: {
+      freeMinimumIntervalSeconds: Math.max(premiumFeedPolicy.freePersonal.minimumIntervalSeconds, premiumFeedPolicy.defaultProviderMinimumIntervalSeconds),
+      personalMinimumIntervalSeconds: Math.max(premiumFeedPolicy.personal.minimumIntervalSeconds, premiumFeedPolicy.defaultProviderMinimumIntervalSeconds),
+      workspaceMinimumIntervalSeconds: Math.max(premiumFeedPolicy.paidPlanMinimumIntervalSeconds, premiumFeedPolicy.defaultProviderMinimumIntervalSeconds),
+    } }),
+  ),
   http.get("/api/v1/subscription-products/update-preview", async () => {
     await delay(500);
 
@@ -297,6 +308,7 @@ const handlers = [
         role: workspace.role,
         needsBilling: workspace.needsBilling,
         maxFeeds: workspace.maxFeeds,
+        maxDailyArticles: workspace.maxDailyArticles,
       },
     });
   }),
@@ -683,6 +695,7 @@ const handlers = [
       results: limitedResults,
       total: filtered.length,
       feedsWithoutConnections: 0,
+      premiumFeedCount: 0, premiumFeedLimit: 2,
     });
   }),
 
@@ -755,6 +768,18 @@ const handlers = [
     return HttpResponse.json<CreateUserFeedDeduplicatedUrlsOutput>({
       result: {
         urls,
+      },
+    });
+  }),
+
+  http.post("/api/v1/user-feeds/preview-by-url", async () => {
+    return HttpResponse.json({
+      result: {
+        requestStatus: "SUCCESS",
+        articles: [
+          { title: "Example article", url: "https://example.com/article" },
+          { title: "Another recent article", url: "https://example.com/another-article" },
+        ],
       },
     });
   }),

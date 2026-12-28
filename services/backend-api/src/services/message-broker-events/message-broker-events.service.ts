@@ -19,6 +19,7 @@ import {
 } from "../../repositories/shared/enums";
 import { FeedFetcherFetchStatus } from "../feed-fetcher-api/types";
 import type { SupportersService } from "../supporters/supporters.service";
+import { getFeedBenefitsScope } from "../supporters/feed-benefits-scope";
 import type { NotificationsService } from "../notifications/notifications.service";
 import { ArticleRejectCode } from "../../shared/enums/article-reject-code";
 import { FeedRejectCode } from "../../shared/enums/feed-reject-code";
@@ -524,6 +525,7 @@ export class MessageBrokerEventsService {
     userFeed: UserFeedForDelivery | IUserFeed,
     user?: UserForDelivery,
     workspace?: WorkspaceForDelivery,
+    options?: { resetBaseline?: boolean },
   ): Promise<void> {
     const allConnections = Object.values(userFeed.connections).flat() as Array<{
       customPlaceholders?: unknown[];
@@ -538,8 +540,9 @@ export class MessageBrokerEventsService {
     let allowExternalProperties = false;
 
     if (hasCustomPlaceholders || hasExternalProperties) {
-      const benefits =
-        await this.deps.supportersService.resolveFeedBenefits(userFeed);
+      const benefits = await this.deps.supportersService.resolveFeedBenefits(
+        getFeedBenefitsScope(userFeed.workspaceId, userFeed.user.discordUserId),
+      );
 
       allowCustomPlaceholders = benefits.allowCustomPlaceholders;
       allowExternalProperties = benefits.allowExternalProperties;
@@ -552,7 +555,21 @@ export class MessageBrokerEventsService {
       parseExternalProperties: allowExternalProperties,
       user,
       workspace,
+      resetBaseline: options?.resetBaseline,
     });
+  }
+
+  async resetAndRefreshFeed(
+    userFeed: UserFeedForDelivery | IUserFeed,
+    user?: UserForDelivery,
+    workspace?: WorkspaceForDelivery,
+  ): Promise<void> {
+    await this.emitDeliverFeedArticlesEventWithPremiumCheck(
+      userFeed,
+      user,
+      workspace,
+      { resetBaseline: true },
+    );
   }
 
   async emitDeliverFeedArticlesEvent({
@@ -562,6 +579,7 @@ export class MessageBrokerEventsService {
     parseExternalProperties,
     user,
     workspace,
+    resetBaseline,
   }: {
     userFeed: UserFeedForDelivery | IUserFeed;
     maxDailyArticles: number;
@@ -569,6 +587,7 @@ export class MessageBrokerEventsService {
     parseExternalProperties?: boolean;
     user?: UserForDelivery;
     workspace?: WorkspaceForDelivery;
+    resetBaseline?: boolean;
   }): Promise<void> {
     const discordChannelMediums = userFeed.connections.discordChannels
       .filter((c) => !c.disabledCode)
@@ -647,8 +666,6 @@ export class MessageBrokerEventsService {
         workspace,
       }),
       decryptionKey: this.deps.config.BACKEND_API_ENCRYPTION_KEY_HEX,
-      redditFeedBaseUrl:
-        this.deps.config.BACKEND_API_REDDIT_AUTHENTICATED_FEED_BASE_URL,
     });
 
     const publishData = {
@@ -695,6 +712,7 @@ export class MessageBrokerEventsService {
       MessageBrokerQueue.FeedDeliverArticles,
       {
         debug,
+        resetBaseline,
         timestamp: Date.now(),
         data: publishData,
         source: "backend-api::message-broker-events",

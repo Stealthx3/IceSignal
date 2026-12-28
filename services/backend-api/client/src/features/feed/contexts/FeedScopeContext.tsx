@@ -16,8 +16,10 @@ export interface FeedScope {
   workspaceId?: string;
   /** The current workspace's slug, for building workspace-scoped route links. */
   workspaceSlug?: string;
+  workspaceName?: string;
   /** The current workspace's feed limit, for the feed-limit bar. */
   maxFeeds?: number;
+  maxDailyArticles?: number;
   /**
    * True when billing is enabled on this instance and the workspace has no
    * active subscription: feeds are disabled and feed creation is rejected, so

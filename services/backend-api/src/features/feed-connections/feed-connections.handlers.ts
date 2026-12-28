@@ -1,6 +1,10 @@
 import type { FastifyRequest, FastifyReply } from "fastify";
 import logger from "../../infra/logger";
-import { NotFoundError, ApiErrorCode } from "../../infra/error-handler";
+import {
+  ForbiddenError,
+  NotFoundError,
+  ApiErrorCode,
+} from "../../infra/error-handler";
 import {
   FeedConnectionType,
   FeedConnectionDisabledCode,
@@ -9,6 +13,7 @@ import {
 import { CannotEnableAutoDisabledConnection } from "../../shared/exceptions/feed-connections.exceptions";
 import type { IFeedEmbed } from "../../repositories/interfaces/feed-embed.types";
 import type { IDiscordChannelConnection } from "../../repositories/interfaces/feed-connection.types";
+import { getFeedBenefitsScope } from "../../services/supporters/feed-benefits-scope";
 import { convertToFlatDiscordEmbeds } from "../../shared/utils/convert-to-flat-discord-embeds";
 import { convertToNestedDiscordEmbed } from "../../shared/utils/convert-to-nested-discord-embed";
 import type {
@@ -32,6 +37,7 @@ import type {
 import {
   resolveFeedForRequester,
   canAccessConnection,
+  canManageFeedSettings,
 } from "../../shared/utils/feed-access";
 
 export function formatDiscordChannelConnectionResponse(
@@ -130,7 +136,11 @@ export async function createDiscordChannelConnectionHandler(
   const { discordUserId, accessToken } = request;
   const { feedId } = request.params;
 
-  const { feed } = await resolveFeedForRequester(request, feedId);
+  const { feed, isAdmin } = await resolveFeedForRequester(request, feedId);
+
+  if (!canManageFeedSettings(feed, discordUserId, isAdmin)) {
+    throw new ForbiddenError(ApiErrorCode.MISSING_SHARED_MANAGER_PERMISSIONS);
+  }
 
   const {
     name,
@@ -275,6 +285,14 @@ export async function copyConnectionSettingsHandler(
 
   const { properties, targetDiscordChannelConnectionIds } = request.body;
 
+  if (
+    targetDiscordChannelConnectionIds.some(
+      (id) => !canAccessConnection(feed, discordUserId, isAdmin, id),
+    )
+  ) {
+    throw new NotFoundError(ApiErrorCode.FEED_CONNECTION_NOT_FOUND);
+  }
+
   await feedConnectionsDiscordChannelsService.copySettings(feed, connection, {
     properties: properties as CopyableSetting[],
     targetDiscordChannelConnectionIds,
@@ -326,8 +344,8 @@ export async function cloneConnectionHandler(
       targetFeedIds,
       targetFeedSelectionType:
         (targetFeedSelectionType as
-          | UserFeedTargetFeedSelectionType
-          | undefined) ?? UserFeedTargetFeedSelectionType.All,
+          UserFeedTargetFeedSelectionType | undefined) ??
+        UserFeedTargetFeedSelectionType.All,
       targetFeedSearch,
       targetFeedExcludeIds,
     },
@@ -570,10 +588,10 @@ export async function updateDiscordChannelConnectionHandler(
       connectionId,
       {
         accessToken: accessToken.access_token,
-        feed: {
-          user: feed.user,
-          connections: feed.connections,
-        },
+        benefitsScope: getFeedBenefitsScope(
+          feed.workspaceId,
+          feed.user.discordUserId,
+        ),
         oldConnection: connection,
         updates: {
           name: body.name,

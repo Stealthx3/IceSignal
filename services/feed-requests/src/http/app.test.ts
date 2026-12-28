@@ -92,6 +92,7 @@ function createMockStoredRequest(
 
 function createMockDeps() {
   const feedFetcher = {
+    canReuseCachedResponse: mock.fn(() => true),
     fetchAndSaveResponse: mock.fn<any>(),
     getLatestRequest: mock.fn<any>(),
     getLatestRequestNon304: mock.fn<any>(),
@@ -109,14 +110,31 @@ function createMockDeps() {
     incrementUrlCount: mock.fn<any>(),
   };
 
+  const platformUrlMatcher = mock.fn<any>(() => false);
+  const platformUrlResolver = mock.fn<any>(() => null);
+  const requestBudgetLimiter = {
+    reserve: mock.fn<any>(async () => ({ retryAfterSeconds: 0 })),
+  };
+
   const deps: HttpAppDeps = {
     apiKey: API_KEY,
     feedFetcher: feedFetcher as never,
     partitionedRequestsStore: partitionedRequestsStore as never,
     hostRateLimiter: hostRateLimiter as never,
+    requestBudgetLimiter,
+    isPlatformUrl: platformUrlMatcher as never,
+    resolvePlatformUrl: platformUrlResolver as never,
   };
 
-  return { deps, feedFetcher, partitionedRequestsStore, hostRateLimiter };
+  return {
+    deps,
+    feedFetcher,
+    partitionedRequestsStore,
+    hostRateLimiter,
+    platformUrlMatcher,
+    platformUrlResolver,
+    requestBudgetLimiter,
+  };
 }
 
 describe('HTTP app', () => {
@@ -130,6 +148,35 @@ describe('HTTP app', () => {
   });
 
   describe('routing and auth', () => {
+    it('requires authentication and returns the injected discovery metadata', async () => {
+      const missing = await app.inject({
+        method: 'GET',
+        url: '/v1/platform/discovery-hints',
+      });
+      assert.strictEqual(missing.statusCode, 403);
+      const response = await app.inject({
+        method: 'GET',
+        url: '/v1/platform/discovery-hints',
+        headers: { 'api-key': API_KEY },
+      });
+      assert.deepStrictEqual(response.json(), { hints: [] });
+      const hint = {
+        name: 'Example',
+        keywords: ['example'],
+        hosts: ['example.test'],
+        description: 'Paste a profile:',
+        example: 'https://example.test/profile',
+      };
+      const withHints = createApp({ ...mocks.deps, discoveryHints: [hint] });
+      await withHints.ready();
+      const populated = await withHints.inject({
+        method: 'GET',
+        url: '/v1/platform/discovery-hints',
+        headers: { 'api-key': API_KEY },
+      });
+      assert.deepStrictEqual(populated.json(), { hints: [hint] });
+      await withHints.close();
+    });
     it('serves the health endpoint without an api key', async () => {
       const res = await app.inject({
         method: 'GET',
@@ -447,6 +494,195 @@ describe('HTTP app', () => {
   });
 
   describe('POST /v1/feed-requests', () => {
+    it('rejects invalid request budget windows', async () => {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/v1/feed-requests',
+        headers: { 'api-key': API_KEY },
+        payload: {
+          url: 'https://x.com/test',
+          requestBudget: {
+            mode: 'limited',
+            key: 'account:test',
+            limits: [{ count: 1, windowSeconds: 0 }],
+          },
+        },
+      });
+      assert.strictEqual(res.statusCode, 400);
+      assert.strictEqual(
+        mocks.requestBudgetLimiter.reserve.mock.callCount(),
+        0,
+      );
+    });
+
+    it('rejects an uncached over-budget fetch without contacting the provider', async () => {
+      mocks.requestBudgetLimiter.reserve.mock.mockImplementation(async () => ({
+        retryAfterSeconds: 42,
+      }));
+      mocks.feedFetcher.getLatestRequest.mock.mockImplementation(
+        async () => null,
+      );
+      mocks.feedFetcher.getLatestRequestNon304.mock.mockImplementation(
+        async () => null,
+      );
+      let providerCalls = 0;
+      mocks.feedFetcher.fetchAndSaveResponse.mock.mockImplementation(
+        async (
+          _url: string,
+          options: { beforePlatformFetch: () => Promise<void> },
+        ) => {
+          await options.beforePlatformFetch();
+          providerCalls++;
+        },
+      );
+      const res = await app.inject({
+        method: 'POST',
+        url: '/v1/feed-requests',
+        headers: { 'api-key': API_KEY },
+        payload: {
+          url,
+          usePlatformProvider: true,
+          requestBudget: {
+            mode: 'limited',
+            key: 'user:test-user',
+            limits: [
+              { count: 3, windowSeconds: 60 },
+              { count: 10, windowSeconds: 86400 },
+            ],
+          },
+        },
+      });
+      assert.strictEqual(res.statusCode, 429);
+      assert.strictEqual(res.headers['retry-after'], '42');
+      assert.strictEqual(res.json().retryAfterSeconds, 42);
+      assert.strictEqual(providerCalls, 0);
+    });
+
+    it('serves a fresh cached response without reserving budget', async () => {
+      mocks.feedFetcher.getLatestRequest.mock.mockImplementation(async () => ({
+        request: {
+          status: RequestStatus.OK,
+          createdAt: new Date(),
+          response: { statusCode: 200 },
+        },
+        decodedResponseText: 'cached',
+      }));
+      const res = await app.inject({
+        method: 'POST',
+        url: '/v1/feed-requests',
+        headers: { 'api-key': API_KEY },
+        payload: {
+          url,
+          usePlatformProvider: true,
+          executeFetchIfStale: true,
+          requestBudget: {
+            mode: 'limited',
+            key: 'user:test-user',
+            limits: [
+              { count: 3, windowSeconds: 60 },
+              { count: 10, windowSeconds: 86400 },
+            ],
+          },
+        },
+      });
+      assert.strictEqual(res.statusCode, 200);
+      assert.strictEqual(
+        mocks.requestBudgetLimiter.reserve.mock.callCount(),
+        0,
+      );
+    });
+
+    it('keeps the reservation when the attempted fetch fails', async () => {
+      mocks.feedFetcher.getLatestRequest.mock.mockImplementation(
+        async () => null,
+      );
+      mocks.feedFetcher.getLatestRequestNon304.mock.mockImplementation(
+        async () => null,
+      );
+      mocks.feedFetcher.fetchAndSaveResponse.mock.mockImplementation(
+        async (
+          _url: string,
+          options: { beforePlatformFetch: () => Promise<void> },
+        ) => {
+          await options.beforePlatformFetch();
+          throw new Error('provider failure');
+        },
+      );
+      const res = await app.inject({
+        method: 'POST',
+        url: '/v1/feed-requests',
+        headers: { 'api-key': API_KEY },
+        payload: {
+          url,
+          usePlatformProvider: true,
+          requestBudget: {
+            mode: 'limited',
+            key: 'user:test-user',
+            limits: [
+              { count: 3, windowSeconds: 60 },
+              { count: 10, windowSeconds: 86400 },
+            ],
+          },
+        },
+      });
+      assert.strictEqual(res.statusCode, 500);
+      assert.strictEqual(
+        mocks.requestBudgetLimiter.reserve.mock.callCount(),
+        1,
+      );
+      assert.strictEqual(
+        mocks.feedFetcher.fetchAndSaveResponse.mock.callCount(),
+        1,
+      );
+    });
+
+    it('shares concurrent lookups for the same scope and URL', async () => {
+      mocks.feedFetcher.getLatestRequest.mock.mockImplementation(
+        async () => null,
+      );
+      mocks.feedFetcher.getLatestRequestNon304.mock.mockImplementation(
+        async () => null,
+      );
+      const record = createMockInsert(url, RequestStatus.OK, 200);
+      mocks.feedFetcher.fetchAndSaveResponse.mock.mockImplementation(
+        async (
+          _url: string,
+          options: { beforePlatformFetch: () => Promise<void> },
+        ) => {
+          await options.beforePlatformFetch();
+          await new Promise((resolve) => setTimeout(resolve, 25));
+          return { request: record, responseText: 'feed' };
+        },
+      );
+      const request = () =>
+        app.inject({
+          method: 'POST',
+          url: '/v1/feed-requests',
+          headers: { 'api-key': API_KEY },
+          payload: {
+            url,
+            usePlatformProvider: true,
+            requestBudget: {
+              mode: 'limited',
+              key: 'user:test-user',
+              limits: [
+                { count: 3, windowSeconds: 60 },
+                { count: 10, windowSeconds: 86400 },
+              ],
+            },
+          },
+        });
+      const responses = await Promise.all([request(), request(), request()]);
+      assert.ok(responses.every((response) => response.statusCode === 200));
+      assert.strictEqual(
+        mocks.requestBudgetLimiter.reserve.mock.callCount(),
+        1,
+      );
+      assert.strictEqual(
+        mocks.feedFetcher.fetchAndSaveResponse.mock.callCount(),
+        1,
+      );
+    });
     it('rejects a non-http url with a 400 message list', async () => {
       const res = await app.inject({
         method: 'POST',
@@ -471,6 +707,22 @@ describe('HTTP app', () => {
       });
 
       assert.strictEqual(res.statusCode, 400);
+    });
+
+    it('returns a plain FETCH_ERROR for non-platform URLs', async () => {
+      mocks.feedFetcher.getLatestRequest.mock.mockImplementation(async () =>
+        createMockRequest(RequestStatus.FETCH_ERROR, new Date()),
+      );
+
+      const res = await app.inject({
+        method: 'POST',
+        url: '/v1/feed-requests',
+        headers: { 'api-key': API_KEY },
+        payload: { url },
+      });
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.deepStrictEqual(res.json(), { requestStatus: 'FETCH_ERROR' });
     });
 
     it('coerces any present boolean field like the pre-migration pipe', async () => {
@@ -863,6 +1115,126 @@ describe('HTTP app', () => {
 
       assert.strictEqual(res.statusCode, 200);
       assert.deepStrictEqual(res.json(), { requestStatus: 'FETCH_ERROR' });
+    });
+  });
+
+  describe('POST /v1/platform/classify-urls', () => {
+    it('rejects requests without the api key', async () => {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/v1/platform/classify-urls',
+        payload: { urls: [url] },
+      });
+
+      assert.strictEqual(res.statusCode, 403);
+    });
+
+    it('rejects invalid bodies with a 400 message list', async () => {
+      for (const payload of [
+        {},
+        { urls: [] },
+        { urls: [''] },
+        { urls: 'not-an-array' },
+        { urls: Array.from({ length: 501 }, () => url) },
+      ]) {
+        const res = await app.inject({
+          method: 'POST',
+          url: '/v1/platform/classify-urls',
+          headers: { 'api-key': API_KEY },
+          payload,
+        });
+
+        assert.strictEqual(res.statusCode, 400, JSON.stringify(payload));
+        assert.ok(Array.isArray(res.json().message));
+      }
+    });
+
+    it('returns per-URL booleans aligned with the input order', async () => {
+      mocks.platformUrlMatcher.mock.mockImplementation(
+        (u: string) => new URL(u).hostname === 'www.reddit.com',
+      );
+
+      const res = await app.inject({
+        method: 'POST',
+        url: '/v1/platform/classify-urls',
+        headers: { 'api-key': API_KEY },
+        payload: {
+          urls: [
+            'https://www.reddit.com/r/javascript',
+            'https://example.com/feed.xml',
+            'https://www.reddit.com/user/spez',
+          ],
+        },
+      });
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.deepStrictEqual(res.json(), {
+        results: [true, false, true],
+      });
+      assert.strictEqual(mocks.platformUrlMatcher.mock.callCount(), 3);
+    });
+  });
+
+  describe('POST /v1/platform/resolve-urls', () => {
+    it('rejects requests without the api key', async () => {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/v1/platform/resolve-urls',
+        payload: { urls: [url] },
+      });
+
+      assert.strictEqual(res.statusCode, 403);
+    });
+
+    it('rejects invalid bodies with a 400 message list', async () => {
+      for (const payload of [
+        {},
+        { urls: [] },
+        { urls: [''] },
+        { urls: 'not-an-array' },
+        { urls: Array.from({ length: 501 }, () => url) },
+      ]) {
+        const res = await app.inject({
+          method: 'POST',
+          url: '/v1/platform/resolve-urls',
+          headers: { 'api-key': API_KEY },
+          payload,
+        });
+
+        assert.strictEqual(res.statusCode, 400, JSON.stringify(payload));
+        assert.ok(Array.isArray(res.json().message));
+      }
+    });
+
+    it('returns per-URL canonical forms aligned with the input order', async () => {
+      mocks.platformUrlResolver.mock.mockImplementation((u: string) =>
+        new URL(u).hostname === 'www.reddit.com'
+          ? `https://www.reddit.com/r/javascript`
+          : null,
+      );
+
+      const res = await app.inject({
+        method: 'POST',
+        url: '/v1/platform/resolve-urls',
+        headers: { 'api-key': API_KEY },
+        payload: {
+          urls: [
+            'https://www.reddit.com/r/javascript.rss',
+            'https://example.com/feed.xml',
+            'https://www.reddit.com/user/spez',
+          ],
+        },
+      });
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.deepStrictEqual(res.json(), {
+        results: [
+          'https://www.reddit.com/r/javascript',
+          null,
+          'https://www.reddit.com/r/javascript',
+        ],
+      });
+      assert.strictEqual(mocks.platformUrlResolver.mock.callCount(), 3);
     });
   });
 });

@@ -44,7 +44,7 @@ export function calculateCacheKeyForArticles(params: {
     Object.keys(normalizedOptions?.formatOptions || {}).every(
       (key) =>
         normalizedOptions?.formatOptions?.[key as keyof FormatOptions] ===
-        undefined
+        undefined,
     )
   ) {
     delete normalizedOptions?.formatOptions;
@@ -60,7 +60,11 @@ export function calculateCacheKeyForArticles(params: {
       JSON.stringify({
         url,
         options: normalizedOptions,
-      })
+        feedFetchVersion: 2,
+        ...(normalizedOptions.externalFeedProperties
+          ? { externalFetchVersion: 2 }
+          : {}),
+      }),
     )
     .digest("hex")}`;
 }
@@ -70,7 +74,7 @@ export async function doFeedArticlesExistInCache(
   params: {
     url: string;
     options: CacheKeyOptions;
-  }
+  },
 ): Promise<boolean> {
   const key = calculateCacheKeyForArticles(params);
   return store.exists(key);
@@ -81,7 +85,7 @@ export async function getFeedArticlesFromCache(
   params: {
     url: string;
     options: CacheKeyOptions;
-  }
+  },
 ): Promise<CachedArticles | null> {
   const key = calculateCacheKeyForArticles(params);
   const compressedValue = await store.get(key);
@@ -110,7 +114,7 @@ export async function setFeedArticlesInCache(
   },
   options?: {
     useOldTTL?: boolean;
-  }
+  },
 ): Promise<void> {
   const key = calculateCacheKeyForArticles(params);
   const jsonBody = JSON.stringify(params.data);
@@ -127,7 +131,7 @@ export async function invalidateFeedArticlesCache(
   params: {
     url: string;
     options: CacheKeyOptions;
-  }
+  },
 ): Promise<void> {
   const key = calculateCacheKeyForArticles(params);
   await store.del(key);
@@ -138,7 +142,7 @@ export async function refreshFeedArticlesCacheExpiration(
   params: {
     url: string;
     options: CacheKeyOptions;
-  }
+  },
 ): Promise<void> {
   const key = calculateCacheKeyForArticles(params);
   await store.expire(key, DEFAULT_EXPIRE_SECONDS);
@@ -150,7 +154,7 @@ export async function updateFeedArticlesInCache(
     url: string;
     options: CacheKeyOptions;
     articles: Article[];
-  }
+  },
 ): Promise<void> {
   const existsInCache = await doFeedArticlesExistInCache(store, {
     url: params.url,
@@ -172,6 +176,6 @@ export async function updateFeedArticlesInCache(
     },
     {
       useOldTTL: true,
-    }
+    },
   );
 }

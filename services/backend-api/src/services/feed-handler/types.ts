@@ -1,3 +1,4 @@
+import type { RequestBudget } from "@monitorss/contracts";
 import type { FeedRequestLookupDetails } from "../../shared/types/feed-request-lookup-details.type";
 
 export enum TestDeliveryStatus {
@@ -133,6 +134,8 @@ export enum GetFeedArticlesFilterReturnType {
 
 export interface GetArticlesInput {
   url: string;
+  requestBudget?: RequestBudget;
+  usePlatformProvider?: boolean;
   limit: number;
   skip: number;
   random?: boolean;
@@ -182,6 +185,7 @@ export interface SendTestArticleInput {
         cssSelector: string;
       }> | null;
       requestLookupDetails?: FeedRequestLookupDetails;
+      usePlatformProvider?: boolean;
     };
     article?: {
       id: string;
@@ -217,6 +221,7 @@ export interface CreatePreviewInput {
 
 export interface DeliveryPreviewFeedInput {
   id: string;
+  requestBudget?: GetArticlesInput["requestBudget"];
   url: string;
   blockingComparisons: string[];
   passingComparisons: string[];
@@ -239,6 +244,7 @@ export interface DeliveryPreviewFeedInput {
     headers?: Record<string, string>;
   } | null;
   refreshRateSeconds?: number;
+  usePlatformProvider?: boolean;
 }
 
 export interface DeliveryPreviewMediumInput {

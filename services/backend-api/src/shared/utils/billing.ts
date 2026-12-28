@@ -1,4 +1,5 @@
 import type { Config } from "../../config";
+import premiumFeedPolicy from "../premium-feed-policy.json";
 import {
   SubscriptionProductKey,
   UserFeedDisabledCode,
@@ -48,6 +49,35 @@ export const WORKSPACE_TIER_FEED_LIMITS = {
   [SubscriptionProductKey.Tier2]: 70,
   [SubscriptionProductKey.Tier3]: 140,
 } as const satisfies Record<string, number>;
+
+// Premium-feed capacity is a plan entitlement, not a percentage of purchased
+// ordinary feed slots. The workspace ladder runs on the effective feed count;
+// the Tier 2 pin (base rung even when older subscriptions carry add-ons) is
+// applied where the subscription is known — see SupportersService.
+export const PREMIUM_FEED_ALLOWANCES = {
+  freePersonal: premiumFeedPolicy.freePersonal.slots,
+  personal: premiumFeedPolicy.personal.slots,
+  workspace: premiumFeedPolicy.workspace,
+};
+
+export const FREE_PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS =
+  premiumFeedPolicy.freePersonal.minimumIntervalSeconds;
+export const PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS =
+  premiumFeedPolicy.personal.minimumIntervalSeconds;
+
+export function workspaceTierSupportsAdditionalFeeds(
+  productKey: string,
+): boolean {
+  return productKey === SubscriptionProductKey.Tier3;
+}
+
+export function resolveWorkspacePremiumAllowance(totalFeeds: number): number {
+  const rung = [...PREMIUM_FEED_ALLOWANCES.workspace].reverse().find(
+    (candidate) => totalFeeds >= candidate.totalFeeds,
+  );
+
+  return rung?.premiumSlots ?? PREMIUM_FEED_ALLOWANCES.workspace[0]!.premiumSlots;
+}
 
 // The feed limit a set of subscription items would grant: the base tier's limit
 // plus one slot per additional-feed add-on. Mirrors how the webhook computes

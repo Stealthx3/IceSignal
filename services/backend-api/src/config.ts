@@ -1,5 +1,6 @@
 import { z } from "zod";
 import dotenv from "dotenv";
+import premiumFeedPolicy from "./shared/premium-feed-policy.json";
 
 dotenv.config();
 
@@ -46,7 +47,18 @@ const configSchema = z.object({
   BACKEND_API_USER_FEEDS_API_KEY: z.string().min(1),
 
   // Feed settings
-  BACKEND_API_FEED_USER_AGENT: z.string().min(1),
+  // Minimum refresh rate (seconds) for premium feeds (platform URLs served by
+  // provider adapters). Reddit platform feeds are exempt: they fetch with the
+  // owner's OAuth grant and inherit the regular plan rates. Applies to every
+  // deployment including self-hosts; self-hosts bypass the access gates but not
+  // this floor. 0 disables it.
+  BACKEND_API_PREMIUM_FEEDS_MIN_REFRESH_RATE_SECONDS: z.coerce
+    .number()
+    .default(premiumFeedPolicy.defaultProviderMinimumIntervalSeconds),
+  // Cadence of the schedule emitter's maintenance loop (platform GC sweep,
+  // support checks). Lower values are for dev/e2e only: each sweep aggregates
+  // every active feed.
+  BACKEND_API_MAINTENANCE_INTERVAL_MS: z.coerce.number().default(300000),
 
   // Defaults
   BACKEND_API_DEFAULT_REFRESH_RATE_MINUTES: z.coerce.number().default(10),
@@ -82,9 +94,6 @@ const configSchema = z.object({
   BACKEND_API_SUPPORTER_GUILD_ID: z.string().optional(),
   BACKEND_API_SUPPORTER_ROLE_ID: z.string().optional(),
   BACKEND_API_SUPPORTER_SUBROLE_IDS: z.string().optional(),
-
-  // Optional services
-  BACKEND_API_DATADOG_API_KEY: z.string().optional(),
 
   // SMTP
   BACKEND_API_SMTP_HOST: z.string().optional(),

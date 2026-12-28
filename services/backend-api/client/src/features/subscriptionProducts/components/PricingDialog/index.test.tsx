@@ -13,6 +13,8 @@ import { usePricingData, useSubscriptionChangePreview } from "../../hooks";
 import { usePaddleContext } from "../../contexts/PaddleContext";
 import { useUserMe } from "../../../discordUser";
 import { useWorkspaces } from "../../../workspaces";
+import { http, HttpResponse } from "msw";
+import { testServer } from "@/mocks/testServer";
 
 vi.mock("../../hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../hooks")>()),
@@ -111,7 +113,10 @@ const mockPricingData = (
         isLoading: false,
         isLoadingAdditionalFeedsChange: false,
         hasError: false,
-        userSubscription: { product: { key: ProductKey.Free }, billingInterval: "month" },
+        userSubscription: {
+          product: { key: ProductKey.Free },
+          billingInterval: "month",
+        },
         billingPeriodEndsAt: undefined,
         additionalFeedsInput: 0,
         changeAdditionalFeedsInput: vi.fn(),
@@ -138,6 +143,9 @@ const mockPricingData = (
                 baseUnitAmount: base.unitAmount,
                 perFeedUnitAmount: feed.unitAmount,
                 currencyCode: base.currencyCode,
+                tier3BaseUnitAmount: PRODUCTS.find((p) => p.id === ProductKey.Tier3)?.prices.find(
+                  (p) => p.interval === forInterval,
+                )?.unitAmount,
               }
             : undefined;
         },
@@ -187,22 +195,19 @@ const renderDialog = (props: { target?: "workspace" } = {}) => {
   );
 };
 
-// The capacity picker sits inside the collapsed "Add more feeds" sizer, demoted
-// under the collaboration pitch. Open it so the picker is mounted before the
-// entry/CTA assertions run. The exact input is nested under "Custom" (new
-// picker UX), so enter that mode before returning the spinbutton.
-const openSizer = async (forTeam: HTMLElement) => {
-  // Ark's accordion toggles on a full pointer sequence, not a bare click event,
-  // so drive it with userEvent. The picker content mounts asynchronously after
-  // the panel opens, so wait for it instead of querying synchronously.
-  await userEvent.click(within(forTeam).getByRole("button", { name: /add more feeds/i }));
-  const custom = await within(forTeam).findByRole("radio", { name: "Custom" });
-  await userEvent.click(custom);
+const openSizer = async (_forTeam: HTMLElement) => {
+  await userEvent.click(screen.getByRole("button", { name: /change team feed capacity/i }));
+  const dialog = await screen.findByRole("dialog", {
+    name: /adjust team capacity/i,
+  });
+  await userEvent.click(within(dialog).getByRole("radio", { name: "Custom" }));
 
-  return within(forTeam).findByRole("spinbutton", { name: /or enter an exact/i });
+  return within(dialog).findByRole("spinbutton", {
+    name: /or enter an exact/i,
+  });
 };
 
-describe("PricingDialog two-region layout", () => {
+describe("PricingDialog plan comparison", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockPricingData();
@@ -212,12 +217,17 @@ describe("PricingDialog two-region layout", () => {
     } as never);
     vi.mocked(useUserMe).mockReturnValue({
       data: {
-        result: { subscription: { subscriptionId: undefined, product: { key: ProductKey.Free } } },
+        result: {
+          subscription: {
+            subscriptionId: undefined,
+            product: { key: ProductKey.Free },
+          },
+        },
       },
     } as never);
   });
 
-  it("renders a 'For you' region with a Free card and a Personal card", async () => {
+  it("renders Free and Personal plans", async () => {
     renderDialog();
 
     const forYou = await screen.findByRole("region", { name: /^for you$/i });
@@ -263,85 +273,52 @@ describe("PricingDialog two-region layout", () => {
     expect(within(forYou).queryByText(/^0$/)).not.toBeInTheDocument();
   });
 
-  it("renders a 'For your team' region with the Team plan card", async () => {
+  it("renders the Team plan", async () => {
     renderDialog();
 
-    const forTeam = await screen.findByRole("region", { name: /for your team/i });
+    const forTeam = await screen.findByRole("region", {
+      name: /for your team/i,
+    });
     expect(within(forTeam).getByRole("heading", { name: /^Team$/ })).toBeInTheDocument();
   });
 
-  it("never names 'Workspace' as a feature checkmark bullet on the Team card", async () => {
+  it("compares limits, refresh rates and delivery benefits in an accessible table", async () => {
     renderDialog();
-
-    const forTeam = await screen.findByRole("region", { name: /for your team/i });
-    // "Workspace" may appear in the descriptive subhead (the what-you-get noun)
-    // and reassurance line, but never as a feature list item.
-    const bullets = within(forTeam).getAllByRole("listitem");
-    bullets.forEach((bullet) => {
-      expect(bullet.textContent ?? "").not.toMatch(/workspace/i);
+    const table = await screen.findByRole("table", {
+      name: /plan features and limits/i,
     });
-  });
-
-  it("does not list external properties on the Personal card (Workspace-only capability)", async () => {
-    renderDialog();
-
-    const forYou = await screen.findByRole("region", { name: /^for you$/i });
-    // External properties only applies at delivery on the Workspace tier, so it
-    // is no longer surfaced as a crossed-out line on the Personal card where it
-    // would read as something a Personal buyer is missing out on.
-    expect(within(forYou).queryByText(/external properties/i)).not.toBeInTheDocument();
-    expect(within(forYou).queryByText(/rich content from article pages/i)).not.toBeInTheDocument();
-  });
-
-  it("lists external properties last on the Team card, benefit-led, not as jargon", async () => {
-    renderDialog();
-
-    const forTeam = await screen.findByRole("region", { name: /for your team/i });
-    // The buy screen leads with the benefit, never the in-product jargon name.
-    expect(within(forTeam).getByText(/rich content from article pages/i)).toBeInTheDocument();
-    expect(within(forTeam).queryByText(/external properties/i)).not.toBeInTheDocument();
-
-    // It sits last, below the collaboration bullet, per usage data.
-    const bullets = within(forTeam).getAllByRole("listitem");
-    const last = bullets[bullets.length - 1];
-    expect(last.textContent ?? "").toMatch(/rich content from article pages/i);
-  });
-
-  it("explains external properties via a keyboard-accessible info popover with the article caveat", async () => {
-    renderDialog();
-
-    const forTeam = await screen.findByRole("region", { name: /for your team/i });
-    // The info affordance is a real button with an accessible name, not a bare
-    // icon, so screen-reader and keyboard users can reach and identify it.
-    const infoButton = within(forTeam).getByRole("button", {
-      name: /about rich content from article pages/i,
-    });
-
-    fireEvent.click(infoButton);
-
-    // The explanation (and the <51 articles caveat that used to be an orphaned
-    // footnote) is revealed on activation.
-    expect(await screen.findByText(/pull extra images, links, or thumbnails/i)).toBeInTheDocument();
-    expect(screen.getByText(/fewer than 51 articles/i)).toBeInTheDocument();
-  });
-
-  it("surfaces the per-feed daily article limit on the Free and Personal cards", async () => {
-    renderDialog();
-
-    const forYou = await screen.findByRole("region", { name: /^for you$/i });
-    // The 20x uplift is the selling point, so both the low free allowance and
-    // the high paid allowance are visible for the contrast to land.
-    expect(within(forYou).getByText(/50 articles per day, per feed/i)).toBeInTheDocument();
-    expect(within(forYou).getByText(/1,000 articles per day, per feed/i)).toBeInTheDocument();
-  });
-
-  it("shows the workspace reassurance line under the CTA", async () => {
-    renderDialog();
-
-    const forTeam = await screen.findByRole("region", { name: /for your team/i });
+    expect(within(table).getByRole("columnheader", { name: "Free" })).toBeInTheDocument();
+    expect(within(table).getByRole("columnheader", { name: "Personal" })).toBeInTheDocument();
+    expect(within(table).getByRole("columnheader", { name: "Team" })).toBeInTheDocument();
+    expect(within(table).getByText(/track twitter\/x, instagram, and tiktok/i)).toBeVisible();
     expect(
-      within(forTeam).getByText(/a workspace of one gives you all of this/i),
-    ).toBeInTheDocument();
+      within(table).getByText(/send feed messages to discord using your own name and avatar/i),
+    ).toBeVisible();
+    expect(within(table).getByText(/fewer than 51 articles/i)).toBeVisible();
+    expect(await within(table).findByText("Every 24 hours")).toBeVisible();
+    expect(await within(table).findByText("Every hour")).toBeVisible();
+    expect(await within(table).findByText("Every 3 hours")).toBeVisible();
+    const articleRow = within(table).getByRole("row", {
+      name: /articles per day, per feed/i,
+    });
+    expect(within(articleRow).getByText("50")).toBeVisible();
+    expect(within(articleRow).getAllByText("1,000")).toHaveLength(2);
+  });
+
+  it("uses the configured provider floor for all plans", async () => {
+    testServer.use(
+      http.get("/api/v1/subscription-products/premium-feed-policy", () =>
+        HttpResponse.json({
+          data: {
+            freeMinimumIntervalSeconds: 172800,
+            personalMinimumIntervalSeconds: 172800,
+            workspaceMinimumIntervalSeconds: 172800,
+          },
+        }),
+      ),
+    );
+    renderDialog();
+    expect(await screen.findAllByText("Every 2 days")).toHaveLength(3);
   });
 
   it("does not render Tier 2 or Tier 3 as separate buyable personal cards", async () => {
@@ -352,18 +329,22 @@ describe("PricingDialog two-region layout", () => {
     expect(screen.queryByText(/tier 3/i)).not.toBeInTheDocument();
   });
 
-  it("focuses the workspace region when opened with the workspace target", async () => {
+  it("opens the Team capacity dialog only after Change on a workspace-targeted open", async () => {
     renderDialog({ target: "workspace" });
 
-    const forTeam = await screen.findByRole("region", { name: /for your team/i });
-    await waitFor(() => expect(forTeam).toHaveFocus());
+    const change = await screen.findByRole("button", { name: /change team feed capacity/i });
+    expect(screen.queryByRole("dialog", { name: /adjust team capacity/i })).not.toBeInTheDocument();
+
+    await userEvent.click(change);
+
+    expect(await screen.findByRole("dialog", { name: /adjust team capacity/i })).toBeVisible();
   });
 
-  it("does not focus the workspace region on a default open", async () => {
+  it("keeps the Team capacity dialog closed on a default open", async () => {
     renderDialog();
 
-    const forTeam = await screen.findByRole("region", { name: /for your team/i });
-    expect(forTeam).not.toHaveFocus();
+    await screen.findByRole("region", { name: /for your team/i });
+    expect(screen.queryByRole("dialog", { name: /adjust team capacity/i })).not.toBeInTheDocument();
   });
 });
 
@@ -377,7 +358,12 @@ describe("PricingDialog FAQ", () => {
     } as never);
     vi.mocked(useUserMe).mockReturnValue({
       data: {
-        result: { subscription: { subscriptionId: undefined, product: { key: ProductKey.Free } } },
+        result: {
+          subscription: {
+            subscriptionId: undefined,
+            product: { key: ProductKey.Free },
+          },
+        },
       },
     } as never);
   });
@@ -407,7 +393,12 @@ describe("PricingDialog workspace capacity picker + live price + dynamic CTA", (
     } as never);
     vi.mocked(useUserMe).mockReturnValue({
       data: {
-        result: { subscription: { subscriptionId: undefined, product: { key: ProductKey.Free } } },
+        result: {
+          subscription: {
+            subscriptionId: undefined,
+            product: { key: ProductKey.Free },
+          },
+        },
       },
     } as never);
   });
@@ -415,7 +406,9 @@ describe("PricingDialog workspace capacity picker + live price + dynamic CTA", (
   it("renders an accessible, keyboard-operable capacity picker in the workspace panel", async () => {
     renderDialog();
 
-    const forTeam = await screen.findByRole("region", { name: /for your team/i });
+    const forTeam = await screen.findByRole("region", {
+      name: /for your team/i,
+    });
     const picker = await openSizer(forTeam);
     expect(picker).toBeInTheDocument();
     // The picker announces the selected feed count (not raw digits) so a
@@ -434,18 +427,22 @@ describe("PricingDialog workspace capacity picker + live price + dynamic CTA", (
   it("keeps the CTA number-free while the capacity is raised", async () => {
     renderDialog();
 
-    const forTeam = await screen.findByRole("region", { name: /for your team/i });
+    const forTeam = await screen.findByRole("region", {
+      name: /for your team/i,
+    });
     // The CTA names the action, not a count: the number must not appear on the
     // most decisive control (it re-anchors the purchase on capacity).
-    const cta = within(forTeam).getByRole("button", { name: /^create your workspace$/i });
+    const cta = within(forTeam).getByRole("button", {
+      name: /^create your workspace$/i,
+    });
     expect(cta).toBeInTheDocument();
     expect(cta).not.toHaveTextContent(/\d+\s*feeds/i);
 
     const picker = await openSizer(forTeam);
     fireEvent.change(picker, { target: { value: "300" } });
     fireEvent.blur(picker);
-
     await waitFor(() => expect(picker).toHaveAttribute("aria-valuetext", "300 feeds"));
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
     expect(
       within(forTeam).getByRole("button", { name: /^create your workspace$/i }),
     ).not.toHaveTextContent(/\d+\s*feeds/i);
@@ -454,7 +451,9 @@ describe("PricingDialog workspace capacity picker + live price + dynamic CTA", (
   it("accepts exact entry in both directions, including non-quick-pick counts", async () => {
     renderDialog();
 
-    const forTeam = await screen.findByRole("region", { name: /for your team/i });
+    const forTeam = await screen.findByRole("region", {
+      name: /for your team/i,
+    });
     const picker = await openSizer(forTeam);
 
     // Raise from the 70 base to a count no quick pick or detent offers...
@@ -469,13 +468,15 @@ describe("PricingDialog workspace capacity picker + live price + dynamic CTA", (
     await waitFor(() => expect(picker).toHaveAttribute("aria-valuetext", "70 feeds"));
   });
 
-  it("derives the hero price from the page preview when feeds are added above the base", async () => {
+  it("derives the hero price from the Tier 3 base when feeds exceed Tier 2", async () => {
     // The Team hero is priced entirely from the page-level price preview (Tier2
     // base + Tier3Feed per-feed unit), not a Paddle call of its own: changing the
     // capacity just re-derives the total locally.
     renderDialog();
 
-    const forTeam = await screen.findByRole("region", { name: /for your team/i });
+    const forTeam = await screen.findByRole("region", {
+      name: /for your team/i,
+    });
     // At the base count the hero shows the base workspace price ($10.00, rendered
     // "$10" as formatCurrency drops the ".00").
     expect(await within(forTeam).findByText("$10")).toBeInTheDocument();
@@ -484,9 +485,9 @@ describe("PricingDialog workspace capacity picker + live price + dynamic CTA", (
     fireEvent.change(picker, { target: { value: "100" } });
     fireEvent.blur(picker);
 
-    // 70 -> 100 feeds = base $10.00 + 30 * $0.50 = $25.00 ("$25"), derived from
-    // the preview's authoritative per-feed unit price.
-    expect(await within(forTeam).findByText("$25")).toBeInTheDocument();
+    // 100 feeds normalizes to the 140-feed Tier 3 base, priced at $20.00.
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(await within(forTeam).findByText("$20")).toBeInTheDocument();
   });
 });
 
@@ -500,22 +501,39 @@ describe("PricingDialog workspace CTA when the user already owns a workspace", (
     } as never);
     vi.mocked(useUserMe).mockReturnValue({
       data: {
-        result: { subscription: { subscriptionId: undefined, product: { key: ProductKey.Free } } },
+        result: {
+          subscription: {
+            subscriptionId: undefined,
+            product: { key: ProductKey.Free },
+          },
+        },
       },
     } as never);
   });
 
   it("reroutes to an owned workspace that NEEDS BILLING, carrying the chosen feed count", async () => {
     vi.mocked(useWorkspaces).mockReturnValue({
-      workspaces: [{ id: "w1", name: "Acme", slug: "acme", role: "owner", needsBilling: true }],
+      workspaces: [
+        {
+          id: "w1",
+          name: "Acme",
+          slug: "acme",
+          role: "owner",
+          needsBilling: true,
+        },
+      ],
     } as never);
 
     renderDialog();
 
-    const forTeam = await screen.findByRole("region", { name: /for your team/i });
+    const forTeam = await screen.findByRole("region", {
+      name: /for your team/i,
+    });
     // An owner of a workspace needing billing sees a reroute CTA, never the
     // create-a-second-workspace CTA.
-    const cta = within(forTeam).getByRole("button", { name: /go to your workspace/i });
+    const cta = within(forTeam).getByRole("button", {
+      name: /go to your workspace/i,
+    });
     expect(
       within(forTeam).queryByRole("button", { name: /create workspace/i }),
     ).not.toBeInTheDocument();
@@ -536,12 +554,22 @@ describe("PricingDialog workspace CTA when the user already owns a workspace", (
     // needsBilling exactly like a never-activated one: the returning owner wants
     // to re-bill the workspace they have, not create a second one.
     vi.mocked(useWorkspaces).mockReturnValue({
-      workspaces: [{ id: "w1", name: "Acme", slug: "acme", role: "owner", needsBilling: true }],
+      workspaces: [
+        {
+          id: "w1",
+          name: "Acme",
+          slug: "acme",
+          role: "owner",
+          needsBilling: true,
+        },
+      ],
     } as never);
 
     renderDialog();
 
-    const forTeam = await screen.findByRole("region", { name: /for your team/i });
+    const forTeam = await screen.findByRole("region", {
+      name: /for your team/i,
+    });
     expect(
       within(forTeam).queryByRole("button", { name: /create workspace/i }),
     ).not.toBeInTheDocument();
@@ -558,12 +586,22 @@ describe("PricingDialog workspace CTA when the user already owns a workspace", (
     // A paid (active) workspace does not need billing, so its owner is allowed
     // to create another; the reroute must not fire and suppress it.
     vi.mocked(useWorkspaces).mockReturnValue({
-      workspaces: [{ id: "w1", name: "Acme", slug: "acme", role: "owner", needsBilling: false }],
+      workspaces: [
+        {
+          id: "w1",
+          name: "Acme",
+          slug: "acme",
+          role: "owner",
+          needsBilling: false,
+        },
+      ],
     } as never);
 
     renderDialog();
 
-    const forTeam = await screen.findByRole("region", { name: /for your team/i });
+    const forTeam = await screen.findByRole("region", {
+      name: /for your team/i,
+    });
     expect(
       within(forTeam).getByRole("button", { name: /^create your workspace$/i }),
     ).toBeInTheDocument();
@@ -576,12 +614,22 @@ describe("PricingDialog workspace CTA when the user already owns a workspace", (
     // Being a member (admin) of a workspace is not owning one: the user can
     // still create their own, so the reroute must not fire on a non-owner role.
     vi.mocked(useWorkspaces).mockReturnValue({
-      workspaces: [{ id: "w1", name: "Acme", slug: "acme", role: "admin", needsBilling: false }],
+      workspaces: [
+        {
+          id: "w1",
+          name: "Acme",
+          slug: "acme",
+          role: "admin",
+          needsBilling: false,
+        },
+      ],
     } as never);
 
     renderDialog();
 
-    const forTeam = await screen.findByRole("region", { name: /for your team/i });
+    const forTeam = await screen.findByRole("region", {
+      name: /for your team/i,
+    });
     expect(
       within(forTeam).getByRole("button", { name: /^create your workspace$/i }),
     ).toBeInTheDocument();
@@ -595,14 +643,28 @@ describe("PricingDialog workspace CTA when the user already owns a workspace", (
     // an already-paid one.
     vi.mocked(useWorkspaces).mockReturnValue({
       workspaces: [
-        { id: "w1", name: "Paid", slug: "paid", role: "owner", needsBilling: false },
-        { id: "w2", name: "Mine", slug: "mine", role: "owner", needsBilling: true },
+        {
+          id: "w1",
+          name: "Paid",
+          slug: "paid",
+          role: "owner",
+          needsBilling: false,
+        },
+        {
+          id: "w2",
+          name: "Mine",
+          slug: "mine",
+          role: "owner",
+          needsBilling: true,
+        },
       ],
     } as never);
 
     renderDialog();
 
-    const forTeam = await screen.findByRole("region", { name: /for your team/i });
+    const forTeam = await screen.findByRole("region", {
+      name: /for your team/i,
+    });
     fireEvent.click(within(forTeam).getByRole("button", { name: /go to your workspace/i }));
 
     await waitFor(() =>
@@ -619,7 +681,10 @@ describe("PricingDialog billing-interval switch for a current Personal subscribe
     // The dialog reads the subscription from usePricingData, not useUserMe, so
     // both mocks carry the paid Personal state.
     mockPricingData({
-      userSubscription: { product: { key: ProductKey.Tier1 }, billingInterval: "month" },
+      userSubscription: {
+        product: { key: ProductKey.Tier1 },
+        billingInterval: "month",
+      },
     });
     vi.mocked(usePaddleContext).mockReturnValue({
       resetCheckoutData: vi.fn(),
@@ -649,7 +714,9 @@ describe("PricingDialog billing-interval switch for a current Personal subscribe
       "true",
     );
     expect(
-      within(forYou).queryByRole("button", { name: /switch to (yearly|monthly) billing/i }),
+      within(forYou).queryByRole("button", {
+        name: /switch to (yearly|monthly) billing/i,
+      }),
     ).not.toBeInTheDocument();
   });
 
@@ -697,7 +764,9 @@ describe("PricingDialog billing-interval switch for a current Personal subscribe
     await userEvent.click(await screen.findByRole("button", { name: /switch to yearly billing/i }));
 
     expect(
-      await screen.findByRole("heading", { name: /confirm subscription changes/i }),
+      await screen.findByRole("heading", {
+        name: /confirm subscription changes/i,
+      }),
     ).toBeInTheDocument();
     // The change request must target the yearly price of the same product.
     expect(await screen.findByText("$50.00/year")).toBeInTheDocument();
@@ -726,7 +795,12 @@ describe("PricingDialog billing-interval switch for a current Personal subscribe
     // both mocks carry the paid Personal state. The hook syncs its interval to
     // the subscription's billing interval on load, so the mock starts at year.
     mockPricingData(
-      { userSubscription: { product: { key: ProductKey.Tier1 }, billingInterval: "year" } },
+      {
+        userSubscription: {
+          product: { key: ProductKey.Tier1 },
+          billingInterval: "year",
+        },
+      },
       "year",
     );
     renderDialog();

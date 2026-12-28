@@ -10,6 +10,8 @@
 !test/fixtures/**/.*
 !.clang-format
 !.editorconfig
+!services/feed-requests/.npmrc
+!services/backend-api/.npmrc
 !.eslintignore
 !.eslintrc.js
 !.flake8
@@ -153,6 +155,10 @@ skills-lock.json
 !docs/
 docs/*
 !docs/adr
+# IceSignal planning docs
+!docs/development-plan.md
+!docs/fork-audit
+!docs/decisions
 
 discover.ps1
 prune.ps1

@@ -9,8 +9,18 @@ import { system } from "@/utils/theme";
 import { UrlValidationResult } from "./UrlValidationResult";
 import { ApiErrorCode } from "@/utils/getStandardErrorCodeMessage";
 import ApiAdapterError from "@/utils/ApiAdapterError";
+import { PricingDialogContext } from "@/features/subscriptionProducts";
+import { FeedScopeProvider, type FeedScope } from "../../contexts/FeedScopeContext";
+import { http, HttpResponse } from "msw";
+import { testServer } from "@/mocks/testServer";
 
 const mockMutateAsync = vi.fn();
+const mockOpenPricing = vi.fn();
+const mockUseUserFeeds = vi.fn();
+
+vi.mock("../../hooks/useUserFeeds", () => ({
+  useUserFeeds: () => mockUseUserFeeds(),
+}));
 
 vi.mock("../../hooks", () => ({
   useCreateUserFeed: () => ({
@@ -72,7 +82,10 @@ const defaultProps = {
   onRetryValidation: vi.fn(),
 };
 
-const renderComponent = (props: Partial<React.ComponentProps<typeof UrlValidationResult>> = {}) => {
+const renderComponent = (
+  props: Partial<React.ComponentProps<typeof UrlValidationResult>> = {},
+  scope: FeedScope = {},
+) => {
   const user = userEvent.setup();
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -82,7 +95,11 @@ const renderComponent = (props: Partial<React.ComponentProps<typeof UrlValidatio
     <QueryClientProvider client={queryClient}>
       <ChakraProvider value={system}>
         <MemoryRouter>
-          <UrlValidationResult {...defaultProps} {...props} />
+          <PricingDialogContext.Provider value={{ onOpen: mockOpenPricing }}>
+            <FeedScopeProvider value={scope}>
+              <UrlValidationResult {...defaultProps} {...props} />
+            </FeedScopeProvider>
+          </PricingDialogContext.Provider>
         </MemoryRouter>
       </ChakraProvider>
     </QueryClientProvider>,
@@ -94,6 +111,107 @@ const renderComponent = (props: Partial<React.ComponentProps<typeof UrlValidatio
 describe("UrlValidationResult", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockUseUserFeeds.mockReturnValue({ data: undefined });
+    testServer.use(http.post("/api/v1/user-feeds/preview-by-url", () =>
+      HttpResponse.json({ result: { articles: [{ title: "Recent post" }], requestStatus: "SUCCESS" } }),
+    ));
+  });
+
+  describe("premium profile feeds", () => {
+    const url = "https://x.com/username";
+    const workspace = {
+      workspaceId: "test-id",
+      workspaceSlug: "newsroom",
+      workspaceName: "Newsroom",
+    };
+
+    it("opens pricing when premium feeds are unavailable", async () => {
+      const { user } = renderComponent({
+        url,
+        validationStatus: "error",
+        validationError: new ApiAdapterError("Plan required", {
+          errorCode: ApiErrorCode.PREMIUM_FEEDS_PLAN_REQUIRED,
+        }),
+      });
+
+      expect(screen.getByText(
+        "Premium feeds are unavailable for this account right now.",
+      )).toBeVisible();
+      await user.click(screen.getByRole("button", { name: "Explore plans" }));
+      expect(mockOpenPricing).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      [{}, 2, "This feed uses 1 premium slot. You’re using 1 of 2 in your personal feeds."],
+      [workspace, 5, "This feed uses 1 premium slot. Newsroom is using 1 of 5."],
+    ] as const)("shows the available allowance in the current scope", (scope, limit, copy) => {
+      renderComponent({
+        url,
+        validationStatus: "success",
+        validationData: { result: { feedTitle: "X profile", premiumFeedUsage: { used: 1, limit } } },
+      }, scope);
+
+      expect(screen.getByText(copy)).toBeVisible();
+      expect(screen.getByRole("button", { name: "Add X profile feed" })).toBeEnabled();
+    });
+
+    it("shows recent articles for a validated feed", async () => {
+      renderComponent({ url, validationStatus: "success", validationData: { result: { feedTitle: "X profile" } } }, workspace);
+      expect(await screen.findByText("Recent post")).toBeVisible();
+    });
+
+    it.each([
+      [
+        {},
+        "/feeds",
+        "Your free plan includes 1 premium feed, every 24 hours. Remove premium feeds until a slot is free, or view plans for more slots.",
+        1,
+      ],
+      [
+        workspace,
+        "/workspaces/newsroom/feeds",
+        "All 5 premium feed slots in Newsroom are in use. Upgrade your workspace to add more premium feeds, or remove a premium feed to add this one.",
+        5,
+      ],
+    ] as const)("links to the feed list when the current scope is full", async (scope, href, copy, limit) => {
+      mockUseUserFeeds.mockReturnValue({ data: { premiumFeedLimit: limit } });
+      const onManageFeeds = vi.fn();
+      const { user } = renderComponent({
+        url,
+        validationStatus: "error",
+        validationError: new ApiAdapterError("Limit reached", {
+          errorCode: ApiErrorCode.PREMIUM_FEEDS_LIMIT_REACHED,
+        }),
+        onManageFeeds,
+      }, scope);
+
+      expect(await screen.findByText(copy)).toBeVisible();
+      const link = screen.getByRole("link", { name: "Manage feeds" });
+      expect(link).toHaveAttribute("href", href);
+      await user.click(link);
+      expect(onManageFeeds).toHaveBeenCalledOnce();
+      expect(screen.queryByRole("button", { name: /Add .* feed/ })).not.toBeInTheDocument();
+    });
+
+    it("opens workspace pricing when personal premium slots are full", async () => {
+      mockUseUserFeeds.mockReturnValue({ data: { premiumFeedLimit: 3 } });
+      const { user } = renderComponent({ url, validationStatus: "error", validationError: new ApiAdapterError("Limit reached", { errorCode: ApiErrorCode.PREMIUM_FEEDS_LIMIT_REACHED }) });
+      await user.click(screen.getByRole("button", { name: "Explore workspace plans" }));
+      expect(mockOpenPricing).toHaveBeenCalledWith("workspace");
+    });
+
+    it("links to workspace billing when more capacity is available", () => {
+      mockUseUserFeeds.mockReturnValue({ data: { premiumFeedLimit: 5 } });
+      renderComponent({ url, validationStatus: "error", validationError: new ApiAdapterError("Limit reached", { errorCode: ApiErrorCode.PREMIUM_FEEDS_LIMIT_REACHED }) }, workspace);
+      expect(screen.getByRole("link", { name: "Upgrade workspace" })).toHaveAttribute("href", "/workspaces/newsroom/settings/billing");
+    });
+
+    it("offers feed management when workspace capacity is at its maximum", () => {
+      mockUseUserFeeds.mockReturnValue({ data: { premiumFeedLimit: 140 } });
+      renderComponent({ url, validationStatus: "error", validationError: new ApiAdapterError("Limit reached", { errorCode: ApiErrorCode.PREMIUM_FEEDS_LIMIT_REACHED }) }, workspace);
+      expect(screen.getByText("All 140 premium feed slots in Newsroom are in use. Remove a premium feed to add this one.")).toBeVisible();
+      expect(screen.queryByRole("link", { name: "Upgrade workspace" })).not.toBeInTheDocument();
+    });
   });
 
   describe("State 1: Loading", () => {
