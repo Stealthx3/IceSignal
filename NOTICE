@@ -1,0 +1,26 @@
+IceSignal
+https://github.com/Stealthx3/IceSignal
+
+IceSignal is a fork of MonitoRSS (https://github.com/synzen/MonitoRSS).
+It was forked on 27 December 2026 from upstream commit
+b373a89b594c1cb16f01454b2f3cc31353f57c24 (26 December 2026). The upstream
+history before that commit is kept in this repository.
+
+Licensing
+
+  - IceSignal as a whole, and every change made in IceSignal after the fork
+    point, is licensed under the GNU Affero General Public License, version 3
+    or (at your option) any later version. See LICENSE.
+
+  - The code IceSignal inherited from MonitoRSS was released under the MIT
+    License by its authors. The MIT License permits it to be used, modified
+    and distributed as part of a work under the AGPL, on condition that its
+    copyright and permission notice is kept. Those notices are in LICENSES/,
+    verbatim, and the MIT terms still apply to that code as received. Anyone
+    can still get it under the MIT License from upstream.
+
+  - packages/discord-rest is a copy of synzen/discord-rest (MIT). See
+    packages/discord-rest/VENDORED.md and LICENSES/MIT-discord-rest.txt.
+
+Thanks to the MonitoRSS authors and contributors, whose work IceSignal is
+built on.
