@@ -33,8 +33,8 @@ services:
 
   tests:
     build:
-      context: .
-      dockerfile: Dockerfile.test
+      context: ../..
+      dockerfile: services/backend-api/Dockerfile.test
     depends_on:
       mongo:
         condition: service_healthy
@@ -46,7 +46,7 @@ services:
       BACKEND_API_SESSION_SECRET: test-secret-key-that-is-at-least-32-bytes-long
       NODE_ENV: test
     volumes:
-      - ./src:/app/src
-      - ./test:/app/test
-      - ./scripts:/app/scripts:ro
+      - ./src:/app/services/backend-api/src
+      - ./test:/app/services/backend-api/test
+      - ./scripts:/app/services/backend-api/scripts:ro
     command: bash -c "shopt -s globstar; ${TEST_COMMAND:-node --import tsx --test --test-concurrency=1 test/api/**/*.test.ts}"

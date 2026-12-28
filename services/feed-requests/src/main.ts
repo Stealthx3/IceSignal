@@ -1,4 +1,4 @@
-import { MessageBrokerQueue } from '@monitorss/contracts';
+import { MessageBrokerQueue } from '@icesignal/contracts';
 import { createRequire } from 'module';
 import type { PlatformProviderRegistry } from './platform-providers/types';
 import { loadConfig } from './config';

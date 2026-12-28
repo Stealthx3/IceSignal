@@ -57,8 +57,8 @@ services:
       file: docker-compose.base.yml
       service: bot-presence-service
     volumes:
-      - ./services/bot-presence:/usr/src/app
-      - /usr/src/app/node_modules/
+      - ./services/bot-presence:/usr/src/app/services/bot-presence
+      - /usr/src/app/services/bot-presence/node_modules/
     command: npm run start:dev
     env_file:
       - ./.env.local
@@ -70,8 +70,8 @@ services:
       file: docker-compose.base.yml
       service: discord-rest-listener-service
     volumes:
-      - ./services/discord-rest-listener:/usr/src/app
-      - /usr/src/app/node_modules/
+      - ./services/discord-rest-listener:/usr/src/app/services/discord-rest-listener
+      - /usr/src/app/services/discord-rest-listener/node_modules/
     command: npm start
     env_file:
       - ./.env.local
@@ -88,14 +88,14 @@ services:
         # private adapters package in; empty keeps the OSS build (silent skip).
         NPM_TOKEN: ${NPM_TOKEN:-}
     volumes:
-      - ./services/feed-requests:/usr/src/app
-      - /usr/src/app/node_modules/
+      - ./services/feed-requests:/usr/src/app/services/feed-requests
+      - /usr/src/app/services/feed-requests/node_modules/
     command: npm run start:watch
     develop:
       watch:
         - action: sync
           path: ./services/feed-requests/src
-          target: /usr/src/app/src
+          target: /usr/src/app/services/feed-requests/src
     env_file:
       - ./.env.local
     environment:
@@ -125,10 +125,10 @@ services:
       args:
         NPM_TOKEN: ${NPM_TOKEN:-}
     volumes:
-      - ./services/feed-requests:/usr/src/app
+      - ./services/feed-requests:/usr/src/app/services/feed-requests
       # Anonymous volume seeded from the image once; image rebuilds do NOT
       # update it — after dependency bumps, up with --renew-anon-volumes.
-      - /usr/src/app/node_modules/
+      - /usr/src/app/services/feed-requests/node_modules/
     ports:
       - "5000:5000"
       - "4999:4999"
@@ -170,8 +170,8 @@ services:
       file: docker-compose.base.yml
       service: user-feeds-next-postgres-migration
     build:
-      context: services/user-feeds-next
-      dockerfile: Dockerfile.dev
+      context: .
+      dockerfile: services/user-feeds-next/Dockerfile.dev
     command: npx tsx ./src/scripts/run-migrations.ts
     env_file:
       - ./.env.local
@@ -183,8 +183,8 @@ services:
       file: docker-compose.base.yml
       service: user-feeds-next-service
     build:
-      context: services/user-feeds-next
-      dockerfile: Dockerfile.dev
+      context: .
+      dockerfile: services/user-feeds-next/Dockerfile.dev
     env_file:
       - ./.env.local
     environment:
@@ -196,7 +196,7 @@ services:
       watch:
         - action: sync+restart
           path: ./services/user-feeds-next
-          target: /usr/src/app
+          target: /usr/src/app/services/user-feeds-next
           ignore:
             - node_modules/
 
@@ -205,8 +205,8 @@ services:
       file: docker-compose.base.yml
       service: user-feeds-next-service
     build:
-      context: services/user-feeds-next
-      dockerfile: Dockerfile.dev
+      context: .
+      dockerfile: services/user-feeds-next/Dockerfile.dev
     ports:
       - "5001:5000"
     env_file:
@@ -220,7 +220,7 @@ services:
       watch:
         - action: sync+restart
           path: ./services/user-feeds-next
-          target: /usr/src/app
+          target: /usr/src/app/services/user-feeds-next
           ignore:
             - node_modules/
 
@@ -229,8 +229,8 @@ services:
       file: docker-compose.base.yml
       service: schedule-emitter-service
     build:
-      context: services/backend-api
-      dockerfile: Dockerfile.dev
+      context: .
+      dockerfile: services/backend-api/Dockerfile.dev
       target: ""
     env_file:
       - ./.env.local
@@ -249,12 +249,12 @@ services:
       watch:
         - action: sync+restart
           path: ./services/backend-api/src
-          target: /usr/src/app/src
+          target: /usr/src/app/services/backend-api/src
 
   web-api:
     build:
-      context: services/backend-api
-      dockerfile: Dockerfile.dev
+      context: .
+      dockerfile: services/backend-api/Dockerfile.dev
     restart: on-failure:5
     depends_on:
       - mongo
@@ -287,15 +287,15 @@ services:
       watch:
         - action: sync+restart
           path: ./services/backend-api/src
-          target: /usr/src/app/src
+          target: /usr/src/app/services/backend-api/src
     networks:
       - monitorss-default
 
   web-client:
     build:
-      context: services/backend-api
-      dockerfile: Dockerfile.dev
-    working_dir: /usr/src/app/client
+      context: .
+      dockerfile: services/backend-api/Dockerfile.dev
+    working_dir: /usr/src/app/services/backend-api/client
     restart: on-failure:3
     depends_on:
       web-api:
@@ -309,13 +309,13 @@ services:
       watch:
         - action: sync
           path: ./services/backend-api/client/src
-          target: /usr/src/app/client/src
+          target: /usr/src/app/services/backend-api/client/src
         - action: sync
           path: ./services/backend-api/client/public
-          target: /usr/src/app/client/public
+          target: /usr/src/app/services/backend-api/client/public
         - action: sync
           path: ./services/backend-api/client/index.html
-          target: /usr/src/app/client/index.html
+          target: /usr/src/app/services/backend-api/client/index.html
         - action: rebuild
           path: ./services/backend-api/client/package.json
     networks:

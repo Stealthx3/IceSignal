@@ -74,7 +74,7 @@ import timezone from "dayjs/plugin/timezone";
 import { Types } from "mongoose";
 import { FeedFetcherFetchStatus } from "../feed-fetcher-api/types";
 import { UserFeedTargetFeedSelectionType } from "../feed-connections-discord-channels/types";
-import { MessageBrokerQueue } from "@monitorss/contracts";
+import { MessageBrokerQueue } from "@icesignal/contracts";
 
 dayjs.extend(utc);
 dayjs.extend(timezone);

@@ -1,5 +1,11 @@
+# Build from the repository root (docker-compose.test.yml sets context: ../..):
+# the service installs against the root package-lock.json and uses packages/*
+# as workspaces.
 FROM node:22 AS build
 WORKDIR /app
-COPY package*.json ./
-RUN npm install
-COPY tsconfig.json ./
+COPY package.json package-lock.json ./
+COPY packages ./packages
+COPY services/backend-api/package.json ./services/backend-api/
+RUN npm ci --workspace=services/backend-api --no-audit --no-fund
+WORKDIR /app/services/backend-api
+COPY services/backend-api/tsconfig.json ./

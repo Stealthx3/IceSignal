@@ -1,4 +1,4 @@
-import type { UrlFetchTrigger } from "@monitorss/contracts";
+import type { UrlFetchTrigger } from "@icesignal/contracts";
 import type { Config } from "../../config";
 import type { SupportersService } from "../supporters/supporters.service";
 import type { UserFeedsService } from "../user-feeds/user-feeds.service";

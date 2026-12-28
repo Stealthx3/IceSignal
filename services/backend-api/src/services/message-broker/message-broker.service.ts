@@ -2,7 +2,7 @@ import { MessageBrokerQueue } from "../../infra/rabbitmq";
 import {
   UrlFetchBatchSchema,
   type UrlFetchTrigger,
-} from "@monitorss/contracts";
+} from "@icesignal/contracts";
 
 export class MessageBrokerService {
   constructor(

@@ -1,4 +1,4 @@
-import { RequestBudgetSchema } from '@monitorss/contracts';
+import { RequestBudgetSchema } from '@icesignal/contracts';
 import { z } from 'zod';
 import { URL } from 'url';
 

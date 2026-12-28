@@ -19,7 +19,7 @@ import {
   UrlFailedDisableFeedsSchema,
   MessageBrokerQueue,
   type UrlFetchBatchPayload,
-} from '@monitorss/contracts';
+} from '@icesignal/contracts';
 
 type BatchRequestMessage = UrlFetchBatchPayload;
 

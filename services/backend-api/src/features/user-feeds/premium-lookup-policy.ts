@@ -1,4 +1,4 @@
-import type { RequestBudget } from "@monitorss/contracts";
+import type { RequestBudget } from "@icesignal/contracts";
 
 const limits = {
   free: { daily: 10, burst: 3 },

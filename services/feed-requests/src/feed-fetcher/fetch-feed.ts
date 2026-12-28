@@ -1,6 +1,6 @@
 import dayjs from 'dayjs';
 import { createHash, createHmac } from 'node:crypto';
-import type { RequestBudget } from '@monitorss/contracts';
+import type { RequestBudget } from '@icesignal/contracts';
 import logger from '../utils/logger';
 import type { FeedFetcherService } from './feed-fetcher';
 import type {

@@ -16,8 +16,8 @@ services:
   user-feeds-next:
     container_name: user-feeds-next-service
     build:
-      context: .
-      dockerfile: Dockerfile.dev
+      context: ../..
+      dockerfile: services/user-feeds-next/Dockerfile.dev
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -26,8 +26,8 @@ services:
     environment:
       - USER_FEEDS_RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672
     volumes:
-      - .:/usr/src/app
-      - /usr/src/app/node_modules
+      - .:/usr/src/app/services/user-feeds-next
+      - /usr/src/app/services/user-feeds-next/node_modules
 
 volumes:
   rabbitmq-data:
