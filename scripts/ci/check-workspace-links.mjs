@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 IceSignal contributors
+//
 // Fails if any @icesignal/* package in package-lock.json would come from a
 // registry instead of the workspace in this repository.
 //

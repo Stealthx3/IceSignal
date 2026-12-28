@@ -1,5 +1,6 @@
 {
   "name": "generate-curated-feeds",
+  "license": "MIT AND AGPL-3.0-or-later",
   "private": true,
   "scripts": {
     "start": "npx tsx index.ts",

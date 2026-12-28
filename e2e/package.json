@@ -1,5 +1,6 @@
 {
   "name": "@icesignal/e2e",
+  "license": "MIT AND AGPL-3.0-or-later",
   "private": true,
   "scripts": {
     "dev": "tsx scripts/dev.ts",

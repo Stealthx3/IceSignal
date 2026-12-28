@@ -1,10 +1,13 @@
 IceSignal
 https://github.com/Stealthx3/IceSignal
+Copyright (c) 2026 IceSignal contributors
 
 IceSignal is a fork of MonitoRSS (https://github.com/synzen/MonitoRSS).
 It was forked on 27 December 2026 from upstream commit
 b373a89b594c1cb16f01454b2f3cc31353f57c24 (26 December 2026). The upstream
 history before that commit is kept in this repository.
+
+MonitoRSS: Copyright (c) 2017-2026 MonitoRSS contributors.
 
 Licensing
 
@@ -15,12 +18,17 @@ Licensing
   - The code IceSignal inherited from MonitoRSS was released under the MIT
     License by its authors. The MIT License permits it to be used, modified
     and distributed as part of a work under the AGPL, on condition that its
-    copyright and permission notice is kept. Those notices are in LICENSES/,
-    verbatim, and the MIT terms still apply to that code as received. Anyone
-    can still get it under the MIT License from upstream.
+    copyright and permission notice is kept. Upstream's notice is in
+    LICENSES/MIT.txt, unchanged, and the MIT terms still apply to that code
+    as received. Anyone can still get it under the MIT License from
+    upstream.
 
-  - packages/discord-rest is a copy of synzen/discord-rest (MIT). See
-    packages/discord-rest/VENDORED.md and LICENSES/MIT-discord-rest.txt.
+  - The shared packages stay under the MIT License, IceSignal's changes
+    included: packages/contracts, packages/logger, and packages/discord-rest
+    (a copy of synzen/discord-rest; see its VENDORED.md). Each has its own
+    LICENSE file.
 
-Thanks to the MonitoRSS authors and contributors, whose work IceSignal is
-built on.
+  - REUSE.toml records the licence and copyright of every file, and
+    `reuse lint` checks it. docs/licensing/README.md explains it.
+
+Thanks to the MonitoRSS contributors, whose work IceSignal is built on.

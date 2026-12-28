@@ -1,4 +1,7 @@
 #!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 IceSignal contributors
+#
 # Copies what one service needs at run time out of a pruned workspace install
 # into OUT, keeping the repository layout so the workspace links in
 # node_modules (for example node_modules/@icesignal/contracts ->
