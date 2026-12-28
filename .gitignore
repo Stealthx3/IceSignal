@@ -160,6 +160,7 @@ docs/*
 !docs/development-plan.md
 !docs/fork-audit
 !docs/decisions
+!docs/licensing
 !docs/LAB.md
 
 discover.ps1

@@ -151,3 +151,7 @@ node dist/scripts/migrate-all-legacy-feeds.js --user YOUR_DISCORD_USER_ID --guil
 | `--user <id>` | Yes | Discord user ID to own all converted feeds |
 | `--guild <ids>` | Yes | Comma-separated guild IDs, or `*` for all guilds |
 | `--dry-run` | No | Preview without database changes |
+
+## Licence
+
+IceSignal is a fork of [MonitoRSS](https://github.com/synzen/MonitoRSS). It was forked on 27 December 2026 from upstream commit `b373a89`, and keeps MonitoRSS's history. IceSignal is licensed under the [GNU Affero General Public License v3.0 or later](LICENSE), copyright (c) 2026 IceSignal contributors. The code it inherited from MonitoRSS (copyright 2017–2026 MonitoRSS contributors) was released under the MIT License, and upstream's notice is kept in [`LICENSES/MIT.txt`](LICENSES/MIT.txt). The shared packages in `packages/` stay MIT. [`REUSE.toml`](REUSE.toml) records the licence of every file, and [`NOTICE`](NOTICE) has the details. Thanks to the MonitoRSS contributors.

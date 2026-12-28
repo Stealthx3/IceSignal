@@ -11,7 +11,7 @@
     "dev": "node --watch -r ts-node/register src/app.ts"
   },
   "author": "synzen",
-  "license": "MIT",
+  "license": "MIT AND AGPL-3.0-or-later",
   "dependencies": {
     "@mikro-orm/core": "^7.2.14",
     "@mikro-orm/decorators": "^7.2.14",

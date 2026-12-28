@@ -162,7 +162,9 @@ The image and its compose file include:
 
 ## File layout
 
+<!-- REUSE-IgnoreStart -->
 - **`LICENSE`:** the AGPL-3.0 text; new files carry `SPDX-License-Identifier: AGPL-3.0-or-later`.
+<!-- REUSE-IgnoreEnd -->
 - **`LICENSES/`:** upstream's MIT notices, preserved verbatim. The root notice reads "Copyright (c) 2023" with no holder named, and `packages/logger` carries "Copyright (c) 2021 MonitoRSS". The vendored `discord-rest` package adds its own notice.
 - **`NOTICE` and a README section:** credit to synzen and the MonitoRSS project, with the fork commit and date.
 - **SPDX headers** following the REUSE specification, so tooling can check the mixed licensing.

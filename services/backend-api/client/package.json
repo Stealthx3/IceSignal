@@ -1,5 +1,6 @@
 {
   "name": "@icesignal/control-panel",
+  "license": "MIT AND AGPL-3.0-or-later",
   "version": "0.0.0",
   "scripts": {
     "dev-mockapi": "cross-env ENV=development-mockapi vite --host --mode development-mockapi",

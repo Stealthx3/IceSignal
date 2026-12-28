@@ -1,5 +1,6 @@
 {
   "name": "user-feeds-next",
+  "license": "MIT AND AGPL-3.0-or-later",
   "main": "dist/index.js",
   "private": true,
   "dependencies": {
