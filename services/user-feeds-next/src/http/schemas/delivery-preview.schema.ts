@@ -1,4 +1,4 @@
-import { RequestBudgetSchema } from "@monitorss/contracts";
+import { RequestBudgetSchema } from "@icesignal/contracts";
 /**
  * Zod schema for POST /v1/user-feeds/delivery-preview request
  * Reuses schemas from feed-v2-event.schema.ts for consistency.

@@ -2,8 +2,8 @@ import type { Connection, Consumer } from "rabbitmq-client";
 import {
   UrlFetchCompletedSchema,
   UrlFailedDisableFeedsSchema,
-} from "@monitorss/contracts";
-import type { UrlFetchTrigger } from "@monitorss/contracts";
+} from "@icesignal/contracts";
+import type { UrlFetchTrigger } from "@icesignal/contracts";
 import type { Config } from "../../config";
 import logger from "../../infra/logger";
 import { createConsumer, MessageBrokerQueue } from "../../infra/rabbitmq";

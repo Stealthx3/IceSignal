@@ -28,7 +28,7 @@ test("exports successful and failed feed processing metrics and spans", async ()
     const { observeFeedEvent, observeFetch, recordDeliveryResult } = await import(
       "./observe-feed-event"
     );
-    const { default: setupLogger } = await import("@monitorss/logger");
+    const { default: setupLogger } = await import("@icesignal/logger");
     const logger = setupLogger({
       env: "production",
       otlp: {

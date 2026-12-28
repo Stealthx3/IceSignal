@@ -1,7 +1,7 @@
 #!/bin/sh
 # Copies what one service needs at run time out of a pruned workspace install
 # into OUT, keeping the repository layout so the workspace links in
-# node_modules (for example node_modules/@monitorss/contracts ->
+# node_modules (for example node_modules/@icesignal/contracts ->
 # ../../packages/contracts) still resolve.
 #
 #   runtime-tree.sh OUT SERVICE_DIR ARTIFACT...

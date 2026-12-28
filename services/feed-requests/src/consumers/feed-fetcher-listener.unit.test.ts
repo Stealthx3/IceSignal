@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import { createFeedFetcherListener } from './feed-fetcher-listener';
 import type { BackoffConfig } from '../feed-fetcher/scheduled-fetch';
 import { RequestStatus } from '../feed-fetcher/types';
-import { MessageBrokerQueue } from '@monitorss/contracts';
+import { MessageBrokerQueue } from '@icesignal/contracts';
 import { silenceLogger } from '../test/helpers/silence-logger';
 
 silenceLogger();

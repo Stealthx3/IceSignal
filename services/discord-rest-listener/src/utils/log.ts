@@ -1,4 +1,4 @@
-import setupLogger from '@monitorss/logger'
+import setupLogger from '@icesignal/logger'
 import config from './config'
 
 const log = setupLogger({

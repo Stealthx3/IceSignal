@@ -23,7 +23,7 @@ import type {
   UrlFetchCompletedPayload,
   UrlFailingPayload,
   UrlRejectedDisableFeedsPayload,
-} from '@monitorss/contracts';
+} from '@icesignal/contracts';
 
 type BatchRequestMessage = UrlFetchBatchPayload;
 type BatchRequestItem = UrlFetchBatchPayload['data'][number];

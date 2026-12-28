@@ -1,5 +1,5 @@
 {
-  "name": "@monitorss/e2e",
+  "name": "@icesignal/e2e",
   "private": true,
   "scripts": {
     "dev": "tsx scripts/dev.ts",

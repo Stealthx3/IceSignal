@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { CacheClient } from './cache-storage';
-import type { RequestBudget } from '@monitorss/contracts';
+import type { RequestBudget } from '@icesignal/contracts';
 
 const reserveScript = `
 local now = tonumber(ARGV[1])

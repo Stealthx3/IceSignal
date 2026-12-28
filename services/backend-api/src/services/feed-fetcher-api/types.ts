@@ -1,4 +1,4 @@
-import type { RequestBudget } from "@monitorss/contracts";
+import type { RequestBudget } from "@icesignal/contracts";
 export interface FeedFetchOptions {
   requestBudget?: RequestBudget;
   getCachedResponse?: boolean;
