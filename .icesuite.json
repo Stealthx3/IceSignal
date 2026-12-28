@@ -1,0 +1,37 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Stealthx3/icesuite-devkit/v1.2.0/schemas/icesuite.schema.json",
+  "schemaVersion": 1,
+  "devkit": "1.2.0",
+  "project": {
+    "name": "icesignal",
+    "repo": "Stealthx3/IceSignal",
+    "title": "IceSignal",
+    "kind": "service"
+  },
+  "lab": {
+    "env": "lab.env",
+    "roles": [
+      "main"
+    ]
+  },
+  "fork": {
+    "upstream": "synzen/MonitoRSS",
+    "kind": "hard",
+    "track": "main",
+    "forkPoint": "b373a89b594c1cb16f01454b2f3cc31353f57c24",
+    "branches": {
+      "work": "main"
+    },
+    "watch": {
+      "paths": [
+        "services/",
+        "packages/"
+      ],
+      "topics": [
+        "security",
+        "feed parsing",
+        "delivery"
+      ]
+    }
+  }
+}
