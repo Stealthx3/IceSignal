@@ -18,6 +18,7 @@ ADR-006 kept the packages published because upstream's Docker builds used per-se
 ## What stays
 
 - The ranges in each service's `package.json` (`^0.5.0`, `^2.0.0`) still have to match the package versions, or npm will try the registry. Bump them together.
+  Two guards catch a mismatch. `scripts/ci/check-workspace-links.mjs`, run in User Feeds Tests, fails if any `@icesignal/*` entry in `package-lock.json` isn't a workspace link. The root `.npmrc` points the `@icesignal` scope at `registry.invalid`, so an install that falls back to a registry fails instead of fetching.
 - The upstream ADRs (006, 007, 009) and the fork-audit reports keep the `@monitorss` names: they record upstream's design and the state at the fork point.
 - `tools/fork-audit` still watches the `@monitorss/` and `@synzen/` scopes, so a reference that comes back through an upstream merge is flagged.
 - The brand names (the root package `monitorss`, `monitorss-feed-requests-service`, the `monitorss.xyz` addresses) are left for the brand rename.

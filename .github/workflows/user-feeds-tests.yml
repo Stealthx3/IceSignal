@@ -8,6 +8,10 @@ on:
       - "packages/contracts/**"
       - "packages/logger/**"
       - "package*.json"
+      - "services/*/package.json"
+      - "e2e/package.json"
+      - ".npmrc"
+      - "scripts/ci/check-workspace-links.mjs"
       - ".github/workflows/user-feeds-tests.yml"
   pull_request:
     branches: [main]
@@ -16,6 +20,10 @@ on:
       - "packages/contracts/**"
       - "packages/logger/**"
       - "package*.json"
+      - "services/*/package.json"
+      - "e2e/package.json"
+      - ".npmrc"
+      - "scripts/ci/check-workspace-links.mjs"
       - ".github/workflows/user-feeds-tests.yml"
 
 permissions:
@@ -31,6 +39,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # The @icesignal packages must come from packages/, never a registry.
+      - name: Check @icesignal packages are workspace links
+        run: node scripts/ci/check-workspace-links.mjs
       - name: Install user-feeds workspaces
         run: npm ci --workspace=services/user-feeds-next --workspace=packages/contracts --workspace=packages/logger --include-workspace-root
       - name: Build user-feeds
