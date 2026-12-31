@@ -368,6 +368,8 @@ services:
       # Reddit OAuth + authenticated feed fetches are served by the host-side mock
       # reddit server (e2e/mock-reddit-server.ts), reached via host.docker.internal
       # by both the backend (token exchange) and the browser popup (authorize).
+      # The Reddit specs drive the account-connection flow.
+      - BACKEND_API_ENABLE_REDDIT_ACCOUNTS=true
       - BACKEND_API_REDDIT_CLIENT_ID=${BACKEND_API_REDDIT_CLIENT_ID:-}
       - BACKEND_API_REDDIT_CLIENT_SECRET=fake-reddit-client-secret
       - BACKEND_API_REDDIT_REDIRECT_URI=http://localhost:${E2E_BACKEND_PORT:-8100}/api/v1/reddit/callback

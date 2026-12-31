@@ -15,7 +15,7 @@
 // search) keep the plain fetch path.
 //
 // With the feed owner's Reddit grant (the Bearer token the backend attaches
-// to the feed's request), the adapter reads the listing from oauth.reddit.com
+// to the feed's request, only while BACKEND_API_ENABLE_REDDIT_ACCOUNTS is on), the adapter reads the listing from oauth.reddit.com
 // with the owner's own rate limit and builds a JSON Feed document. Without a
 // grant, or when Reddit rejects it (401), it fetches Reddit's public .rss for
 // the same listing and passes it through unchanged: exactly what the plain

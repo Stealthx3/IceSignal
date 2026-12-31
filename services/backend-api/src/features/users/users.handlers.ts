@@ -39,6 +39,8 @@ export async function getMeHandler(
       featureFlags: user.featureFlags || {},
       capabilities: {
         workspaces: !!user.featureFlags?.workspaces,
+        redditAccounts:
+          request.container.config.BACKEND_API_ENABLE_REDDIT_ACCOUNTS,
       },
       supporterFeatures,
       externalAccounts,
@@ -85,6 +87,8 @@ export async function updateMeHandler(
       featureFlags: user.featureFlags || {},
       capabilities: {
         workspaces: !!user.featureFlags?.workspaces,
+        redditAccounts:
+          request.container.config.BACKEND_API_ENABLE_REDDIT_ACCOUNTS,
       },
       supporterFeatures,
       externalAccounts,

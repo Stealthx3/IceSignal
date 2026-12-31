@@ -237,6 +237,7 @@ export function createScheduleHandlerHarness(): ScheduleHandlerHarness {
             DEFAULT_REFRESH_RATE_MINUTES,
           BACKEND_API_PREMIUM_FEEDS_MIN_REFRESH_RATE_SECONDS: 3600,
           BACKEND_API_ENCRYPTION_KEY_HEX: encryptionKey,
+          BACKEND_API_ENABLE_REDDIT_ACCOUNTS: true,
         } as unknown as ScheduleHandlerServiceDeps["config"],
         supportersService: createMockSupportersService(
           options.supportersService,

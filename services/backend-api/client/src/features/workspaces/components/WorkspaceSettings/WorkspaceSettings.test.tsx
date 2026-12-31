@@ -14,6 +14,9 @@ const h = vi.hoisted(() => ({
   navigate: vi.fn(),
 }));
 
+vi.mock("@/features/discordUser/hooks/useRedditAccountsEnabled", () => ({
+  useRedditAccountsEnabled: () => true,
+}));
 vi.mock("../../contexts", () => ({
   useCurrentWorkspace: vi.fn(),
 }));

@@ -3,7 +3,7 @@ import { FaUpRightFromSquare } from "react-icons/fa6";
 import { useUserFeedContext } from "../../contexts/UserFeedContext";
 import { useFeedScope } from "../../contexts/FeedScopeContext";
 import { isRedditFeedUrl } from "../../utils/isRedditFeedUrl";
-import { RedditLoginButton } from "../../../discordUser";
+import { RedditLoginButton, useRedditAccountsEnabled } from "../../../discordUser";
 import { pages } from "../../../../constants";
 
 // Safety net for a Reddit feed that moved into a workspace with no Reddit grant.
@@ -15,12 +15,13 @@ import { pages } from "../../../../constants";
 export const WorkspaceRedditConnectionAlert = () => {
   const { userFeed } = useUserFeedContext();
   const { workspaceId, workspaceSlug, redditConnection, refreshRedditConnection } = useFeedScope();
+  const redditAccountsEnabled = useRedditAccountsEnabled();
 
   const isWorkspaceScope = !!workspaceSlug;
   const isReddit = isRedditFeedUrl(userFeed.url);
   const hasActiveGrant = redditConnection?.status === "ACTIVE";
 
-  if (!isWorkspaceScope || !isReddit || hasActiveGrant) {
+  if (!redditAccountsEnabled || !isWorkspaceScope || !isReddit || hasActiveGrant) {
     return null;
   }
 

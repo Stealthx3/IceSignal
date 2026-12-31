@@ -142,6 +142,8 @@ function createTestConfig(overrides?: Partial<Config>): Config {
 
     BACKEND_API_ENCRYPTION_KEY_HEX: undefined,
 
+    // Tests exercise the Reddit connection paths unless they turn this off.
+    BACKEND_API_ENABLE_REDDIT_ACCOUNTS: true,
     BACKEND_API_REDDIT_CLIENT_ID: undefined,
     BACKEND_API_REDDIT_CLIENT_SECRET: undefined,
     BACKEND_API_REDDIT_REDIRECT_URI: undefined,

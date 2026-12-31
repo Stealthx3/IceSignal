@@ -5,6 +5,17 @@ IceSignal reads Reddit in two ways (`services/feed-requests/src/source-adapters/
 - **With a feed owner's Reddit grant.** A user connects their Reddit account in the control panel. Their feeds then read listings from `oauth.reddit.com` with that user's token, under the operator's registered Reddit app.
 - **Without a grant.** IceSignal fetches Reddit's public `.rss` feed for the listing and passes it through unchanged, as upstream's plain fetch path always did.
 
+## Reddit account connections are off by default
+
+`ICESIGNAL_REDDIT_ACCOUNTS` (in the all-in-one image; `BACKEND_API_ENABLE_REDDIT_ACCOUNTS` in the separate-service setup) defaults to `false`. While it's off:
+
+- the control panel offers no Reddit connection, in user or workspace settings;
+- adding a Reddit feed needs no connection;
+- no stored Reddit grant goes with a feed's requests, and stored grants aren't refreshed;
+- Reddit feeds read Reddit's public `.rss`, as they always have.
+
+Set it to `true` only after reading Reddit's terms below, and with your own Reddit app configured. Removing a connection that was made earlier still works while it's off. (Decision: [2026-12-31-reddit-accounts-off-by-default](../decisions/2026-12-31-reddit-accounts-off-by-default.md).)
+
 ## Not yet checked against Reddit's current terms
 
 Reddit's own policy pages (`redditinc.com/policies/data-api-terms`, `redditinc.com/policies/developer-terms`, the Data API wiki and the Responsible Builder Policy on `support.reddithelp.com`) couldn't be read when this page was written: the tools used refused or got 403 from those sites. **Before you offer Reddit feeds on an instance, read those pages yourself** and check:

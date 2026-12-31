@@ -9,6 +9,9 @@ import { WorkspaceRedditConnectionAlert } from ".";
 import { useUserFeedContext } from "../../contexts/UserFeedContext";
 import { useFeedScope } from "../../contexts/FeedScopeContext";
 
+vi.mock("@/features/discordUser/hooks/useRedditAccountsEnabled", () => ({
+  useRedditAccountsEnabled: () => true,
+}));
 vi.mock("../../contexts/UserFeedContext", () => ({
   useUserFeedContext: vi.fn(),
 }));

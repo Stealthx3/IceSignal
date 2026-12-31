@@ -297,3 +297,31 @@ describe("Reddit Auth API", { concurrency: true }, () => {
     });
   });
 });
+
+describe("Reddit Auth API with Reddit connections off", () => {
+  let ctx: AppTestContext;
+
+  before(async () => {
+    ctx = await createAppTestContext({
+      configOverrides: {
+        BACKEND_API_ENABLE_REDDIT_ACCOUNTS: false,
+        BACKEND_API_REDDIT_CLIENT_ID: "test-reddit-client-id",
+        BACKEND_API_REDDIT_CLIENT_SECRET: "test-reddit-client-secret",
+        BACKEND_API_REDDIT_REDIRECT_URI:
+          "http://localhost:3000/reddit/callback",
+      },
+    });
+  });
+
+  after(async () => {
+    await ctx.teardown();
+  });
+
+  it("refuses to start a connection", async () => {
+    const response = await ctx.fetch("/api/v1/reddit/login", {
+      redirect: "manual",
+    });
+
+    assert.strictEqual(response.status, 404);
+  });
+});
