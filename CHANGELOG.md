@@ -14,3 +14,7 @@ What operators need to know, newest first. Each release's full list of changes i
   ```
 
   The backend also refuses a missing value, a secret under 32 characters, or a salt that isn't exactly 16. The all-in-one image makes its own and isn't affected.
+
+### Changed
+
+- The control panel no longer asks Google for the icons of the sites people follow. It shows the first letter of the site in a coloured circle instead.

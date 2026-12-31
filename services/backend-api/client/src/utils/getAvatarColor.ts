@@ -1,16 +1,17 @@
-const AVATAR_COLORS = [
+// Each has at least 4.5:1 contrast with white text (WCAG AA).
+export const AVATAR_COLORS = [
   "#7c3aed",
-  "#0d9488",
-  "#ea580c",
-  "#db2777",
-  "#0891b2",
-  "#ca8a04",
-  "#16a34a",
-  "#dc2626",
+  "#0f766e",
+  "#c2410c",
+  "#be185d",
+  "#0e7490",
+  "#a16207",
+  "#15803d",
+  "#b91c1c",
 ];
 
-export function getAvatarColor(title: string): string {
+export function getAvatarColor(text: string): string {
   return AVATAR_COLORS[
-    Array.from(title).reduce((a, c) => a + c.charCodeAt(0), 0) % AVATAR_COLORS.length
+    Array.from(text).reduce((a, c) => a + c.charCodeAt(0), 0) % AVATAR_COLORS.length
   ];
 }
