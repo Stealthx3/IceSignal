@@ -7,9 +7,12 @@
 //   https://www.reddit.com/user/<name>/submitted[/.rss|.json]   a user's posts
 //
 // <sub> may be a multireddit (a+b); <sort> is hot (the default), new, top,
-// rising or controversial, and top and controversial keep their ?t= window.
-// old., new., np. and m. hosts match too. Other Reddit URLs (a user's overview
-// with comments, a post's comment thread, search) keep the plain fetch path.
+// rising or controversial. The listing parameters in the URL carry over:
+// limit (up to 100), t (top and controversial), geo_filter (hot), show, and
+// sort on a user's posts. Paging parameters (after, before, count) don't: a
+// feed reads the newest page. old., new., np. and m. hosts match too. Other
+// Reddit URLs (a user's overview with comments, a post's comment thread,
+// search) keep the plain fetch path.
 //
 // With the feed owner's Reddit grant (the Bearer token the backend attaches
 // to the feed's request), the adapter reads the listing from oauth.reddit.com
@@ -17,6 +20,16 @@
 // grant, or when Reddit rejects it (401), it fetches Reddit's public .rss for
 // the same listing and passes it through unchanged: exactly what the plain
 // fetch path did before, so feeds without a grant behave as they always have.
+//
+// Requests are conditional: the feed's If-None-Match / If-Modified-Since go
+// to Reddit, a 304 comes back as not modified, and Reddit's validators are
+// stored for the next fetch. The feed's other custom headers are not sent.
+//
+// Through the API, quarantined subreddits most likely answer 403 unless the
+// grant's account has opted in, and NSFW posts aren't filtered (each item's
+// _reddit.over_18 says which they are).
+//
+// Reddit's API terms and the User-Agent it asks for: docs/sources/reddit.md.
 //
 // Article IDs stay stable across the switch: Reddit's Atom entries carry the
 // post's fullname (t3_<id>) as their <id>, and the JSON Feed items use the
@@ -28,8 +41,10 @@
 import { RequestStatus } from '../../feed-fetcher/types';
 import {
   PlatformProviderFetchError,
+  type PlatformFeedDocument,
   type PlatformFeedIdentity,
   type PlatformHttpResponse,
+  type PlatformProviderFetchOptions,
 } from '../../platform-providers/types';
 import type { SourceAdapterDefinition } from '../registry';
 
@@ -47,15 +62,58 @@ const SUBREDDIT_RE = /^[A-Za-z0-9_]{2,21}(\+[A-Za-z0-9_]{2,21})*$/;
 const USER_RE = /^[A-Za-z0-9_-]{3,20}$/;
 const SORTS = new Set(['hot', 'new', 'top', 'rising', 'controversial']);
 const TIME_WINDOWS = new Set(['hour', 'day', 'week', 'month', 'year', 'all']);
-const LIMIT = 25;
+const DEFAULT_LIMIT = 25;
+const MAX_LIMIT = 100;
 
 export interface RedditIdentity extends PlatformFeedIdentity {
   kind: 'subreddit' | 'user';
   /** Lower-cased subreddit (or multireddit) or user name. */
   value: string;
   sort: string;
-  /** The ?t= window, for top and controversial. */
-  time?: string;
+  /**
+   * The listing parameters kept from the URL (limit, t, geo_filter, show,
+   * and sort for a user's posts), as an ordered query string or "".
+   */
+  query: string;
+}
+
+/** The listing parameters a feed URL keeps, normalized and in a fixed order. */
+function listingQuery(
+  params: URLSearchParams,
+  kind: 'subreddit' | 'user',
+  sort: string,
+): string {
+  const kept = new URLSearchParams();
+  const limit = Number(params.get('limit'));
+
+  if (Number.isInteger(limit) && limit > 0) {
+    kept.set('limit', String(Math.min(limit, MAX_LIMIT)));
+  }
+
+  const userSort = kind === 'user' ? params.get('sort')?.toLowerCase() : undefined;
+
+  if (userSort && ['new', 'hot', 'top', 'controversial'].includes(userSort)) {
+    kept.set('sort', userSort);
+  }
+
+  const effectiveSort = userSort ?? sort;
+  const t = params.get('t')?.toLowerCase();
+
+  if ((effectiveSort === 'top' || effectiveSort === 'controversial') && t && TIME_WINDOWS.has(t)) {
+    kept.set('t', t);
+  }
+
+  const geo = params.get('geo_filter');
+
+  if (kind === 'subreddit' && sort === 'hot' && geo && /^[A-Za-z_]{2,10}$/.test(geo)) {
+    kept.set('geo_filter', geo.toUpperCase());
+  }
+
+  if (params.get('show') === 'all') {
+    kept.set('show', 'all');
+  }
+
+  return kept.toString();
 }
 
 /** Path segments without a trailing ".rss" / ".json" segment or suffix. */
@@ -103,18 +161,12 @@ export function matchRedditUrl(url: string): RedditIdentity | null {
       return null;
     }
 
-    const t = parsed.searchParams.get('t')?.toLowerCase();
-    const time =
-      (sort === 'top' || sort === 'controversial') && t && TIME_WINDOWS.has(t)
-        ? t
-        : undefined;
-
     return {
       platform: 'reddit',
       kind: 'subreddit',
       value: name.toLowerCase(),
       sort,
-      ...(time ? { time } : {}),
+      query: listingQuery(parsed.searchParams, 'subreddit', sort),
     };
   }
 
@@ -125,7 +177,13 @@ export function matchRedditUrl(url: string): RedditIdentity | null {
     USER_RE.test(name) &&
     third?.toLowerCase() === 'submitted'
   ) {
-    return { platform: 'reddit', kind: 'user', value: name.toLowerCase(), sort: 'new' };
+    return {
+      platform: 'reddit',
+      kind: 'user',
+      value: name.toLowerCase(),
+      sort: 'new',
+      query: listingQuery(parsed.searchParams, 'user', 'new'),
+    };
   }
 
   return null;
@@ -145,7 +203,7 @@ export function publicRssUrl(identity: RedditIdentity): string {
       ? `/r/${identity.value}`
       : listingPath(identity);
 
-  return `${PUBLIC_SITE}${path}/.rss${identity.time ? `?t=${identity.time}` : ''}`;
+  return `${PUBLIC_SITE}${path}/.rss${identity.query ? `?${identity.query}` : ''}`;
 }
 
 export function canonicalRedditUrl(url: string): string | null {
@@ -308,56 +366,90 @@ function throwForStatus(res: PlatformHttpResponse, identity: RedditIdentity, via
   );
 }
 
-export function createRedditAdapterDefinition(): SourceAdapterDefinition {
+export function createRedditAdapterDefinition(
+  options: { userAgent?: string } = {},
+): SourceAdapterDefinition {
+  const redditUserAgent = options.userAgent?.trim() || undefined;
+
   return {
     kind: 'reddit',
     match: matchRedditUrl,
     canonicalUrl: canonicalRedditUrl,
     create({ httpGet, userAgent }) {
-      const ua = userAgent || 'IceSignal';
+      const ua = redditUserAgent || userAgent || 'IceSignal';
 
-      const fetchPublicRss = async (identity: RedditIdentity) => {
+      const conditionalHeaders = (
+        conditional: PlatformProviderFetchOptions['conditional'],
+      ): Record<string, string> => ({
+        ...(conditional?.ifNoneMatch ? { 'if-none-match': conditional.ifNoneMatch } : {}),
+        ...(conditional?.ifModifiedSince
+          ? { 'if-modified-since': conditional.ifModifiedSince }
+          : {}),
+      });
+
+      const validators = (res: PlatformHttpResponse) => ({
+        etag: res.headers.get('etag') || undefined,
+        lastModified: res.headers.get('last-modified') || undefined,
+      });
+
+      const fetchPublicRss = async (
+        identity: RedditIdentity,
+        conditional: PlatformProviderFetchOptions['conditional'],
+      ): Promise<PlatformFeedDocument> => {
         const res = await httpGet(publicRssUrl(identity), {
           headers: {
             accept: 'application/atom+xml,application/rss+xml,application/xml;q=0.9,*/*;q=0.8',
             'user-agent': ua,
+            ...conditionalHeaders(conditional),
           },
         });
+
+        if (res.status === 304) {
+          return { document: '', notModified: true, ...validators(res) };
+        }
 
         if (!res.ok) {
           throwForStatus(res, identity, 'public feed');
         }
 
-        return { document: await res.text() };
+        return { document: await res.text(), ...validators(res) };
       };
 
       return {
         async fetchFeedDocument(rawIdentity, options) {
           const identity = rawIdentity as RedditIdentity;
           const token = options?.bearerToken;
+          const conditional = options?.conditional;
 
           if (!token) {
-            return fetchPublicRss(identity);
+            return fetchPublicRss(identity, conditional);
           }
 
-          const query = new URLSearchParams({ limit: String(LIMIT), raw_json: '1' });
+          const query = new URLSearchParams(identity.query);
 
-          if (identity.time) {
-            query.set('t', identity.time);
+          if (!query.has('limit')) {
+            query.set('limit', String(DEFAULT_LIMIT));
           }
+
+          query.set('raw_json', '1');
 
           const res = await httpGet(`${OAUTH_API}${listingPath(identity)}?${query}`, {
             headers: {
               accept: 'application/json',
               authorization: `Bearer ${token}`,
               'user-agent': ua,
+              ...conditionalHeaders(conditional),
             },
           });
 
           // An expired or revoked grant: the backend refreshes grants on its
           // own schedule, so fall back to the public feed meanwhile.
           if (res.status === 401) {
-            return fetchPublicRss(identity);
+            return fetchPublicRss(identity, conditional);
+          }
+
+          if (res.status === 304) {
+            return { document: '', notModified: true, ...validators(res) };
           }
 
           if (!res.ok) {
@@ -382,7 +474,10 @@ export function createRedditAdapterDefinition(): SourceAdapterDefinition {
             );
           }
 
-          return { document: JSON.stringify(listingToJsonFeed(identity, listing)) };
+          return {
+            document: JSON.stringify(listingToJsonFeed(identity, listing)),
+            ...validators(res),
+          };
         },
       };
     },

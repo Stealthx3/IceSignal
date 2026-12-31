@@ -590,6 +590,34 @@ describe('FeedFetcherService', () => {
       );
     });
 
+    it("passes the feed's conditional headers and stores a provider 304", async () => {
+      let received: unknown;
+      const registry = registryWithProvider();
+      registry.adapters.reddit = {
+        conditional: () => ({
+          async fetchFeedDocument(_identity, options) {
+            received = options?.conditional;
+
+            return { document: '', notModified: true, etag: '"v2"' };
+          },
+        }),
+      };
+      registry.defaults.reddit = 'conditional';
+
+      const { request: insert } = await createServiceWithRegistry(
+        registry,
+      ).fetchAndSaveResponse(redditUrl, {
+        lookupDetails: undefined,
+        source: undefined,
+        headers: { 'If-None-Match': '"v1"', 'If-Modified-Since': '', 'X-Custom': 'kept-out' },
+      });
+
+      assert.deepStrictEqual(received, { ifNoneMatch: '"v1"', ifModifiedSince: undefined });
+      assert.strictEqual(insert.status, RequestStatus.OK);
+      assert.strictEqual(insert.response?.statusCode, 304);
+      assert.partialDeepStrictEqual(insert.response?.headers, { etag: '"v2"' });
+    });
+
     it('uses the freshness reported by the provider response over the fallback', async () => {
       interceptProvider();
 

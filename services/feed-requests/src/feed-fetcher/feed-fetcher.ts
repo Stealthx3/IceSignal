@@ -112,6 +112,21 @@ const extractBearerToken = (
   return value?.replace(/^Bearer\s+/i, '') || undefined;
 };
 
+const extractConditionalHeaders = (
+  headers?: Record<string, string | undefined>,
+): { ifNoneMatch?: string; ifModifiedSince?: string } | undefined => {
+  const find = (name: string) =>
+    Object.entries(headers || {}).find(
+      ([key, value]) => key.toLowerCase() === name && value,
+    )?.[1];
+  const ifNoneMatch = find('if-none-match');
+  const ifModifiedSince = find('if-modified-since');
+
+  return ifNoneMatch || ifModifiedSince
+    ? { ifNoneMatch, ifModifiedSince }
+    : undefined;
+};
+
 const convertFetchOptionsForHashKey = (options: FetchOptions) => {
   const { headers, ...rest } = options;
 
@@ -463,6 +478,7 @@ export function createFeedFetcherService({
                 // Credentialed providers (e.g. redditofficial) fetch with the
                 // batch item's user grant; storage redacts it afterwards.
                 bearerToken: extractBearerToken(options?.headers),
+                conditional: extractConditionalHeaders(options?.headers),
               },
             )
           : null;
@@ -474,10 +490,17 @@ export function createFeedFetcherService({
         const res =
           platformRoute && platformFetch !== null
             ? {
-                ok: true,
-                status: 200,
+                // A provider 304 goes down the ordinary 304 path.
+                ok: !platformFetch.notModified,
+                status: platformFetch.notModified ? 304 : 200,
                 headers: new Map([
                   ['content-type', 'application/rss+xml'],
+                  ...(platformFetch.etag
+                    ? ([['etag', platformFetch.etag]] as const)
+                    : []),
+                  ...(platformFetch.lastModified
+                    ? ([['last-modified', platformFetch.lastModified]] as const)
+                    : []),
                   // A response that reports no reusable window (no-store /
                   // max-age=0) omits the directive, so the scheduler refetches
                   // on every due tick. Otherwise it lets the freshness skip

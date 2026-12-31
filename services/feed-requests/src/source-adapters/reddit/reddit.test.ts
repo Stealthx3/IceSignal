@@ -94,20 +94,40 @@ describe('matchRedditUrl', () => {
       kind: 'subreddit',
       value: 'example',
       sort: 'hot',
+      query: '',
     });
     assert.partialDeepStrictEqual(matchRedditUrl('https://old.reddit.com/r/example/new.json'), {
       sort: 'new',
     });
     assert.partialDeepStrictEqual(
       matchRedditUrl('https://reddit.com/r/example/top/.rss?t=week'),
-      { sort: 'top', time: 'week' },
+      { sort: 'top', query: 't=week' },
     );
     assert.partialDeepStrictEqual(matchRedditUrl('https://www.reddit.com/r/example+other_sub'), {
       value: 'example+other_sub',
     });
+    // t only applies to top and controversial.
+    assert.strictEqual(matchRedditUrl('https://www.reddit.com/r/example/new/?t=week')?.query, '');
+  });
+
+  it('keeps the listing parameters Reddit takes, normalized', () => {
     assert.strictEqual(
-      matchRedditUrl('https://www.reddit.com/r/example/new/?t=week')?.time,
-      undefined,
+      matchRedditUrl('https://www.reddit.com/r/example/new/.rss?limit=100&after=t3_x&utm_source=y')
+        ?.query,
+      'limit=100',
+    );
+    assert.strictEqual(
+      matchRedditUrl('https://www.reddit.com/r/example/top?t=ALL&limit=500&show=all')?.query,
+      'limit=100&t=all&show=all',
+    );
+    assert.strictEqual(
+      matchRedditUrl('https://www.reddit.com/r/example/?geo_filter=gb')?.query,
+      'geo_filter=GB',
+    );
+    assert.strictEqual(
+      matchRedditUrl('https://www.reddit.com/user/example_poster/submitted?sort=top&t=month')
+        ?.query,
+      'sort=top&t=month',
     );
   });
 
@@ -117,6 +137,7 @@ describe('matchRedditUrl', () => {
       kind: 'user',
       value: 'example_poster',
       sort: 'new',
+      query: '',
     });
     assert.partialDeepStrictEqual(matchRedditUrl('https://www.reddit.com/u/example_poster/submitted'), {
       kind: 'user',
@@ -147,6 +168,10 @@ describe('matchRedditUrl', () => {
     assert.strictEqual(
       canonicalRedditUrl('https://reddit.com/r/example/top.json?t=month'),
       'https://www.reddit.com/r/example/top/.rss?t=month',
+    );
+    assert.strictEqual(
+      canonicalRedditUrl('https://www.reddit.com/r/example/new/.rss?limit=100'),
+      'https://www.reddit.com/r/example/new/.rss?limit=100',
     );
     assert.strictEqual(
       canonicalRedditUrl('https://www.reddit.com/u/example_poster/submitted'),
@@ -198,15 +223,58 @@ describe('Reddit adapter', () => {
     assert.match(feed.items[1].content_html, /href="https:\/\/example.com\/article">\[link\]/);
   });
 
-  it('passes the time window to the API', async () => {
-    const { calls, httpGet } = fakeHttp([{ body: JSON.stringify(LISTING) }]);
+  it("passes the URL's listing parameters to the API", async () => {
+    const { calls, httpGet } = fakeHttp([
+      { body: JSON.stringify(LISTING) },
+      { body: JSON.stringify(LISTING) },
+    ]);
     const top = matchRedditUrl('https://www.reddit.com/r/example/top?t=year')!;
+    const busy = matchRedditUrl('https://www.reddit.com/r/example/new/.rss?limit=100')!;
 
     await adapter(httpGet).fetchFeedDocument(top, { bearerToken: 'grant-token' });
+    await adapter(httpGet).fetchFeedDocument(busy, { bearerToken: 'grant-token' });
 
     assert.strictEqual(
       calls[0]!.url,
-      'https://oauth.reddit.com/r/example/top?limit=25&raw_json=1&t=year',
+      'https://oauth.reddit.com/r/example/top?t=year&limit=25&raw_json=1',
+    );
+    assert.strictEqual(calls[1]!.url, 'https://oauth.reddit.com/r/example/new?limit=100&raw_json=1');
+  });
+
+  it('sends the conditional headers and reports a 304 as not modified', async () => {
+    const { calls, httpGet } = fakeHttp([
+      { body: ATOM, headers: new Map([['etag', '"v1"'], ['last-modified', 'Wed, 30 Dec 2026 09:00:00 GMT']]) },
+      { ok: false, status: 304, headers: new Map([['etag', '"v1"']]) },
+    ]);
+
+    const first = await adapter(httpGet).fetchFeedDocument(identity);
+    const second = await adapter(httpGet).fetchFeedDocument(identity, {
+      conditional: { ifNoneMatch: '"v1"', ifModifiedSince: 'Wed, 30 Dec 2026 09:00:00 GMT' },
+    });
+
+    assert.deepStrictEqual(
+      { etag: first.etag, lastModified: first.lastModified, notModified: first.notModified },
+      { etag: '"v1"', lastModified: 'Wed, 30 Dec 2026 09:00:00 GMT', notModified: undefined },
+    );
+    assert.strictEqual(calls[1]!.options?.headers?.['if-none-match'], '"v1"');
+    assert.strictEqual(
+      calls[1]!.options?.headers?.['if-modified-since'],
+      'Wed, 30 Dec 2026 09:00:00 GMT',
+    );
+    assert.strictEqual(second.notModified, true);
+    assert.strictEqual(second.etag, '"v1"');
+  });
+
+  it('sends the operator\'s Reddit User-Agent when set', async () => {
+    const { calls, httpGet } = fakeHttp([{ body: ATOM }]);
+
+    await createRedditAdapterDefinition({ userAgent: 'linux:example-icesignal:v0.1.0 (by /u/example_operator)' })
+      .create({ httpGet, userAgent: 'IceSignal/test' })
+      .fetchFeedDocument(identity);
+
+    assert.strictEqual(
+      calls[0]!.options?.headers?.['user-agent'],
+      'linux:example-icesignal:v0.1.0 (by /u/example_operator)',
     );
   });
 

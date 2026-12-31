@@ -15,6 +15,8 @@ import { createRedditAdapterDefinition } from './reddit';
 export interface SourceAdapterSettings {
   /** FEED_REQUESTS_GITHUB_TOKEN: raises GitHub's API rate limit. */
   githubToken?: string;
+  /** FEED_REQUESTS_REDDIT_USER_AGENT: the User-Agent Reddit asks API clients for. */
+  redditUserAgent?: string;
 }
 
 export function createSourceAdapters(
@@ -23,7 +25,7 @@ export function createSourceAdapters(
   return [
     createGitHubAdapterDefinition({ token: settings.githubToken }),
     // Reddit uses each feed owner's own grant, sent with the feed's request.
-    createRedditAdapterDefinition(),
+    createRedditAdapterDefinition({ userAgent: settings.redditUserAgent }),
   ];
 }
 
