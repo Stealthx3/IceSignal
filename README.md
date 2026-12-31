@@ -125,6 +125,16 @@ Releases will follow [semantic versioning](https://semver.org/) and be published
 
 Breaking changes to the application and example Compose configuration may happen between major versions. Read the upgrade instructions in the [release notes](../../releases) before upgrading. The release example is a starting point: maintain your own configuration and apply relevant changes without overwriting local settings or volumes.
 
+## Development
+
+`docker-compose.dev.yml` runs every service from the source in this repository, with its own volumes. It uses the same ports and RabbitMQ container name as the self-hosted setup, so stop that first.
+
+1. Copy `.env.example` to `.env.local` and replace the Discord values, as in the self-hosting steps above. In the Discord developer portal, add `http://localhost:8000/api/v1/discord/callback-v2` as a redirect
+2. Run `docker compose -f docker-compose.dev.yml up -d --build`
+3. Open http://localhost:3000. The API is on http://localhost:8000
+
+To copy your changes into the running containers as you save, leave `docker compose -f docker-compose.dev.yml watch` running.
+
 ## Migrating from v6
 
 If you've been using MonitoRSS v6 (used by the repo https://github.com/synzen/MonitoRSS-Clone), then these are instructions to migrate off of that repo to use the latest changes.
