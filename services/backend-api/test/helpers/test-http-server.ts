@@ -263,6 +263,8 @@ function createTestConfig(
     BACKEND_API_PRIVACY_POLICY_URL: undefined,
     BACKEND_API_TERMS_URL: undefined,
     BACKEND_API_SUPPORT_URL: undefined,
+    BACKEND_API_SOURCE_URL: undefined,
+    ICESIGNAL_VERSION: undefined,
     BACKEND_API_PADDLE_KEY: undefined,
     BACKEND_API_PADDLE_URL: undefined,
     BACKEND_API_PADDLE_WEBHOOK_SECRET: undefined,

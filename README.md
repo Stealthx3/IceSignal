@@ -8,6 +8,7 @@ Delivers highly-customized news feeds to Discord!
       - [Configure Feed Network Access](#configure-feed-network-access)
       - [Customize Site Domain](#customize-site-domain)
       - [Enable Email Notifications](#enable-email-notifications)
+      - [Link to Your Own Pages](#link-to-your-own-pages)
       - [Enable Reddit Authorizations](#enable-reddit-authorizations)
       - [Updating](#updating)
         - [Major Version Updates](#major-version-updates)
@@ -89,6 +90,14 @@ Plus exactly one of the following (config validation fails on boot if SMTP is co
 - `BACKEND_API_SMTP_FROM`: a full RFC 5322 sender (e.g. `"MyService" <mail@mydomain.com>`). Used verbatim for every outbound email. Use this only if your SMTP provider restricts you to a single fixed sender address. Takes precedence over `BACKEND_API_SMTP_FROM_DOMAIN`.
 
 Make sure to opt into email notifications in the control panel's user settings page afterwards.
+
+#### Link to Your Own Pages
+
+If you run IceSignal for other people, these optional settings in `.env` add links to the control panel's footer. Each must be an `http://` or `https://` URL.
+
+- `BACKEND_API_PRIVACY_POLICY_URL` and `BACKEND_API_TERMS_URL`: also shown in emails.
+- `BACKEND_API_SUPPORT_URL`: also shown in the account menu and the bot's `/help` reply.
+- `BACKEND_API_SOURCE_URL`: where the "Source code" link goes. It defaults to IceSignal's repository. If you run a modified version, publish your source and set this to it: section 13 of the AGPL has you offer it to the people who use your instance.
 
 #### Enable Reddit Authorizations
 

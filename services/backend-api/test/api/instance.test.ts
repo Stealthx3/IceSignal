@@ -18,12 +18,17 @@ describe("GET /api/v1/instance", () => {
     await ctx.teardown();
   });
 
-  it("gives signed-out visitors no links when the operator set none", async () => {
+  it("gives signed-out visitors only the source link when the operator set none", async () => {
     const response = await ctx.fetch("/api/v1/instance");
 
     assert.strictEqual(response.status, 200);
     assert.deepStrictEqual(await response.json(), {
-      result: { privacyPolicyUrl: null, termsUrl: null, supportUrl: null },
+      result: {
+        sourceUrl: "https://github.com/Stealthx3/IceSignal",
+        privacyPolicyUrl: null,
+        termsUrl: null,
+        supportUrl: null,
+      },
     });
   });
 });
@@ -37,6 +42,7 @@ describe("GET /api/v1/instance with the operator's links", () => {
         BACKEND_API_PRIVACY_POLICY_URL: "https://example.com/privacy",
         BACKEND_API_TERMS_URL: "https://example.com/terms",
         BACKEND_API_SUPPORT_URL: "https://example.com/support",
+        BACKEND_API_SOURCE_URL: "https://example.com/source",
       },
     });
   });
@@ -50,6 +56,7 @@ describe("GET /api/v1/instance with the operator's links", () => {
 
     assert.deepStrictEqual(await response.json(), {
       result: {
+        sourceUrl: "https://example.com/source",
         privacyPolicyUrl: "https://example.com/privacy",
         termsUrl: "https://example.com/terms",
         supportUrl: "https://example.com/support",

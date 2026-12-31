@@ -8,10 +8,13 @@ import {
 } from "@/components/BoxConstrainedWidth";
 import { useInstanceLinks } from "@/features/instance";
 
-/** The credit to the project IceSignal is a fork of, and the operator's own links. */
+/**
+ * The credit to the project IceSignal is a fork of, the source code of what
+ * this instance runs (AGPL section 13), and the operator's own links.
+ */
 export const AppFooter = () => {
   const { pathname } = useLocation();
-  const { privacyPolicyUrl, termsUrl, supportUrl } = useInstanceLinks();
+  const { sourceUrl, privacyPolicyUrl, termsUrl, supportUrl } = useInstanceLinks();
 
   // The message builder is intentionally full-screen and chrome-free.
   if (pathname.endsWith("/message-builder")) {
@@ -47,6 +50,20 @@ export const AppFooter = () => {
           >
             MonitoRSS
           </Link>
+          {sourceUrl && (
+            <>
+              {" · "}
+              <Link
+                href={sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                color="fg.muted"
+                textDecoration="underline"
+              >
+                Source code
+              </Link>
+            </>
+          )}
         </Text>
         {links.length > 0 && (
           <Flex as="nav" aria-label="About this instance" gap="3" flexWrap="wrap" align="center">

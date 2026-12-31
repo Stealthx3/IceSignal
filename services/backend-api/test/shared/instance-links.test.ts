@@ -8,12 +8,40 @@ import { getInstanceLinks } from "../../src/shared/utils/instance-links";
 describe("getInstanceLinks", () => {
   const links = (config: Partial<Config>) => getInstanceLinks(config as Config);
 
-  it("returns nothing when nothing is set", () => {
+  it("returns only the source link when nothing is set", () => {
     assert.deepStrictEqual(links({}), {
+      sourceUrl: "https://github.com/Stealthx3/IceSignal",
       privacyPolicyUrl: undefined,
       termsUrl: undefined,
       supportUrl: undefined,
     });
+  });
+
+  it("links to the running release's source", () => {
+    const repository = "https://github.com/Stealthx3/IceSignal";
+
+    for (const [version, expected] of [
+      ["0.1.0", `${repository}/tree/v0.1.0`],
+      ["1.2.3-rc.1", `${repository}/tree/v1.2.3-rc.1`],
+      ["dev", repository],
+      ["main", repository],
+      ["", repository],
+    ]) {
+      assert.strictEqual(
+        links({ ICESIGNAL_VERSION: version }).sourceUrl,
+        expected,
+      );
+    }
+  });
+
+  it("links to the operator's own source when set", () => {
+    assert.strictEqual(
+      links({
+        ICESIGNAL_VERSION: "0.1.0",
+        BACKEND_API_SOURCE_URL: "https://example.com/source",
+      }).sourceUrl,
+      "https://example.com/source",
+    );
   });
 
   it("falls back to the older email privacy setting", () => {
@@ -70,12 +98,14 @@ describe("the instance link settings", () => {
 
   it("treats a missing or empty value as unset", () => {
     process.env.BACKEND_API_TERMS_URL = "";
+    process.env.BACKEND_API_SOURCE_URL = "";
     delete process.env.BACKEND_API_SUPPORT_URL;
 
     const config = loadConfig();
 
     assert.strictEqual(config.BACKEND_API_TERMS_URL, undefined);
     assert.strictEqual(config.BACKEND_API_SUPPORT_URL, undefined);
+    assert.match(getInstanceLinks(config).sourceUrl, /Stealthx3\/IceSignal/);
   });
 
   it("refuses to start with a link that isn't http(s), and names it", () => {

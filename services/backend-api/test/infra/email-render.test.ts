@@ -65,16 +65,38 @@ describe("createEmailRenderer", () => {
     assert.doesNotMatch(html, /Privacy Policy/);
   });
 
-  it("renders the operator's terms link when set", () => {
-    const renderEmail = createEmailRenderer(
-      makeConfig({ BACKEND_API_TERMS_URL: "https://example.com/terms" }),
-    );
+  for (const [name, config, expected] of [
+    [
+      "the terms link alone",
+      { BACKEND_API_TERMS_URL: "https://example.com/terms" },
+      ["Terms"],
+    ],
+    [
+      "the privacy link alone",
+      { BACKEND_API_PRIVACY_POLICY_URL: "https://example.com/privacy" },
+      ["Privacy Policy"],
+    ],
+    [
+      "both links",
+      {
+        BACKEND_API_TERMS_URL: "https://example.com/terms",
+        BACKEND_API_PRIVACY_POLICY_URL: "https://example.com/privacy",
+      },
+      ["Privacy Policy", "Terms"],
+    ],
+  ] as Array<[string, Partial<Config>, string[]]>) {
+    it(`renders ${name} under the divider`, () => {
+      const html = createEmailRenderer(makeConfig(config))(template, {
+        name: "Ada",
+      });
+      const labels = [...html.matchAll(/<a [^>]*>([^<]+)<\/a>/g)].map(
+        (match) => match[1],
+      );
 
-    const html = renderEmail(template, { name: "Ada" });
-
-    assert.match(html, /href="https:\/\/example\.com\/terms"/);
-    assert.doesNotMatch(html, /Privacy Policy/);
-  });
+      assert.match(html, /<hr/);
+      assert.deepStrictEqual(labels, expected);
+    });
+  }
 
   it("renders no footer block at all when no value is set", () => {
     const renderEmail = createEmailRenderer(makeConfig());

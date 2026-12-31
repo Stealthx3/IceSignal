@@ -132,6 +132,11 @@ const configSchema = z.object({
   BACKEND_API_PRIVACY_POLICY_URL: optionalHttpUrl,
   BACKEND_API_TERMS_URL: optionalHttpUrl,
   BACKEND_API_SUPPORT_URL: optionalHttpUrl,
+  // Where this instance's source code is. Set it when running a modified
+  // version. Unset or empty, it is IceSignal's repository, at the tag of the
+  // release named by ICESIGNAL_VERSION.
+  BACKEND_API_SOURCE_URL: optionalHttpUrl,
+  ICESIGNAL_VERSION: z.string().optional(),
 
   // Paddle
   BACKEND_API_PADDLE_KEY: z.string().optional(),

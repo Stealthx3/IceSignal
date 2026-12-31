@@ -5,6 +5,7 @@ import fetchRest from "@/utils/fetchRest";
 
 const GetInstanceOutputSchema = object({
   result: object({
+    sourceUrl: string().required(),
     privacyPolicyUrl: string().nullable().defined(),
     termsUrl: string().nullable().defined(),
     supportUrl: string().nullable().defined(),

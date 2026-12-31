@@ -5,8 +5,9 @@ import ApiAdapterError from "@/utils/ApiAdapterError";
 import { getInstance, GetInstanceOutput } from "./api";
 
 /**
- * The operator's own privacy, terms and support links. A link that isn't set,
- * hasn't loaded or failed to load is undefined, and nothing is shown for it.
+ * Where this instance's source code is, and the operator's own privacy, terms
+ * and support links. A link that isn't set, hasn't loaded or failed to load is
+ * undefined, and nothing is shown for it. The server always sends sourceUrl.
  */
 export const useInstanceLinks = () => {
   const { data } = useQuery<GetInstanceOutput, ApiAdapterError>({
@@ -15,6 +16,7 @@ export const useInstanceLinks = () => {
   });
 
   return {
+    sourceUrl: data?.result.sourceUrl,
     privacyPolicyUrl: data?.result.privacyPolicyUrl ?? undefined,
     termsUrl: data?.result.termsUrl ?? undefined,
     supportUrl: data?.result.supportUrl ?? undefined,

@@ -111,6 +111,7 @@ esac
 : "${BACKEND_API_PRIVACY_POLICY_URL:=${ICESIGNAL_PRIVACY_URL:-}}"
 : "${BACKEND_API_TERMS_URL:=${ICESIGNAL_TERMS_URL:-}}"
 : "${BACKEND_API_SUPPORT_URL:=${ICESIGNAL_SUPPORT_URL:-}}"
+: "${BACKEND_API_SOURCE_URL:=${ICESIGNAL_SOURCE_URL:-}}"
 
 # Bot presence (bot-presence). /help links to the control panel and, when
 # set, the support page.

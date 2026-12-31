@@ -23,24 +23,28 @@ const renderFooter = (path = "/feeds") =>
 describe("AppFooter", () => {
   beforeEach(() => {
     vi.mocked(useInstanceLinks).mockReturnValue({
+      sourceUrl: "https://github.com/Stealthx3/IceSignal",
       privacyPolicyUrl: undefined,
       termsUrl: undefined,
       supportUrl: undefined,
     });
   });
 
-  it("credits MonitoRSS, and shows no other link when the operator set none", () => {
+  it("shows only the credit and the source code when the operator set no links", () => {
     renderFooter();
 
     expect(screen.getByRole("contentinfo")).toHaveTextContent("IceSignal is a fork of MonitoRSS");
 
     const links = screen.getAllByRole("link");
-    expect(links).toHaveLength(1);
-    expect(links[0]).toHaveAttribute("href", "https://github.com/synzen/MonitoRSS");
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["MonitoRSS", "https://github.com/synzen/MonitoRSS"],
+      ["Source code", "https://github.com/Stealthx3/IceSignal"],
+    ]);
   });
 
   it("shows the operator's own links when set", () => {
     vi.mocked(useInstanceLinks).mockReturnValue({
+      sourceUrl: "https://example.com/source",
       privacyPolicyUrl: "https://example.com/privacy",
       termsUrl: "https://example.com/terms",
       supportUrl: "https://example.com/support",
@@ -48,6 +52,7 @@ describe("AppFooter", () => {
     renderFooter();
 
     for (const [name, href] of [
+      ["Source code", "https://example.com/source"],
       ["Terms", "https://example.com/terms"],
       ["Privacy", "https://example.com/privacy"],
       ["Support", "https://example.com/support"],
