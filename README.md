@@ -27,13 +27,16 @@ Docker is required to easily coordinate and run multiple services at once.
 > [!NOTE]
 > Request history and delivery logs stored in PostgreSQL are not meant to be persistent forever. They may be removed when PostgreSQL versions are upgraded.
 
+> [!IMPORTANT]
+> IceSignal has no release yet, so there are no published images and the steps below can't finish: `docker compose up -d` needs a release version. To try IceSignal now, [build the all-in-one image yourself](docker/app/README.md#building-it-yourself).
+
 1. Install [Docker Engine](https://docs.docker.com/engine/install/)
 2. Install [Docker Compose](https://docs.docker.com/compose/install/)
-3. Clone the stable v7 branch and enter its directory:
+3. Clone IceSignal's repository and enter its directory:
 
    ```sh
-   git clone --branch stable/v7 https://github.com/synzen/MonitoRSS.git
-   cd MonitoRSS
+   git clone https://github.com/Stealthx3/IceSignal.git
+   cd IceSignal
    ```
 
 4. Create a Discord application through [Discord's developer portal](https://discord.com/developers/applications) if you do not already have one
@@ -110,11 +113,11 @@ If you run IceSignal for other people, these optional settings in `.env` add lin
 
 #### Updating
 
-Releases follow [semantic versioning](https://semver.org/) and are published on the [Releases page](../../releases). To update:
+Releases will follow [semantic versioning](https://semver.org/) and be published on the [Releases page](../../releases). There is none yet. Once there is, to update:
 
 1. Back up your MongoDB data as a precaution (regular backups are a good idea regardless)
 2. Stop containers with `docker compose rm --stop -f`
-3. Review the release notes and apply any required configuration changes to your own Compose file. Set the version to run in `.env` using `ICESIGNAL_VERSION` (e.g., `ICESIGNAL_VERSION=0.1.0`). It has no default, so Compose stops if it is unset. Coming from upstream MonitoRSS? Rename `MONITORSS_VERSION` to `ICESIGNAL_VERSION`; IceSignal's versions start again at 0.x and don't continue upstream's 8.x.
+3. Run `git pull` to get the latest Compose files, review the release notes, and apply any required configuration changes to your own Compose file. Set the version to run in `.env` using `ICESIGNAL_VERSION` (e.g., `ICESIGNAL_VERSION=0.1.0`). It has no default, so Compose stops if it is unset. Coming from upstream MonitoRSS? Rename `MONITORSS_VERSION` to `ICESIGNAL_VERSION`; IceSignal's versions start again at 0.x.
 4. Pull latest images with `docker compose pull`
 5. Start containers with `docker compose up -d`
 

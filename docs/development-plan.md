@@ -225,14 +225,14 @@ If upstream's platform-provider hook is in the fork, decide on fork day whether 
 |---|---|---|
 | **Atom** | Existing parser | `feedparser` already reads Atom. The work is tests and making Atom visible as a source type in the control panel. |
 | **JSON Feed 1.1** | Pull | Small; proves the adapter contract. |
-| **YouTube** | Push, with a pull fallback | WebSub notifications for new uploads, falling back to the channel's Atom feed. |
+| **YouTube** | Pull | The official Data API, with each operator's own key; off without one. No fallback to the channel's Atom feed, which YouTube's robots.txt disallows. WebSub may come later as a trigger. Waits on two open points in YouTube's terms. |
 | **Reddit** | Pull | IceSignal's own adapter, independent of upstream's private platform package (see the Reddit note in chapter 3). |
 | **GitHub** | Pull | Releases and tags through the GitHub API, using conditional requests to stay within rate limits. |
 | **Mastodon** | Push or pull | An account's public posts through the Mastodon API or streaming. A full ActivityPub follower can come later. |
 | **Bluesky** | Push | Posts from chosen accounts, filtered out of the Jetstream firehose. |
 | **Web page changes** | Pull | A CSS or XPath selector on a page, with a diff against the last capture. |
 
-**Suggested order:** JSON Feed first, to prove the contract. Then GitHub and Reddit (pull), YouTube (the first push source, proving `ingest-gateway`), web page changes, and finally Mastodon and Bluesky.
+**Suggested order:** JSON Feed first, to prove the contract. Then GitHub, Reddit and YouTube (pull), web page changes, and finally Mastodon and Bluesky (the first push sources, proving `ingest-gateway`).
 
 ## Later waves
 
@@ -282,6 +282,7 @@ Upstream already isolates Discord in `delivery/discord/`, which is the branching
 | 2026-11-28 | The first release delivers to Discord only; ntfy/Gotify, Matrix and Apprise follow in a later wave. |
 | 2026-11-28 | Production runs the all-in-one app image. |
 | 2026-11-28 | If upstream's platform-provider hook is in `main` on fork day, it is evaluated then, and IceSignal either builds on it or removes it. |
+| 2026-12-31 | YouTube goes through the official Data API with each operator's own key, not through WebSub with the channel's Atom feed as fallback. |
 
 # Open items
 

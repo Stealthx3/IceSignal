@@ -160,6 +160,7 @@ docs/*
 !docs/decisions
 !docs/licensing
 !docs/LAB.md
+!docs/RELEASE.md
 !docs/branding.md
 !docs/sources
 
