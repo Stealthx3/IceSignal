@@ -58,11 +58,14 @@ async function main() {
     }
   };
 
-  refreshAllRedditCredentials();
-  redditRefreshIntervalId = setInterval(
-    refreshAllRedditCredentials,
-    REDDIT_REFRESH_INTERVAL_MS,
-  );
+  // Refresh stored Reddit grants only while Reddit connections are on.
+  if (container.config.BACKEND_API_ENABLE_REDDIT_ACCOUNTS) {
+    refreshAllRedditCredentials();
+    redditRefreshIntervalId = setInterval(
+      refreshAllRedditCredentials,
+      REDDIT_REFRESH_INTERVAL_MS,
+    );
+  }
 
   runMaintenanceOps(container);
   maintenanceIntervalId = setInterval(() => {

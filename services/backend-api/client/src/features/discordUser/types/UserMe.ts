@@ -72,6 +72,7 @@ export const UserMeSchema = object({
   }),
   capabilities: object({
     workspaces: bool(),
+    redditAccounts: bool().optional(),
   }).optional(),
   supporterFeatures: object({
     exrternalProperties: object({

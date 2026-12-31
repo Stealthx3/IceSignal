@@ -74,7 +74,10 @@ export class FeedCredentialsService {
     return getFeedRequestLookupDetails({
       feed,
       credentials,
-      decryptionKey: this.deps.config.BACKEND_API_ENCRYPTION_KEY_HEX,
+      // With Reddit connections off, no stored grant rides a request.
+      decryptionKey: this.deps.config.BACKEND_API_ENABLE_REDDIT_ACCOUNTS
+        ? this.deps.config.BACKEND_API_ENCRYPTION_KEY_HEX
+        : undefined,
     });
   }
 

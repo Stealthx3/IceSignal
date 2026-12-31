@@ -1,5 +1,5 @@
 import { Alert, Box, Stack, Text } from "@chakra-ui/react";
-import { RedditLoginButton, useUserMe } from "../../../discordUser";
+import { RedditLoginButton, useRedditAccountsEnabled, useUserMe } from "../../../discordUser";
 import { useFeedScope } from "../../contexts/FeedScopeContext";
 import { isRedditFeedUrl } from "../../utils/isRedditFeedUrl";
 
@@ -20,11 +20,13 @@ export const FixFeedRequestsCTA = ({
   returnTo,
 }: Props) => {
   const { data } = useUserMe();
+  const redditAccountsEnabled = useRedditAccountsEnabled();
   const { workspaceId, redditConnection } = useFeedScope();
   const isReddit = isRedditFeedUrl(url);
   const isWorkspaceScope = !!workspaceId;
 
-  if (!isReddit) {
+  // With Reddit connections off there is nothing to connect.
+  if (!isReddit || !redditAccountsEnabled) {
     return null;
   }
 

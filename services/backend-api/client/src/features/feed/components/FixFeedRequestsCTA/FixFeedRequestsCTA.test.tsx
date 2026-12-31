@@ -12,6 +12,7 @@ vi.mock("../../../discordUser", () => ({
   useUserMe: () => ({
     data: { result: { externalAccounts: mockExternalAccounts } },
   }),
+  useRedditAccountsEnabled: () => true,
   RedditLoginButton: ({
     onConnected,
     workspace,

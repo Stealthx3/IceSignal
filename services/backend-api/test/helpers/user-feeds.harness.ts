@@ -67,6 +67,8 @@ export interface TestContextOptions {
   bannedFeedDetails?: unknown;
   publishMessage?: (queue: string, message: unknown) => Promise<void>;
   redditClientId?: string;
+  /** BACKEND_API_ENABLE_REDDIT_ACCOUNTS; on unless a test turns it off. */
+  redditAccounts?: boolean;
   // Billing-enabled posture (hosted instance): supporters + Paddle creds set.
   // Absent keeps the self-host posture where premium-feed gates never fire.
   billingEnabled?: boolean;
@@ -189,6 +191,7 @@ export function createUserFeedsHarness(): UserFeedsHarness {
       const config = {
         BACKEND_API_ENCRYPTION_KEY_HEX: DEFAULT_ENCRYPTION_KEY,
         BACKEND_API_REDDIT_CLIENT_ID: options.redditClientId,
+        BACKEND_API_ENABLE_REDDIT_ACCOUNTS: options.redditAccounts ?? true,
         ...(options.billingEnabled
           ? {
               BACKEND_API_ENABLE_SUPPORTERS: true,

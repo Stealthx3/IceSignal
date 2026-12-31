@@ -34,6 +34,7 @@ const mockUserMe: UserMe = {
   },
   capabilities: {
     workspaces: true,
+    redditAccounts: true,
   },
   supporterFeatures: {
     exrternalProperties: {

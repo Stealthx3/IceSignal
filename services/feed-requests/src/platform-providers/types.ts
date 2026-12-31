@@ -30,6 +30,12 @@ export type PlatformFeedIdentity = {
  */
 export interface PlatformProviderFetchOptions {
   bearerToken?: string;
+  /**
+   * The feed's conditional request headers (from its last successful fetch),
+   * for adapters whose provider answers 304. Other custom headers on the feed
+   * are not passed to adapters: they were set for the feed's own host.
+   */
+  conditional?: { ifNoneMatch?: string; ifModifiedSince?: string };
 }
 
 /**
@@ -45,6 +51,11 @@ export interface PlatformFeedDocument {
    * (no-store / no-cache / max-age=0).
    */
   freshnessSeconds?: number;
+  /** The provider answered 304 to the conditional headers; `document` is unused. */
+  notModified?: boolean;
+  /** Validators to store, so the next fetch can be conditional. */
+  etag?: string;
+  lastModified?: string;
 }
 
 export interface PlatformProviderAdapter {

@@ -81,6 +81,7 @@ let sourceAdapterRegistryInstance: SourceAdapterRegistry | undefined;
 function getSourceAdapterRegistry(): SourceAdapterRegistry {
   sourceAdapterRegistryInstance ??= buildSourceAdapterRegistry({
     githubToken: loadConfig().FEED_REQUESTS_GITHUB_TOKEN,
+    redditUserAgent: loadConfig().FEED_REQUESTS_REDDIT_USER_AGENT,
   });
 
   return sourceAdapterRegistryInstance;
