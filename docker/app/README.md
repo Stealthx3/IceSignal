@@ -31,6 +31,28 @@ MongoDB, Postgres, Redis and RabbitMQ run in their own containers.
    Compose publishes it on `127.0.0.1` only; set `ICESIGNAL_BIND=0.0.0.0` if
    the proxy runs on another machine.
 
+### Building it yourself
+
+There is no release yet, so there is no published image either. To run
+IceSignal from the source, build the image from the repository root:
+
+```sh
+docker buildx build --load --build-arg ICESIGNAL_VERSION=local \
+  -t icesignal:local -f docker/app/Dockerfile .
+```
+
+Then follow the steps above in `docker/app/`, with these two lines in `.env`:
+
+```env
+ICESIGNAL_IMAGE=icesignal
+ICESIGNAL_VERSION=local
+```
+
+`main` changes daily and may break between commits. Don't use it for an
+instance other people depend on.
+
+### Release files
+
 Each release attaches this compose file and env file with that release's
 version already written in (`app-compose.yml` and `app-example.env`).
 

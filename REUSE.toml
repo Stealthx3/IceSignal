@@ -31,6 +31,7 @@ path = [
   "NOTICE",
   "docker/app/**",
   "docs/LAB.md",
+  "docs/RELEASE.md",
   "docs/adr/013-source-adapter-contract.md",
   "docs/branding.md",
   "docs/decisions/**",

@@ -21,7 +21,7 @@ The owner chose option C: keep upstream's fetch seam, put an in-repo registry be
    - how its items get a **stable ID**;
    - how raw data becomes a **document**.
 
-   **Pull adapters** run in `feed-requests` behind upstream's seam. They reuse its `httpGet` (timeouts, redirects, charset handling and the outbound address policy), its mapping of errors onto `RequestStatus`, and its freshness window. **Push adapters** (YouTube WebSub, Bluesky's Jetstream, Mastodon streaming) live in one new `ingest-gateway` service, which publishes into the same pipeline.
+   **Pull adapters** run in `feed-requests` behind upstream's seam. They reuse its `httpGet` (timeouts, redirects, charset handling and the outbound address policy), its mapping of errors onto `RequestStatus`, and its freshness window. **Push adapters** (Bluesky's Jetstream, Mastodon streaming) live in one new `ingest-gateway` service, which publishes into the same pipeline.
 
 3. **JSON Feed 1.1 is the document format.** An adapter hands back a JSON Feed document, not RSS. `user-feeds-next` reads JSON Feed 1.0 and 1.1 next to RSS and Atom, detecting it from the text. Each item's `id` is its stable ID. Source-specific fields travel as JSON Feed extensions (keys starting with `_`, for example `_github`), and placeholders can use them. RSS stays allowed, so upstream's seam and existing feeds keep working. An adapter may also pass a source's own RSS or Atom feed through unchanged when it has nothing to add: the Reddit adapter does this for feeds without the owner's grant. An adapter that replaces a source's own feed keeps that feed's item IDs, so existing feeds don't deliver old items again.
 
@@ -38,9 +38,9 @@ The owner chose option C: keep upstream's fetch seam, put an in-repo registry be
 | 1 | `user-feeds-next` reads JSON Feed 1.0 and 1.1, so JSON Feed sources work end to end. This ADR. |
 | 2 | An in-repo registry replaces `require('@synzen/platform-adapters')`. Adapter routing no longer depends on `usePlatformProvider`, and the private optional dependency goes. |
 | 3 | GitHub (releases and tags) and Reddit as pull adapters that return JSON Feed. |
-| 4 | `ingest-gateway` and YouTube (WebSub, falling back to the channel's Atom feed). |
+| 4 | YouTube as a pull adapter on the official Data API, with the operator's own key and off without one. It never falls back to the channel's Atom feed: YouTube's robots.txt disallows that path (corrected 31 Dec 2026). No code until the owner has decided on two open points in YouTube's terms. |
 | 5 | Source kind and configuration on the feed, and web page changes. |
-| 6 | Mastodon and Bluesky. |
+| 6 | `ingest-gateway`, then Mastodon and Bluesky. |
 
 ## Consequences
 
