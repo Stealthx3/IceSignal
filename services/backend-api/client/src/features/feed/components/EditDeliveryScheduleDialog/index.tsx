@@ -124,7 +124,7 @@ const buildRateNotAllowedError = (
   return {
     message: `The fastest refresh rate available is every ${formatRefreshInterval(
       limits.minimumSeconds,
-    )}.`,
+    )}. The person who runs this IceSignal can change it.`,
   };
 };
 

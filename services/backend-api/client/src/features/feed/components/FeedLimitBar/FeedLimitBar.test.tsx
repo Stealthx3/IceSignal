@@ -126,7 +126,7 @@ describe("FeedLimitBar", () => {
       renderBar();
 
       expect(screen.getAllByRole("status")[0]).toHaveTextContent(
-        "Feed limit reached (25/25). Remove a feed to add another.",
+        "Feed limit reached (25/25). Remove a feed to add another. The person who runs this IceSignal can change the limit.",
       );
       expect(screen.queryByRole("button")).not.toBeInTheDocument();
     });

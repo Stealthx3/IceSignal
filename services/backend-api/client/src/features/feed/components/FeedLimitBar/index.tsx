@@ -71,7 +71,7 @@ export const FeedLimitBar = ({
           />
           <Text color="text.error" fontWeight="semibold">
             Feed limit reached ({currentCount}/{maxCount}). Remove a feed to add
-            another.
+            another. The person who runs this IceSignal can change the limit.
           </Text>
         </HStack>
         <PremiumLimit

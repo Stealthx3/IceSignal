@@ -77,7 +77,9 @@ describe("EditDeliveryScheduleDialog - refresh rate limits", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(
-      await screen.findByText("The fastest refresh rate available is every 10.0 minutes."),
+      await screen.findByText(
+        "The fastest refresh rate available is every 10.0 minutes. The person who runs this IceSignal can change it.",
+      ),
     ).toBeInTheDocument();
   });
 
