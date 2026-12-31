@@ -32,6 +32,7 @@ path = [
   "lab.env",
   "docker/app/**",
   "docs/LAB.md",
+  "docs/adr/013-source-adapter-contract.md",
   "docs/decisions/**",
   "docs/development-plan.md",
   "docs/fork-audit/**",

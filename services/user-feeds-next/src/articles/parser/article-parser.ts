@@ -7,6 +7,11 @@ import { createHash } from "crypto";
 import FeedParser from "feedparser";
 import { ArticleIDResolver } from "./article-id-resolver";
 import {
+  InvalidJsonFeedError,
+  looksLikeJsonFeed,
+  parseJsonFeed,
+} from "./json-feed";
+import {
   extractExtraInfo,
   runPreProcessRules,
   runPostProcessRules,
@@ -183,20 +188,121 @@ export function enrichFlattenedArticle(
   return runPostProcessRules(enriched, options.useParserRules);
 }
 
+type ParseOptions = {
+  timeout?: number;
+  formatOptions?: UserFeedFormatOptions;
+  useParserRules?: PostProcessParserRule[];
+  lightweight?: boolean;
+};
+
+type RawItem = Record<string, unknown> & { date?: Date | null; pubdate?: Date | null };
+
 /**
- * Parse RSS/Atom XML into articles.
+ * Turns raw items (from feedparser, or from a JSON Feed document) into
+ * articles: picks the ID type, flattens each item and checks the ID hashes.
+ */
+function buildParseResult(
+  rawArticles: RawItem[],
+  feedTitle: string | undefined,
+  options: ParseOptions
+): ParseArticlesResult {
+  if (rawArticles.length === 0) {
+    return { articles: [], feed: { title: feedTitle } };
+  }
+
+  const idResolver = new ArticleIDResolver();
+
+  for (const item of rawArticles) {
+    idResolver.recordArticle(item as never);
+  }
+
+  const idType = idResolver.getIDType();
+
+  if (!idType) {
+    throw new Error("No ID type found when parsing articles for feed");
+  }
+
+  const mappedArticles: Article[] = rawArticles.map((rawArticle) => {
+    const id = ArticleIDResolver.getIDTypeValue(rawArticle as never, idType);
+
+    const flattenFn = options.lightweight
+      ? flattenArticleLightweight
+      : flattenArticle;
+    const flattened = flattenFn(rawArticle as never, {
+      formatOptions: options.formatOptions,
+      useParserRules: options.useParserRules,
+    });
+
+    return {
+      flattened: {
+        ...flattened,
+        id,
+        idHash: sha1Base.copy().update(id).digest("hex"),
+      },
+      raw: {
+        date:
+          !!rawArticle.date && dayjs(rawArticle.date).isValid()
+            ? rawArticle.date.toISOString()
+            : undefined,
+        pubdate:
+          !!rawArticle.pubdate && dayjs(rawArticle.pubdate).isValid()
+            ? rawArticle.pubdate.toISOString()
+            : undefined,
+      },
+    };
+  });
+
+  // Check for duplicate id hashes
+  const idHashes = new Set<string>();
+
+  for (const article of mappedArticles) {
+    const idHash = article.flattened.idHash;
+
+    if (!idHash) {
+      throw new Error("Some articles are missing id hash");
+    }
+
+    if (idHashes.has(idHash)) {
+      logger.warn(
+        `Feed has duplicate article id hash: ${article.flattened.idHash}`,
+        {
+          id: article.flattened.id,
+          idHash,
+        }
+      );
+    }
+
+    idHashes.add(idHash);
+  }
+
+  return { feed: { title: feedTitle }, articles: mappedArticles };
+}
+
+/**
+ * Parse a feed document into articles: RSS or Atom XML, or JSON Feed 1.0 and
+ * 1.1 (detected from the text, whatever the content type).
  */
 export async function parseArticlesFromXml(
   xml: string,
-  options: {
-    timeout?: number;
-    formatOptions?: UserFeedFormatOptions;
-    useParserRules?: PostProcessParserRule[];
-    lightweight?: boolean;
-  } = {}
+  options: ParseOptions = {}
 ): Promise<ParseArticlesResult> {
+  if (looksLikeJsonFeed(xml)) {
+    let parsed;
+
+    try {
+      parsed = parseJsonFeed(xml);
+    } catch (err) {
+      if (err instanceof InvalidJsonFeedError) {
+        throw new InvalidFeedException("Invalid feed", xml);
+      }
+
+      throw err;
+    }
+
+    return buildParseResult(parsed.items as RawItem[], parsed.feedTitle, options);
+  }
+
   const feedparser = new FeedParser({});
-  const idResolver = new ArticleIDResolver();
   const rawArticles: FeedParser.Item[] = [];
 
   const promise = new Promise<ParseArticlesResult>((resolve, reject) => {
@@ -224,95 +330,22 @@ export async function parseArticlesFromXml(
         item = this.read();
 
         if (item) {
-          idResolver.recordArticle(item as never);
           rawArticles.push(item);
         }
       } while (item);
     });
 
-    feedparser.on("end", async () => {
+    feedparser.on("end", () => {
       clearTimeout(timeout);
 
-      if (rawArticles.length === 0) {
-        return resolve({
-          articles: [],
-          feed: {
-            title: feedparser.meta?.title,
-          },
-        });
-      }
-
-      const idType = idResolver.getIDType();
-
-      if (!idType) {
-        return reject(
-          new Error("No ID type found when parsing articles for feed")
-        );
-      }
-
       try {
-        const mappedArticles: Article[] = rawArticles.map((rawArticle) => {
-          const id = ArticleIDResolver.getIDTypeValue(
-            rawArticle as never,
-            idType
-          );
-
-          const flattenFn = options.lightweight
-            ? flattenArticleLightweight
-            : flattenArticle;
-          const flattened = flattenFn(rawArticle as never, {
-            formatOptions: options.formatOptions,
-            useParserRules: options.useParserRules,
-          });
-
-          return {
-            flattened: {
-              ...flattened,
-              id,
-              idHash: sha1Base.copy().update(id).digest("hex"),
-            },
-            raw: {
-              date:
-                !!rawArticle.date && dayjs(rawArticle.date).isValid()
-                  ? rawArticle.date.toISOString()
-                  : undefined,
-              pubdate:
-                !!rawArticle.pubdate && dayjs(rawArticle.pubdate).isValid()
-                  ? rawArticle.pubdate.toISOString()
-                  : undefined,
-            },
-          };
-        });
-
-        // Check for duplicate id hashes
-        const idHashes = new Set<string>();
-
-        for (const article of mappedArticles) {
-          const idHash = article.flattened.idHash;
-
-          if (!idHash) {
-            return reject(new Error("Some articles are missing id hash"));
-          }
-
-          if (idHashes.has(idHash)) {
-            logger.warn(
-              `Feed has duplicate article id hash: ${article.flattened.idHash}`,
-              {
-                id: article.flattened.id,
-                idHash,
-              }
-            );
-          }
-
-          idHashes.add(idHash);
-        }
-
-        resolve({
-          feed: {
-            title: feedparser.meta?.title,
-          },
-          articles: mappedArticles,
-        });
+        resolve(
+          buildParseResult(
+            rawArticles as unknown as RawItem[],
+            feedparser.meta?.title,
+            options
+          )
+        );
       } catch (err) {
         reject(err);
       }

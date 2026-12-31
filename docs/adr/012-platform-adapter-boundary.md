@@ -1,6 +1,6 @@
 # ADR-012 — Keep platform-specific knowledge in the private adapters package
 
-**Status:** Accepted
+**Status:** Superseded by [ADR-013](013-source-adapter-contract.md) in IceSignal (2026-12-31)
 
 ## Context
 
