@@ -44,6 +44,6 @@ The archived wiki gives 60 requests a minute for OAuth clients, reported in `X-R
 ## Behaviour worth knowing
 
 - **Quarantined communities** most likely answer 403 through the API unless the grant's account has opted in. A 403 shows as a refused fetch.
-- **NSFW posts aren't filtered.** Each item's `_reddit.over_18` says whether a post is marked NSFW, and connection filters can use it.
+- **NSFW posts aren't filtered.** On feeds read through a grant, a post marked NSFW has the article field `_reddit__over_18` set to `true`; on other posts the field is missing, because the parser drops false values. A connection filter can use it: for example, "`_reddit__over_18` does not contain `true`" leaves NSFW posts out. Feeds read from the public `.rss` have no such field.
 - **Deleted posts** stay in any article IceSignal already delivered.
 - **Article IDs** are the posts' fullnames (`t3_<id>`), the same IDs Reddit's Atom feed uses, so moving a feed between the two paths doesn't deliver its posts again.

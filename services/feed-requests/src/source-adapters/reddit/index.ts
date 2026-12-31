@@ -26,8 +26,9 @@
 // stored for the next fetch. The feed's other custom headers are not sent.
 //
 // Through the API, quarantined subreddits most likely answer 403 unless the
-// grant's account has opted in, and NSFW posts aren't filtered (each item's
-// _reddit.over_18 says which they are).
+// grant's account has opted in, and NSFW posts aren't filtered: the article
+// field _reddit__over_18 is "true" on NSFW posts and missing on others (the
+// parser drops false values), so connection filters can use it.
 //
 // Reddit's API terms and the User-Agent it asks for: docs/sources/reddit.md.
 //
