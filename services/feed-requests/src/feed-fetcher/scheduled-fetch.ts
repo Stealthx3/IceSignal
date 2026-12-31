@@ -9,6 +9,7 @@ import calculateCurrentResponseAge from './calculate-current-response-age';
 import type { FeedFetcherService } from './feed-fetcher';
 import type { PartitionedRequestInsert } from './types';
 import { RequestSource, RequestStatus } from './types';
+import { PROVIDER_RATE_LIMITED_HEADER } from '../platform-providers/types';
 import type { PartitionedRequestsStore } from '../stores/postgres/partitioned-requests-store';
 
 // A host cache lifetime only overrides a feed's cadence when it is materially
@@ -274,11 +275,17 @@ export function createScheduledFetchPolicies({
       return { skip: false, expired: false, nextRetryDate: null, elapsedMs };
     }
 
-    if (elapsedMs >= backoffConfig.expiryMs) {
+    const latestAttempt = await partitionedRequestsStore.getLatestAttempt(key);
+    // A feed whose last attempt a source adapter's provider rate-limited
+    // (e.g. many GitHub feeds sharing the unauthenticated 60 an hour) isn't
+    // broken; it is waiting its turn, so it doesn't expire.
+    const providerRateLimited =
+      latestAttempt?.responseHeaders?.[PROVIDER_RATE_LIMITED_HEADER] === '1';
+
+    if (elapsedMs >= backoffConfig.expiryMs && !providerRateLimited) {
       return { skip: true, expired: true, nextRetryDate: null, elapsedMs };
     }
 
-    const latestAttempt = await partitionedRequestsStore.getLatestAttempt(key);
     const intervalMs = calculateBackoffIntervalMs({
       elapsedMs,
       rateSeconds,

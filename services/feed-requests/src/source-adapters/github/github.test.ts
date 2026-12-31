@@ -7,6 +7,7 @@ import {
   createGitHubAdapterDefinition,
   gitHubRateLimitRetryAfter,
   matchGitHubUrl,
+  releasesToJsonFeed,
 } from '.';
 import { createSourceAdapterRegistry } from '../registry';
 import { createPlatformProviderRouter } from '../../platform-providers/router';
@@ -238,6 +239,30 @@ describe('GitHub adapter', () => {
     assert.notStrictEqual(firstRoute.adapter, secondRoute.adapter);
     assert.strictEqual(calls[1]!.options?.headers?.['if-none-match'], '"r1"');
     assert.strictEqual(second.document, first.document);
+  });
+
+  it('evicts the oldest documents past the byte cap', async () => {
+    const { calls, httpGet } = fakeHttp([
+      { body: JSON.stringify(RELEASES), headers: new Map([['etag', '"r1"']]) },
+      { body: JSON.stringify(TAGS), headers: new Map([['etag', '"t1"']]) },
+      { body: JSON.stringify(RELEASES), headers: new Map([['etag', '"r2"']]) },
+      { ok: false, status: 304 },
+    ]);
+    const releasesDocument = JSON.stringify(
+      releasesToJsonFeed(identity, RELEASES),
+    );
+    // Room for the releases document alone: caching tags evicts it.
+    const adapter = createGitHubAdapterDefinition({
+      cacheBytes: releasesDocument.length + 10,
+    }).create({ httpGet });
+
+    await adapter.fetchFeedDocument(identity);
+    await adapter.fetchFeedDocument(tagIdentity);
+    await adapter.fetchFeedDocument(identity);
+    await adapter.fetchFeedDocument(identity);
+
+    assert.strictEqual(calls[2]!.options?.headers?.['if-none-match'], undefined);
+    assert.strictEqual(calls[3]!.options?.headers?.['if-none-match'], '"r2"');
   });
 
   it('maps rate limits onto a 429 with the time until reset', async () => {
