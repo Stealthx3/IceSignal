@@ -15,6 +15,7 @@ import {
   FeedRequestFetchException,
   FeedRequestTimedOutException,
   FeedRequestInvalidSslCertificateException,
+  FeedRequestTooLargeException,
 } from "../feed-fetcher/exceptions";
 import {
   FeedParseTimeoutException,
@@ -168,6 +169,13 @@ async function fetchAndParseFeedImpl(
       return {
         status: "fetch-error",
         errorType: "invalid-ssl-certificate",
+        message: err.message,
+      };
+    }
+    if (err instanceof FeedRequestTooLargeException) {
+      return {
+        status: "fetch-error",
+        errorType: "too-large",
         message: err.message,
       };
     }

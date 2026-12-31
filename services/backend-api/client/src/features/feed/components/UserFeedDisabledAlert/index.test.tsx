@@ -84,6 +84,19 @@ describe("UserFeedDisabledAlert", () => {
     expect(screen.getByRole("button", { name: /Attempt to re-enable/ })).toBeInTheDocument();
   });
 
+  it("names the setting and offers a retry for a feed that is too large", () => {
+    mockUserFeed.mockReturnValue({
+      ...baseUserFeed,
+      disabledCode: UserFeedDisabledCode.FeedTooLarge,
+    });
+    mockFeedScope.mockReturnValue({});
+
+    renderComponent();
+
+    expect(screen.getByText(/FEED_REQUESTS_MAX_FEED_SIZE_MB/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Attempt to re-enable/ })).toBeInTheDocument();
+  });
+
   it.each([true, false])(
     "gives a reason without billing and a button for a limit-disabled feed (workspace: %s)",
     (isWorkspaceFeed) => {

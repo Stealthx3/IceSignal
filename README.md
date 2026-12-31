@@ -102,6 +102,14 @@ Two additional settings are available:
 
 These settings accept comma-separated CIDR ranges. If your network uses public IP addresses for internal systems, add those ranges to the blocklist unless users should be able to reach them.
 
+#### Limit the Size and Time of Requests
+
+- `FEED_REQUESTS_MAX_FEED_SIZE_MB` (default `10`): a larger feed is turned off, and the control panel says why. After you raise the limit, re-enable the feed there.
+- `FEED_REQUESTS_MAX_ARTICLE_PAGE_SIZE_MB` (default `5`): for pages that articles link to, which external properties read. The article is sent without the properties of a larger page.
+- `FEED_REQUESTS_REQUEST_TIMEOUT_MS` (default `15000`): the total time for one request, the download included.
+
+Both sizes count what is downloaded and what it unpacks to. The `feed-requests` service logs a warning for each refused feed or page, and for each article page it skips because a site's own request limit is reached.
+
 #### Customize Site Domain
 
 1. Set up your domain to point to the server running the control panel on localhost

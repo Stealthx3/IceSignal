@@ -141,7 +141,7 @@ const ERROR_CODE_MESSAGES: Record<ApiErrorCode, string> = {
     "This feed no longer exists. It may have already been removed.",
   USER_FEEDS_NOT_FOUND:
     "Some selected feeds are no longer available. Refresh and try again.",
-  FEED_TOO_LARGE: "Feed is too large (larger than 3 MB) to be processed",
+  FEED_TOO_LARGE: t("common.apiErrors.feedTooLarge"),
   FEED_INVALID_FILTER_EXPRESSION: t(
     "common.apiErrors.feedFilterInvalidExpression",
   ),

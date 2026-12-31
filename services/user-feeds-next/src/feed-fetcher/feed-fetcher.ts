@@ -9,6 +9,7 @@ import {
   FeedRequestParseException,
   FeedRequestServerStatusException,
   FeedRequestTimedOutException,
+  FeedRequestTooLargeException,
   RequestBudgetExceededException,
 } from "./exceptions";
 import {
@@ -202,6 +203,12 @@ async function handleFetchResponse({
       body: response.response.body,
       bodyHash: response.response.hash,
     };
+  }
+
+  if (requestStatus === FeedResponseRequestStatus.RefusedLargeFeed) {
+    throw new FeedRequestTooLargeException(
+      "Feed is larger than FEED_REQUESTS_MAX_FEED_SIZE_MB allows",
+    );
   }
 
   if (requestStatus === FeedResponseRequestStatus.FetchTimeout) {

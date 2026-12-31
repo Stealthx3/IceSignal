@@ -2,7 +2,7 @@ import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert";
 import { fetchExternalPage, fetchFeed, fetchFeedForDeliveryPreview } from "./feed-fetcher";
 import { FeedResponseRequestStatus } from "./types";
-import { FeedRequestServerStatusException, RequestBudgetExceededException } from "./exceptions";
+import { FeedRequestServerStatusException, FeedRequestTooLargeException, RequestBudgetExceededException } from "./exceptions";
 
 const serviceHost = "http://feed-requests:8000/v1/feed-requests";
 
@@ -88,6 +88,20 @@ describe("feed-fetcher request bodies", () => {
     const body = JSON.parse(capturedBody as string);
 
     assert.equal(body.usePlatformProvider, true);
+  });
+
+  it("tells a feed over the size limit apart from other failures", async () => {
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify({
+          requestStatus: FeedResponseRequestStatus.RefusedLargeFeed,
+        }),
+      )) as typeof fetch;
+
+    await assert.rejects(
+      fetchFeed("https://example.com/feed.xml", { serviceHost }),
+      FeedRequestTooLargeException,
+    );
   });
 
   for (const preview of [false, true]) {

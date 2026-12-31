@@ -124,6 +124,9 @@ async function buildCoreInfrastructure(
     allowedFeedIpRanges: config.FEED_REQUESTS_ALLOWED_FEED_IP_RANGES,
     allowedExternalIpRanges: config.FEED_REQUESTS_ALLOWED_EXTERNAL_IP_RANGES,
     blockedIpRanges: config.FEED_REQUESTS_BLOCKED_IP_RANGES,
+    maxFeedBytes: config.FEED_REQUESTS_MAX_FEED_SIZE_MB * 1024 * 1024,
+    maxArticlePageBytes:
+      config.FEED_REQUESTS_MAX_ARTICLE_PAGE_SIZE_MB * 1024 * 1024,
     platformResponseFreshnessSeconds:
       config.FEED_REQUESTS_PLATFORM_RESPONSE_FRESHNESS_SECONDS,
     objectFileStorage,

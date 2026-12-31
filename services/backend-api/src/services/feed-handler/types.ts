@@ -19,6 +19,7 @@ export enum GetArticlesResponseRequestStatus {
   FetchError = "FETCH_ERROR",
   TimedOut = "TIMED_OUT",
   InvalidSslCertificate = "INVALID_SSL_CERTIFICATE",
+  RefusedLargeFeed = "REFUSED_LARGE_FEED",
 }
 
 export interface CustomPlaceholderStep {

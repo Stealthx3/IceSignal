@@ -39,7 +39,6 @@ describe("getCuratedFeedErrorMessage", () => {
     const brokenCodes = [
       ApiErrorCode.ADD_FEED_PARSE_FAILED,
       ApiErrorCode.NO_FEED_IN_HTML_PAGE,
-      ApiErrorCode.FEED_TOO_LARGE,
     ];
 
     it.each(brokenCodes)("returns broken message for %s", (code) => {
@@ -47,6 +46,12 @@ describe("getCuratedFeedErrorMessage", () => {
         "Something's wrong with this feed. Try a different feed.",
       );
     });
+  });
+
+  it("says that a feed is too large, and which setting changes that", () => {
+    expect(getCuratedFeedErrorMessage(ApiErrorCode.FEED_TOO_LARGE)).toMatch(
+      /larger than this IceSignal accepts.*FEED_REQUESTS_MAX_FEED_SIZE_MB/,
+    );
   });
 
   describe("Fallback", () => {

@@ -7,6 +7,7 @@ export enum FeedResponseRequestStatus {
   FetchTimeout = "FETCH_TIMEOUT",
   MatchedHash = "MATCHED_HASH",
   InvalidSslCertificate = "INVALID_SSL_CERTIFICATE",
+  RefusedLargeFeed = "REFUSED_LARGE_FEED",
 }
 
 interface FeedResponseInternalError {
@@ -19,6 +20,10 @@ interface FeedResponseMatchedHash {
 
 interface FeedResponseInvalidSslCertificate {
   requestStatus: FeedResponseRequestStatus.InvalidSslCertificate;
+}
+
+interface FeedResponseRefusedLargeFeed {
+  requestStatus: FeedResponseRequestStatus.RefusedLargeFeed;
 }
 
 interface FeedResponseFetchError {
@@ -55,7 +60,8 @@ export type FeedResponse =
   | FeedResponseFetchError
   | FeedResponseBadStatusCodeError
   | FeedResponseMatchedHash
-  | FeedResponseInvalidSslCertificate;
+  | FeedResponseInvalidSslCertificate
+  | FeedResponseRefusedLargeFeed;
 
 export interface FeedRequestLookupDetails {
   key: string;

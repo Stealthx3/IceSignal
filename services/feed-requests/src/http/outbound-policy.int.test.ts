@@ -82,7 +82,9 @@ function createTestApp(
     apiKey: 'test-api-key',
     partitionedRequestsStore,
     feedFetcher,
-    hostRateLimiter: {} as never,
+    hostRateLimiter: {
+      incrementUrlCount: async () => ({ isRateLimited: false }),
+    } as never,
     isPlatformUrl: () => false,
     resolvePlatformUrl: () => null,
     requestBudgetLimiter: options.requestBudgetLimiter,

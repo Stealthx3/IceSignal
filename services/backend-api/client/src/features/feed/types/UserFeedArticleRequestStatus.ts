@@ -7,4 +7,5 @@ export enum UserFeedArticleRequestStatus {
   TimedOut = "TIMED_OUT",
   FetchTimeout = "FETCH_TIMEOUT",
   InvalidSslCert = "INVALID_SSL_CERTIFICATE",
+  RefusedLargeFeed = "REFUSED_LARGE_FEED",
 }

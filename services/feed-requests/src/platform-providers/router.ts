@@ -31,6 +31,7 @@ const FAILURE_STATUSES: string[] = [
   RequestStatus.BAD_STATUS_CODE,
   RequestStatus.FETCH_TIMEOUT,
   RequestStatus.INVALID_SSL_CERTIFICATE,
+  RequestStatus.REFUSED_LARGE_FEED,
 ];
 
 /**

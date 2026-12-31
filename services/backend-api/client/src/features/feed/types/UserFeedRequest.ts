@@ -9,6 +9,7 @@ export enum UserFeedRequestStatus {
   PARSE_ERROR = "PARSE_ERROR",
   TIMED_OUT = "TIMED_OUT",
   INVALID_SSL_CERTIFICATE = "INVALID_SSL_CERTIFICATE",
+  REFUSED_LARGE_FEED = "REFUSED_LARGE_FEED",
 }
 
 export const UserFeedRequestSchema = object({

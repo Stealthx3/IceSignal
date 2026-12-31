@@ -70,6 +70,7 @@ const createStatusLabel = (
     case UserFeedRequestStatus.PARSE_ERROR:
     case UserFeedRequestStatus.TIMED_OUT:
     case UserFeedRequestStatus.INVALID_SSL_CERTIFICATE:
+    case UserFeedRequestStatus.REFUSED_LARGE_FEED:
       return (
         <Badge fontSize="sm" colorPalette="red">
           {status}

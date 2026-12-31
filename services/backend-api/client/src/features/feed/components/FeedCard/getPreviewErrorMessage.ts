@@ -25,6 +25,10 @@ function mapPreviewStatusToErrorCode(
     return ApiErrorCode.FEED_INVALID_SSL_CERT;
   }
 
+  if (requestStatus === "REFUSED_LARGE_FEED") {
+    return ApiErrorCode.FEED_TOO_LARGE;
+  }
+
   if (requestStatus === "BAD_STATUS_CODE" && responseStatusCode) {
     if (responseStatusCode === 403) return ApiErrorCode.FEED_REQUEST_FORBIDDEN;
     if (responseStatusCode === 401) return ApiErrorCode.FEED_REQUEST_UNAUTHORIZED;

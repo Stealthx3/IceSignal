@@ -143,6 +143,7 @@ export function createApp(deps: HttpAppDeps): FastifyInstance {
     feedFetcher: deps.feedFetcher,
     partitionedRequestsStore: deps.partitionedRequestsStore,
     requestBudgetLimiter: deps.requestBudgetLimiter,
+    hostRateLimiter: deps.hostRateLimiter,
     cacheNamespaceSecret: deps.apiKey,
   });
 
