@@ -1,18 +1,9 @@
-import { useContext } from "react";
-import {
-  HStack,
-  Text,
-  Button,
-  VisuallyHidden,
-  Icon,
-  Stack,
-} from "@chakra-ui/react";
+import { HStack, Text, VisuallyHidden, Icon, Stack } from "@chakra-ui/react";
 import { FaTriangleExclamation } from "react-icons/fa6";
 import { useUserFeeds } from "../../hooks";
 import { feedLimitCountInput } from "../../utils/feedLimitCountInput";
 import { useFeedScope } from "../../contexts/FeedScopeContext";
 import { useDiscordUserMe } from "../../../discordUser";
-import { PricingDialogContext } from "@/features/subscriptionProducts";
 
 interface FeedLimitBarProps {
   showOnlyWhenConstrained?: boolean;
@@ -22,15 +13,13 @@ export const FeedLimitBar = ({
   showOnlyWhenConstrained = false,
 }: FeedLimitBarProps) => {
   // In workspace scope the count is the workspace's (the scoped useUserFeeds) and the
-  // limit comes from the workspace; in personal scope it's the user's. The upsell
-  // (personal Paddle) is hidden in workspace scope — no workspace plan exists yet.
+  // limit comes from the workspace; in personal scope it's the user's.
   const scope = useFeedScope();
   const isWorkspaceScope = !!scope.workspaceId;
   const { data: userFeedsData } = useUserFeeds(
     feedLimitCountInput(scope.workspaceId),
   );
   const { data: discordUserMe } = useDiscordUserMe();
-  const { onOpen } = useContext(PricingDialogContext);
 
   const currentCount = userFeedsData?.total;
   const maxCount = isWorkspaceScope
@@ -71,31 +60,19 @@ export const FeedLimitBar = ({
     return null;
   }
 
-  const increaseLimitsButton = isWorkspaceScope ? null : (
-    <Button variant="outline" size="sm" onClick={() => onOpen()}>
-      Increase Limits
-    </Button>
-  );
-
   if (isAtLimit) {
     return (
       <Stack gap={1}>
-        <HStack justifyContent="space-between" flexWrap="wrap" gap={2}>
-          <HStack role="status">
-            <Icon
-              as={FaTriangleExclamation}
-              color="text.error"
-              aria-hidden="true"
-            />
-            <Text color="text.error" fontWeight="semibold">
-              Feed limit reached ({currentCount}/{maxCount})
-            </Text>
-          </HStack>
-          {!isWorkspaceScope && (
-            <Button size="sm" onClick={() => onOpen("workspace")}>
-              Increase Limits
-            </Button>
-          )}
+        <HStack role="status">
+          <Icon
+            as={FaTriangleExclamation}
+            color="text.error"
+            aria-hidden="true"
+          />
+          <Text color="text.error" fontWeight="semibold">
+            Feed limit reached ({currentCount}/{maxCount}). Remove a feed to add
+            another. The person who runs this IceSignal can change the limit.
+          </Text>
         </HStack>
         <PremiumLimit
           currentCount={premiumCount}
@@ -110,19 +87,16 @@ export const FeedLimitBar = ({
   if (isNearLimit) {
     return (
       <Stack gap={1}>
-        <HStack justifyContent="space-between" flexWrap="wrap" gap={2}>
-          <HStack role="status">
-            <Icon
-              as={FaTriangleExclamation}
-              color="text.warning"
-              aria-hidden="true"
-            />
-            <Text color="text.warning" fontWeight="semibold">
-              <VisuallyHidden>Warning:</VisuallyHidden>
-              Feed Limit: {currentCount}/{maxCount} · {remaining} remaining
-            </Text>
-          </HStack>
-          {increaseLimitsButton}
+        <HStack role="status">
+          <Icon
+            as={FaTriangleExclamation}
+            color="text.warning"
+            aria-hidden="true"
+          />
+          <Text color="text.warning" fontWeight="semibold">
+            <VisuallyHidden>Warning:</VisuallyHidden>
+            Feed Limit: {currentCount}/{maxCount} · {remaining} remaining
+          </Text>
         </HStack>
         <PremiumLimit
           currentCount={premiumCount}
@@ -136,12 +110,9 @@ export const FeedLimitBar = ({
 
   return (
     <Stack gap={1}>
-      <HStack justifyContent="space-between" flexWrap="wrap" gap={2}>
-        <Text role="status" fontWeight="semibold">
-          Feed Limit: {currentCount}/{maxCount}
-        </Text>
-        {increaseLimitsButton}
-      </HStack>
+      <Text role="status" fontWeight="semibold">
+        Feed Limit: {currentCount}/{maxCount}
+      </Text>
       <PremiumLimit
         currentCount={premiumCount}
         maxCount={maxPremiumCount}

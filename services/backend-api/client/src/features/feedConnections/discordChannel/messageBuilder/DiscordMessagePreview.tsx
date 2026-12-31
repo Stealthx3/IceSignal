@@ -1,7 +1,7 @@
 import React from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Box, HStack, Text, Stack, Input, Icon, chakra, VisuallyHidden } from "@chakra-ui/react";
-import { FaChevronRight, FaLock } from "react-icons/fa6";
+import { Box, HStack, Text, Stack, Input, Icon, chakra } from "@chakra-ui/react";
+import { FaChevronRight } from "react-icons/fa6";
 import { Avatar } from "@/components/ui/avatar";
 import { Field } from "@/components/ui/field";
 import { ArticlePreviewBanner } from "./ArticlePreviewBanner";
@@ -30,7 +30,6 @@ interface DiscordMessagePreviewProps {
   brandingAvatarUrl: string;
   onBrandingDisplayNameChange: (value: string) => void;
   onBrandingAvatarUrlChange: (value: string) => void;
-  webhooksAllowed: boolean;
   brandingChanged: boolean;
 }
 
@@ -79,7 +78,6 @@ export const DiscordMessagePreview: React.FC<DiscordMessagePreviewProps> = ({
   brandingAvatarUrl,
   onBrandingDisplayNameChange,
   onBrandingAvatarUrlChange,
-  webhooksAllowed,
   brandingChanged,
 }) => {
   const { messageComponent, isDirty, errors } = useMessageBuilderStateContext();
@@ -260,7 +258,6 @@ export const DiscordMessagePreview: React.FC<DiscordMessagePreviewProps> = ({
           border="1px solid"
           borderColor="border"
           bg="bg.subtle"
-          open={!webhooksAllowed || undefined}
         >
           <chakra.summary
             px={3}
@@ -291,20 +288,9 @@ export const DiscordMessagePreview: React.FC<DiscordMessagePreviewProps> = ({
               />
               <Avatar size="2xs" src={resolvedAvatarUrl} bg="bg.emphasized" />
               <Text as="span">Branding: {brandingSummary}</Text>
-              {!webhooksAllowed && (
-                <>
-                  <Icon as={FaLock} boxSize={3} color="fg.muted" aria-hidden="true" />
-                  <VisuallyHidden>— requires paid plan</VisuallyHidden>
-                </>
-              )}
             </HStack>
           </chakra.summary>
           <Box px={3} pb={3} pt={2} borderTop="1px solid" borderColor="border">
-            {!webhooksAllowed && (
-              <Text fontSize="xs" color="fg.muted" mb={3}>
-                Upgrade to customize your branding. Preview it here first!
-              </Text>
-            )}
             <HStack gap={4} flexWrap="wrap">
               <Field
                 flex={1}

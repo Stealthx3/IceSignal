@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Box,
   Text,
@@ -11,7 +11,6 @@ import {
 } from "@chakra-ui/react";
 import { Link } from "react-router-dom";
 import { Panel } from "@/components/Panel";
-import { PrimaryActionButton } from "@/components/PrimaryActionButton";
 import ApiAdapterError from "@/utils/ApiAdapterError";
 import { CreateUserFeedUrlValidationOutput } from "../../api/createUserFeedUrlValidation";
 import { InlineErrorAlert } from "@/components/InlineErrorAlert";
@@ -26,13 +25,6 @@ import { useFeedScope } from "../../contexts/FeedScopeContext";
 import { getAddFeedRestorePath } from "../../utils/getAddFeedRestorePath";
 import { FeedCard } from "../FeedCard";
 import { isExpectedResolutionUrl } from "./PlatformHint";
-import { PricingDialogContext } from "@/features/subscriptionProducts";
-import { usePremiumFeedRefreshLabels } from "@/shared/premiumFeedPolicy";
-import {
-  FREE_PERSONAL_PREMIUM_FEED_COUNT,
-  PERSONAL_PREMIUM_FEED_COUNT,
-  WORKSPACE_PREMIUM_FEED_COUNT_MAX,
-} from "@/shared/workspaceCapacity";
 
 const NO_FEED_FOUND_CODES: string[] = [
   ApiErrorCode.FEED_INVALID,
@@ -40,10 +32,6 @@ const NO_FEED_FOUND_CODES: string[] = [
   ApiErrorCode.ADD_FEED_PARSE_FAILED,
   ApiErrorCode.NO_FEED_IN_HTML_PAGE,
 ];
-
-const PAID_PERSONAL_PREMIUM_LIMIT_MESSAGE = `${PERSONAL_PREMIUM_FEED_COUNT === 2 ? "Both personal premium feed slots are" : `All ${PERSONAL_PREMIUM_FEED_COUNT} personal premium feed slots are`} in use. Get more premium feed slots with a workspace plan, or remove a premium feed to add this one.`;
-const PERSONAL_PREMIUM_LIMIT_FALLBACK_MESSAGE =
-  "Your personal account has reached its premium feed limit. Remove a premium feed or view plans for more slots.";
 
 interface UrlValidationResultProps {
   url: string;
@@ -82,7 +70,6 @@ export const UrlValidationResult = ({
   autoAddUrl,
   isRestoredSearch,
 }: UrlValidationResultProps) => {
-  const premiumRefreshLabels = usePremiumFeedRefreshLabels();
   const { mutateAsync: createFeed } = useCreateUserFeed();
   const { mutateAsync: deleteFeed } = useDeleteUserFeed();
   const [addedFeedId, setAddedFeedId] = useState<string | null>(null);
@@ -143,7 +130,6 @@ export const UrlValidationResult = ({
 
   const { data: userMeData } = useUserMe();
   const feedScope = useFeedScope();
-  const { onOpen: openPricing } = useContext(PricingDialogContext);
   const premiumError = addError ?? validationError;
   const premiumUnavailable =
     premiumError?.errorCode === ApiErrorCode.PREMIUM_FEEDS_PLAN_REQUIRED;
@@ -231,14 +217,7 @@ export const UrlValidationResult = ({
         <Alert.Indicator />
         <Alert.Content>
           <Alert.Description>
-            <Stack gap={3} align="start">
-              <Text>
-                Premium feeds are unavailable for this account right now.
-              </Text>
-              <PrimaryActionButton size="sm" onClick={() => openPricing()}>
-                Explore plans
-              </PrimaryActionButton>
-            </Stack>
+            Premium feeds are unavailable for this account right now.
           </Alert.Description>
         </Alert.Content>
       </Alert.Root>
@@ -246,23 +225,13 @@ export const UrlValidationResult = ({
   }
 
   if (premiumLimitReached) {
-    const canUpgradeWorkspace =
-      !!feedScope.workspaceSlug &&
-      premiumLimit !== undefined &&
-      premiumLimit < WORKSPACE_PREMIUM_FEED_COUNT_MAX;
-    let limitMessage =
-      premiumLimit === FREE_PERSONAL_PREMIUM_FEED_COUNT
-        ? `Your free plan includes ${FREE_PERSONAL_PREMIUM_FEED_COUNT} premium feed${FREE_PERSONAL_PREMIUM_FEED_COUNT === 1 ? "" : "s"}${premiumRefreshLabels.free ? `, ${premiumRefreshLabels.free.toLowerCase()}` : ""}. Remove premium feeds until a slot is free, or view plans for more slots.`
-        : premiumLimit === PERSONAL_PREMIUM_FEED_COUNT
-          ? PAID_PERSONAL_PREMIUM_LIMIT_MESSAGE
-          : PERSONAL_PREMIUM_LIMIT_FALLBACK_MESSAGE;
+    const place = workspaceName ? ` in ${workspaceName}` : "";
+    let limitMessage = `All ${premiumLimit ? `${premiumLimit} ` : ""}places for this kind of feed${place} are in use. Remove one of those feeds to add this one.`;
 
-    if (workspaceName) {
-      limitMessage = premiumLimit
-        ? canUpgradeWorkspace
-          ? `All ${premiumLimit} premium feed slots in ${workspaceName} are in use. Upgrade your workspace to add more premium feeds, or remove a premium feed to add this one.`
-          : `All ${premiumLimit} premium feed slots in ${workspaceName} are in use. Remove a premium feed to add this one.`
-        : premiumError.message;
+    if (premiumLimit === 0) {
+      limitMessage = `This kind of feed isn't available${place}. The person who runs this IceSignal can change that.`;
+    } else if (premiumLimit === 1) {
+      limitMessage = `The only place for this kind of feed${place} is in use. Remove that feed to add this one.`;
     }
 
     return (
@@ -272,39 +241,13 @@ export const UrlValidationResult = ({
           <Alert.Description>
             <Stack gap={3} align="start">
               <Text>{limitMessage}</Text>
-              <HStack gap={2} flexWrap="wrap">
-                {!feedScope.workspaceId && (
-                  <PrimaryActionButton
-                    size="sm"
-                    onClick={() =>
-                      openPricing(
-                        premiumLimit === PERSONAL_PREMIUM_FEED_COUNT
-                          ? "workspace"
-                          : undefined,
-                      )
-                    }
-                  >
-                    {premiumLimit === PERSONAL_PREMIUM_FEED_COUNT
-                      ? "Explore workspace plans"
-                      : "Explore plans"}
-                  </PrimaryActionButton>
-                )}
-                {canUpgradeWorkspace && feedScope.workspaceSlug && (
-                  <PrimaryActionButton size="sm" asChild>
-                    <Link
-                      to={pages.workspaceBilling(feedScope.workspaceSlug)}
-                      onClick={onManageFeeds}
-                    >
-                      Upgrade workspace
-                    </Link>
-                  </PrimaryActionButton>
-                )}
+              {premiumLimit !== 0 && (
                 <Button variant="outline" size="sm" asChild>
                   <Link to={pages.userFeeds(feedScope)} onClick={onManageFeeds}>
                     Manage feeds
                   </Link>
                 </Button>
-              </HStack>
+              )}
             </Stack>
           </Alert.Description>
         </Alert.Content>

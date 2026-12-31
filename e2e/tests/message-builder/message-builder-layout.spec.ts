@@ -160,10 +160,9 @@ test.describe("Message Builder layout", () => {
     // The preview column itself must scroll when its content outgrows the space
     // left by the expanded problems panel. A clipped preview wrapper used to
     // swallow the overflow here, leaving the bottom of the preview unreachable.
-    await tree.getByRole("treeitem", { name: "Text Display" }).first().click();
-    await page
-      .getByRole("textbox", { name: "Text Content" })
-      .fill("Long preview content. ".repeat(120));
+    // The message itself can't grow here: it doesn't refresh while there are
+    // problems. Opening the branding fields makes the column taller instead.
+    await previewPanel.getByText("Branding: Default").click();
 
     const previewColumnOverflows = () =>
       previewPanel.evaluate((element) => element.scrollHeight > element.clientHeight);

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo, useContext } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import {
   Box,
   Flex,
@@ -73,11 +73,6 @@ import {
 import { useScopeCrumbLabel } from "@/contexts/ScopeLabelContext";
 import convertMessageBuilderStateToConnectionUpdate from "./utils/convertMessageBuilderStateToConnectionUpdate";
 import { pages } from "@/constants";
-import {
-  BlockableFeature,
-  PricingDialogContext,
-  useIsFeatureAllowed,
-} from "@/features/subscriptionProducts";
 import { UserFeedTabSearchParam } from "@/constants/userFeedTabSearchParam";
 import { MessageBuilderTour } from "./components/MessageBuilderTour";
 import { useMessageBuilderTour } from "@/hooks";
@@ -238,14 +233,8 @@ const MessageBuilderContent: React.FC = () => {
   const existingWebhookIconUrl = connection.details.webhook?.iconUrl || "";
   const [brandingDisplayName, setBrandingDisplayName] = useState(existingWebhookName);
   const [brandingAvatarUrl, setBrandingAvatarUrl] = useState(existingWebhookIconUrl);
-  const skipBrandingRef = useRef(false);
-  const { allowed: webhooksAllowed } = useIsFeatureAllowed({
-    feature: BlockableFeature.DiscordWebhooks,
-  });
-  const { onOpen: onOpenPricingDialog } = useContext(PricingDialogContext);
   const brandingChanged =
     brandingDisplayName !== existingWebhookName || brandingAvatarUrl !== existingWebhookIconUrl;
-  const hasBrandingValues = !webhooksAllowed && !!brandingDisplayName.trim();
   const hasAnyChanges = isDirty || brandingChanged;
 
   // Template gallery state
@@ -351,12 +340,9 @@ const MessageBuilderContent: React.FC = () => {
       const connectionDetails =
         convertMessageBuilderStateToConnectionUpdate(currentMessageComponent);
 
-      const shouldSkipBranding = skipBrandingRef.current;
-      skipBrandingRef.current = false;
-
       const channelId = getConnectionWebhookChannelId(connection);
 
-      if (webhooksAllowed && !shouldSkipBranding && brandingChanged && channelId) {
+      if (brandingChanged && channelId) {
         const hasWebhookBrandingInput = !!brandingDisplayName.trim() || !!brandingAvatarUrl.trim();
 
         if (hasWebhookBrandingInput) {
@@ -376,11 +362,6 @@ const MessageBuilderContent: React.FC = () => {
         connectionId,
         details: connectionDetails,
       });
-
-      if (!webhooksAllowed) {
-        setBrandingDisplayName(existingWebhookName);
-        setBrandingAvatarUrl(existingWebhookIconUrl);
-      }
 
       createSuccessAlert({
         title: "Successfully saved message format",
@@ -634,33 +615,13 @@ const MessageBuilderContent: React.FC = () => {
                       >
                         Discard Changes
                       </DestructiveActionButton>
-                      {hasBrandingValues ? (
-                        <>
-                          <Button
-                            variant="outline"
-                            colorPalette="brand"
-                            size="sm"
-                            onClick={() => {
-                              skipBrandingRef.current = true;
-                              handleSave();
-                            }}
-                            aria-disabled={updateStatus === "pending" || !hasAnyChanges}
-                          >
-                            {updateStatus === "pending" ? "Saving..." : "Save without branding"}
-                          </Button>
-                          <PrimaryActionButton size="sm" onClick={() => onOpenPricingDialog()}>
-                            Upgrade to save with branding
-                          </PrimaryActionButton>
-                        </>
-                      ) : (
-                        <PrimaryActionButton
-                          size="sm"
-                          onClick={handleSave}
-                          aria-disabled={updateStatus === "pending" || !hasAnyChanges}
-                        >
-                          {updateStatus === "pending" ? "Saving Changes..." : "Save Changes"}
-                        </PrimaryActionButton>
-                      )}
+                      <PrimaryActionButton
+                        size="sm"
+                        onClick={handleSave}
+                        aria-disabled={updateStatus === "pending" || !hasAnyChanges}
+                      >
+                        {updateStatus === "pending" ? "Saving Changes..." : "Save Changes"}
+                      </PrimaryActionButton>
                     </HStack>
                   </HStack>
                 </HStack>
@@ -775,7 +736,6 @@ const MessageBuilderContent: React.FC = () => {
                         brandingAvatarUrl={brandingAvatarUrl}
                         onBrandingDisplayNameChange={setBrandingDisplayName}
                         onBrandingAvatarUrlChange={setBrandingAvatarUrl}
-                        webhooksAllowed={webhooksAllowed}
                         brandingChanged={brandingChanged}
                       />
                     </Box>

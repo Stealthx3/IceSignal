@@ -56,7 +56,6 @@ test.describe("Workspace feeds", () => {
     await page.getByRole("menuitem", { name: /add multiple feeds/i }).click();
     await expect(page).toHaveURL(new RegExp(`/workspaces/${slug}/add-feeds$`));
     await expect(page.getByText("1/5", { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Increase Limits" })).toHaveCount(0);
   });
 
   test('omits the "Shared with Me" column in workspace scope', async ({ page }) => {

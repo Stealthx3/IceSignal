@@ -25,7 +25,6 @@ import { useParams, Link as RouterLink, useNavigate, useLocation } from "react-r
 import { useTranslation } from "react-i18next";
 import {
   FaPlus,
-  FaArrowLeft,
   FaChevronDown,
   FaTrash,
   FaUpRightFromSquare,
@@ -35,7 +34,7 @@ import {
   FaUserSlash,
   FaPencil,
 } from "react-icons/fa6";
-import { useContext, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { FaCopy } from "react-icons/fa";
 import { IoDuplicate } from "react-icons/io5";
 import { BoxConstrained, CategoryText, ConfirmModal } from "@/components";
@@ -48,8 +47,6 @@ import {
   ConnectionCard,
   ExternalPropertiesTabSection,
 } from "@/features/feedConnections";
-import { useUserMe } from "@/features/discordUser";
-import { PricingDialogContext } from "@/features/subscriptionProducts";
 import RouteParams from "@/types/RouteParams";
 import { FeedConnectionDisabledCode } from "@/types";
 import { UserFeedManagerStatus, pages } from "@/constants";
@@ -143,7 +140,6 @@ export const UserFeedDetail: React.FC = () => {
     onOpen: removeAccessOnOpen,
     onClose: removeAccessOnClose,
   } = useDisclosure();
-  const { onOpen: onOpenPricingDialog } = useContext(PricingDialogContext);
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { search: urlSearch, state } = useLocation();
@@ -153,7 +149,6 @@ export const UserFeedDetail: React.FC = () => {
     feedId,
   });
   const { userFeed: feed } = useUserFeedContext();
-  const { data: userMe } = useUserMe();
   const feedTitle = feed?.title;
   const {
     mutateAsync: mutateAsyncUserFeed,
@@ -615,17 +610,6 @@ export const UserFeedDetail: React.FC = () => {
                         <Text color={isAtLimit ? "text.error" : ""} display="block">
                           {dailyLimit && `${dailyLimit.current}/${dailyLimit.max}`}
                         </Text>
-                        {dailyLimit && userMe?.result.enableBilling && (
-                          <IconButton
-                            aria-label="Increase article daily limit"
-                            variant="ghost"
-                            size="xs"
-                            transform="rotate(90deg)"
-                            onClick={() => onOpenPricingDialog()}
-                          >
-                            <FaArrowLeft />
-                          </IconButton>
-                        )}
                         {!dailyLimit && <Spinner display="block" size="sm" />}
                       </HStack>
                     </CategoryText>

@@ -132,7 +132,7 @@ The single `playwright.config.ts` defines 4 projects:
 
 ## Paddle Checkout Tests
 
-The Paddle checkout E2E tests (`14-paddle-checkout.spec.ts`, `15-paddle-branding-checkout.spec.ts`, `16-paddle-retain-cancellation.spec.ts`) verify subscription flows through Paddle's sandbox environment.
+The Paddle checkout E2E tests (`paddle-checkout.spec.ts`, `paddle-retain-cancellation.spec.ts` and the other `paddle-*` files in `tests/billing`) verify subscription flows through Paddle's sandbox environment.
 
 ### Prerequisites
 

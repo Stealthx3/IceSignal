@@ -9,13 +9,11 @@ import { system } from "@/utils/theme";
 import { UrlValidationResult } from "./UrlValidationResult";
 import { ApiErrorCode } from "@/utils/getStandardErrorCodeMessage";
 import ApiAdapterError from "@/utils/ApiAdapterError";
-import { PricingDialogContext } from "@/features/subscriptionProducts";
 import { FeedScopeProvider, type FeedScope } from "../../contexts/FeedScopeContext";
 import { http, HttpResponse } from "msw";
 import { testServer } from "@/mocks/testServer";
 
 const mockMutateAsync = vi.fn();
-const mockOpenPricing = vi.fn();
 const mockUseUserFeeds = vi.fn();
 
 vi.mock("../../hooks/useUserFeeds", () => ({
@@ -95,11 +93,9 @@ const renderComponent = (
     <QueryClientProvider client={queryClient}>
       <ChakraProvider value={system}>
         <MemoryRouter>
-          <PricingDialogContext.Provider value={{ onOpen: mockOpenPricing }}>
-            <FeedScopeProvider value={scope}>
-              <UrlValidationResult {...defaultProps} {...props} />
-            </FeedScopeProvider>
-          </PricingDialogContext.Provider>
+          <FeedScopeProvider value={scope}>
+            <UrlValidationResult {...defaultProps} {...props} />
+          </FeedScopeProvider>
         </MemoryRouter>
       </ChakraProvider>
     </QueryClientProvider>,
@@ -125,8 +121,8 @@ describe("UrlValidationResult", () => {
       workspaceName: "Newsroom",
     };
 
-    it("opens pricing when premium feeds are unavailable", async () => {
-      const { user } = renderComponent({
+    it("says so when premium feeds are unavailable", () => {
+      renderComponent({
         url,
         validationStatus: "error",
         validationError: new ApiAdapterError("Plan required", {
@@ -137,8 +133,6 @@ describe("UrlValidationResult", () => {
       expect(screen.getByText(
         "Premium feeds are unavailable for this account right now.",
       )).toBeVisible();
-      await user.click(screen.getByRole("button", { name: "Explore plans" }));
-      expect(mockOpenPricing).toHaveBeenCalledOnce();
     });
 
     it.each([
@@ -164,13 +158,13 @@ describe("UrlValidationResult", () => {
       [
         {},
         "/feeds",
-        "Your free plan includes 1 premium feed, every 24 hours. Remove premium feeds until a slot is free, or view plans for more slots.",
+        "The only place for this kind of feed is in use. Remove that feed to add this one.",
         1,
       ],
       [
         workspace,
         "/workspaces/newsroom/feeds",
-        "All 5 premium feed slots in Newsroom are in use. Upgrade your workspace to add more premium feeds, or remove a premium feed to add this one.",
+        "All 5 places for this kind of feed in Newsroom are in use. Remove one of those feeds to add this one.",
         5,
       ],
     ] as const)("links to the feed list when the current scope is full", async (scope, href, copy, limit) => {
@@ -193,24 +187,23 @@ describe("UrlValidationResult", () => {
       expect(screen.queryByRole("button", { name: /Add .* feed/ })).not.toBeInTheDocument();
     });
 
-    it("opens workspace pricing when personal premium slots are full", async () => {
-      mockUseUserFeeds.mockReturnValue({ data: { premiumFeedLimit: 3 } });
-      const { user } = renderComponent({ url, validationStatus: "error", validationError: new ApiAdapterError("Limit reached", { errorCode: ApiErrorCode.PREMIUM_FEEDS_LIMIT_REACHED }) });
-      await user.click(screen.getByRole("button", { name: "Explore workspace plans" }));
-      expect(mockOpenPricing).toHaveBeenCalledWith("workspace");
-    });
+    it("says in plain words that a limit of 0 means this kind of feed isn't available", async () => {
+      mockUseUserFeeds.mockReturnValue({ data: { premiumFeedLimit: 0 } });
+      renderComponent({
+        url,
+        validationStatus: "error",
+        validationError: new ApiAdapterError("Premium feed limit reached (0 allowed in this scope)", {
+          errorCode: ApiErrorCode.PREMIUM_FEEDS_LIMIT_REACHED,
+        }),
+      });
 
-    it("links to workspace billing when more capacity is available", () => {
-      mockUseUserFeeds.mockReturnValue({ data: { premiumFeedLimit: 5 } });
-      renderComponent({ url, validationStatus: "error", validationError: new ApiAdapterError("Limit reached", { errorCode: ApiErrorCode.PREMIUM_FEEDS_LIMIT_REACHED }) }, workspace);
-      expect(screen.getByRole("link", { name: "Upgrade workspace" })).toHaveAttribute("href", "/workspaces/newsroom/settings/billing");
-    });
-
-    it("offers feed management when workspace capacity is at its maximum", () => {
-      mockUseUserFeeds.mockReturnValue({ data: { premiumFeedLimit: 140 } });
-      renderComponent({ url, validationStatus: "error", validationError: new ApiAdapterError("Limit reached", { errorCode: ApiErrorCode.PREMIUM_FEEDS_LIMIT_REACHED }) }, workspace);
-      expect(screen.getByText("All 140 premium feed slots in Newsroom are in use. Remove a premium feed to add this one.")).toBeVisible();
-      expect(screen.queryByRole("link", { name: "Upgrade workspace" })).not.toBeInTheDocument();
+      expect(
+        await screen.findByText(
+          "This kind of feed isn't available. The person who runs this IceSignal can change that.",
+        ),
+      ).toBeVisible();
+      expect(screen.queryByText(/allowed in this scope/)).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "Manage feeds" })).not.toBeInTheDocument();
     });
   });
 

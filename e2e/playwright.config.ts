@@ -22,9 +22,7 @@ function resolveWorkers(): number {
 }
 
 const PADDLE_CHECKOUT_TESTS = [
-  "**/billing/branding-paddle-overlay.spec.ts",
   "**/billing/paddle-checkout.spec.ts",
-  "**/billing/paddle-branding-checkout.spec.ts",
   "**/billing/paddle-retain-cancellation.spec.ts",
   "**/billing/paddle-personal-interval-switch.spec.ts",
   "**/billing/paddle-additional-feeds.spec.ts",

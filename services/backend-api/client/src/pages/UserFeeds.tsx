@@ -63,7 +63,6 @@ import {
 import { CopyUserFeedSettingsDialog } from "../features/feed/components/CopyUserFeedSettingsDialog";
 import { SetupChecklist } from "../features/feed/components/SetupChecklist";
 import { useUnconfiguredFeeds } from "../features/feed/hooks/useUnconfiguredFeeds";
-import { ReducedLimitAlert } from "@/features/subscriptionProducts";
 import {
   useCurrentWorkspace,
   useJustConvertedWorkspace,
@@ -761,7 +760,6 @@ const UserFeedsInner: React.FC = () => {
               mt: 4,
             }}
           />
-          <ReducedLimitAlert />
           {totalFeedsRequiringAttention !== undefined && totalFeedsRequiringAttention > 0 && (
             <Alert.Root
               status="warning"

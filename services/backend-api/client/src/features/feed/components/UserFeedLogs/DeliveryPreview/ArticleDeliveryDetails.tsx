@@ -113,7 +113,7 @@ export const getExplanationText = (
     case ArticleDeliveryOutcome.FilteredByMediumFilter:
       return "This article doesn't match the filter rules for your connection, so it will not be delivered. Review your filter settings to adjust what gets delivered.";
     case ArticleDeliveryOutcome.RateLimitedFeed:
-      return "Your feed has hit its daily article limit. Upgrade your plan or wait until tomorrow for more articles.";
+      return "This feed has reached its daily article limit. New articles are delivered again once fewer were sent in the last 24 hours. The person who runs this IceSignal can change the limit.";
     case ArticleDeliveryOutcome.RateLimitedMedium:
       return "This connection has reached its delivery limit. The article will be delivered automatically once the limit resets.";
     case ArticleDeliveryOutcome.WouldDeliverPassingComparison:

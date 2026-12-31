@@ -1,4 +1,4 @@
-import { FaPlus, FaLock, FaCircleInfo } from "react-icons/fa6";
+import { FaPlus, FaCircleInfo } from "react-icons/fa6";
 import {
   Box,
   Button,
@@ -29,24 +29,14 @@ import {
 } from "@/types/discord";
 import { DiscordMessageContentForm } from "./DiscordMessageContentForm";
 import { notifyError } from "@/utils/notifyError";
-import {
-  FeedConnectionType,
-  FeedDiscordChannelConnection,
-  SendTestArticleDeliveryStatus,
-} from "@/types";
+import { FeedConnectionType, FeedDiscordChannelConnection } from "@/types";
 import { DiscordMessageForumThreadForm } from "./DiscordMessageForumThreadForm";
 import { DiscordMessageMentionForm, MentionsValue } from "./DiscordMessageMentionForm";
 import { DiscordMessagePlaceholderLimitsForm } from "./DiscordMessagePlaceholderLimitsForm";
 import { CreateDiscordChannelConnectionPreviewInput } from "../../api";
 import { getConnectionWebhookChannelId, getConnectionWebhookThreadId } from "../../utils";
-import {
-  PricingDialogContext,
-  useIsFeatureAllowed,
-  BlockableFeature,
-} from "@/features/subscriptionProducts";
 import { SendTestArticleContext } from "../../../messageBuilder/contexts/SendTestArticleContext";
 
-import { useSendTestArticleDirect } from "../../hooks/useSendTestArticleDirect";
 import { AnimatedComponent, UnsavedChangesBadge } from "@/components";
 import { PrimaryActionButton } from "@/components/PrimaryActionButton";
 import { SafeLoadingButton } from "@/components/SafeLoadingButton";
@@ -178,11 +168,6 @@ export const DiscordMessageForm = ({ onClickSave, articleIdToPreview, guildId }:
   const { t } = useTranslation();
   const [activeEmbedIndex, setActiveEmbedIndex] = useState(defaultIndex);
   const { isFetching: isSendingTestArticle, sendTestArticle } = useContext(SendTestArticleContext);
-  const { allowed: webhooksAllowed } = useIsFeatureAllowed({
-    feature: BlockableFeature.DiscordWebhooks,
-  });
-  const { onOpen: onOpenPricingDialog } = useContext(PricingDialogContext);
-  const sendTestArticleDirectMutation = useSendTestArticleDirect();
   const existingWebhookName = connection.details.webhook?.name || "";
   const existingWebhookIconUrl = connection.details.webhook?.iconUrl || "";
   const [webhookDisplayName, setWebhookDisplayName] = useState(existingWebhookName);
@@ -195,8 +180,6 @@ export const DiscordMessageForm = ({ onClickSave, articleIdToPreview, guildId }:
     name: existingWebhookName,
     iconUrl: existingWebhookIconUrl,
   });
-  const skipBrandingRef = useRef(false);
-  const hasBrandingValues = !webhooksAllowed && !!webhookDisplayName.trim();
   const showForumForms =
     connection.details.channel?.type === "forum" || connection.details.webhook?.type === "forum";
   const showChannelThreadForm = connection.details.channel?.type === "new-thread";
@@ -336,13 +319,11 @@ export const DiscordMessageForm = ({ onClickSave, articleIdToPreview, guildId }:
       };
 
       let brandingExtra: SaveExtra | undefined;
-      const shouldSkipBranding = skipBrandingRef.current;
-      skipBrandingRef.current = false;
 
       const brandingChanged =
         webhookDisplayName !== existingWebhookName || webhookAvatarUrl !== existingWebhookIconUrl;
 
-      if (webhooksAllowed && !shouldSkipBranding && brandingChanged) {
+      if (brandingChanged) {
         const channelId = getConnectionWebhookChannelId(connection);
 
         if (channelId) {
@@ -468,7 +449,6 @@ export const DiscordMessageForm = ({ onClickSave, articleIdToPreview, guildId }:
                           onClick={async () => {
                             if (
                               isSendingTestArticle ||
-                              sendTestArticleDirectMutation.isPending ||
                               !articleIdToPreview ||
                               !previewInput.data.article
                             ) {
@@ -476,45 +456,6 @@ export const DiscordMessageForm = ({ onClickSave, articleIdToPreview, guildId }:
                             }
 
                             try {
-                              if (!webhooksAllowed && webhookDisplayName.trim()) {
-                                const channelId =
-                                  connection.details.channel?.id ||
-                                  connection.details.webhook?.channelId;
-
-                                if (!channelId) return;
-
-                                const response = await sendTestArticleDirectMutation.mutateAsync({
-                                  feedId: userFeed.id,
-                                  data: {
-                                    article: { id: articleIdToPreview },
-                                    channelId,
-                                    content: previewInput.data.content,
-                                    embeds: previewInput.data.embeds,
-                                    placeholderLimits: previewInput.data.placeholderLimits,
-                                    enablePlaceholderFallback:
-                                      previewInput.data.enablePlaceholderFallback,
-                                    webhook: {
-                                      name: webhookDisplayName,
-                                      iconUrl: webhookAvatarUrl || undefined,
-                                    },
-                                  },
-                                });
-
-                                if (
-                                  response.result.status === SendTestArticleDeliveryStatus.Success
-                                ) {
-                                  createSuccessAlert({
-                                    title: "Article sent to Discord successfully!",
-                                  });
-                                } else {
-                                  createErrorAlert({
-                                    title: "Failed to send test article.",
-                                  });
-                                }
-
-                                return;
-                              }
-
                               const resultInfo = await sendTestArticle(
                                 {
                                   connectionType: connection.key,
@@ -546,12 +487,8 @@ export const DiscordMessageForm = ({ onClickSave, articleIdToPreview, guildId }:
                           }}
                           size="sm"
                           colorPalette="brand"
-                          loading={isSendingTestArticle || sendTestArticleDirectMutation.isPending}
-                          aria-disabled={
-                            isSendingTestArticle ||
-                            sendTestArticleDirectMutation.isPending ||
-                            !articleIdToPreview
-                          }
+                          loading={isSendingTestArticle}
+                          aria-disabled={isSendingTestArticle || !articleIdToPreview}
                         >
                           <FaDiscord fontSize={18} />
                           <span>
@@ -597,26 +534,10 @@ export const DiscordMessageForm = ({ onClickSave, articleIdToPreview, guildId }:
                   </SuspenseErrorBoundary>
                 )}
               </Box>
-              <Stack
-                gap={3}
-                mt={4}
-                p={!webhooksAllowed ? 3 : 0}
-                border={!webhooksAllowed ? "1px solid" : undefined}
-                borderColor={!webhooksAllowed ? "border" : undefined}
-                bg={!webhooksAllowed ? "bg.subtle" : undefined}
-                borderRadius={!webhooksAllowed ? "md" : undefined}
-              >
+              <Stack gap={3} mt={4}>
                 <Heading as="h4" size="xs">
                   Branding
                 </Heading>
-                {!webhooksAllowed && (
-                  <HStack gap={2}>
-                    <Icon as={FaLock} boxSize={3} color="fg.muted" />
-                    <Text fontSize="xs" color="fg.muted">
-                      Upgrade to customize your branding. Preview it here first!
-                    </Text>
-                  </HStack>
-                )}
                 <HStack gap={4} flexWrap="wrap">
                   <Field
                     label="Display Name"
@@ -788,32 +709,13 @@ export const DiscordMessageForm = ({ onClickSave, articleIdToPreview, guildId }:
                       >
                         <span>Discard all changes</span>
                       </Button>
-                      {hasBrandingValues ? (
-                        <>
-                          <SafeLoadingButton
-                            type="submit"
-                            variant="outline"
-                            disabled={!isDirty || errorsExist}
-                            loading={isSubmitting}
-                            onClick={() => {
-                              skipBrandingRef.current = true;
-                            }}
-                          >
-                            <span>Save without branding</span>
-                          </SafeLoadingButton>
-                          <PrimaryActionButton onClick={() => onOpenPricingDialog()}>
-                            <span>Upgrade to save with branding</span>
-                          </PrimaryActionButton>
-                        </>
-                      ) : (
-                        <PrimaryActionButton
-                          type="submit"
-                          disabled={!isDirty || errorsExist}
-                          loading={isSubmitting}
-                        >
-                          <span>Save all changes</span>
-                        </PrimaryActionButton>
-                      )}
+                      <PrimaryActionButton
+                        type="submit"
+                        disabled={!isDirty || errorsExist}
+                        loading={isSubmitting}
+                      >
+                        <span>Save all changes</span>
+                      </PrimaryActionButton>
                     </HStack>
                   </HStack>
                 </MotionDiv>

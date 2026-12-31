@@ -7,7 +7,6 @@ import {
   useMemo,
   useState,
 } from "react";
-import { useIsFeatureAllowed, BlockableFeature } from "@/features/subscriptionProducts";
 import { Branding } from "./types";
 
 interface BrandingContextProps {
@@ -15,12 +14,10 @@ interface BrandingContextProps {
   setDisplayName: (value: string) => void;
   avatarUrl: string;
   setAvatarUrl: (value: string) => void;
-  webhooksAllowed: boolean;
   isDisabled: boolean;
   disabledReason?: string;
   hasBrandingValues: boolean;
   getBranding: () => Branding | undefined;
-  clearBranding: () => void;
 }
 
 const BrandingContext = createContext<BrandingContextProps>({
@@ -28,12 +25,10 @@ const BrandingContext = createContext<BrandingContextProps>({
   setDisplayName: () => {},
   avatarUrl: "",
   setAvatarUrl: () => {},
-  webhooksAllowed: false,
   isDisabled: false,
   disabledReason: undefined,
   hasBrandingValues: false,
   getBranding: () => undefined,
-  clearBranding: () => {},
 });
 
 interface BrandingProviderProps {
@@ -45,10 +40,6 @@ interface BrandingProviderProps {
 export const BrandingProvider = ({ children, disabledReason, isOpen }: BrandingProviderProps) => {
   const [displayName, setDisplayName] = useState("");
   const [avatarUrl, setAvatarUrl] = useState("");
-
-  const { allowed: webhooksAllowed } = useIsFeatureAllowed({
-    feature: BlockableFeature.DiscordWebhooks,
-  });
 
   const isDisabled = !!disabledReason;
   const hasBrandingValues = !isDisabled && !!displayName.trim();
@@ -76,34 +67,18 @@ export const BrandingProvider = ({ children, disabledReason, isOpen }: BrandingP
     };
   }, [isDisabled, displayName, avatarUrl]);
 
-  const clearBranding = useCallback(() => {
-    setDisplayName("");
-    setAvatarUrl("");
-  }, []);
-
   const value: BrandingContextProps = useMemo(
     () => ({
       displayName,
       setDisplayName,
       avatarUrl,
       setAvatarUrl,
-      webhooksAllowed,
       isDisabled,
       disabledReason,
       hasBrandingValues,
       getBranding,
-      clearBranding,
     }),
-    [
-      displayName,
-      avatarUrl,
-      webhooksAllowed,
-      isDisabled,
-      disabledReason,
-      hasBrandingValues,
-      getBranding,
-      clearBranding,
-    ],
+    [displayName, avatarUrl, isDisabled, disabledReason, hasBrandingValues, getBranding],
   );
 
   return <BrandingContext.Provider value={value}>{children}</BrandingContext.Provider>;

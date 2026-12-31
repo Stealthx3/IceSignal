@@ -11,8 +11,7 @@ import {
 import { CustomPlaceholderForm } from "./CustomPlaceholderForm";
 import { useUpdateConnection } from "../../hooks";
 import { SavedUnsavedChangesPopupBar, UnsavedChangesBadge } from "@/components";
-import { BlockableFeature, SubscriberBlockText } from "@/features/subscriptionProducts";
-import { CustomPlaceholderStepType, SupporterTier } from "@/constants";
+import { CustomPlaceholderStepType } from "@/constants";
 
 import { useUserFeedConnectionContext } from "@/features/feed";
 import { usePageAlertContext } from "@/contexts/PageAlertContext";
@@ -122,12 +121,6 @@ export const CustomPlaceholdersTabSection = () => {
           series of steps to only include the content you&apos;re interested in.
         </Text>
       </Stack>
-      <SubscriberBlockText
-        feature={BlockableFeature.CustomPlaceholders}
-        supporterTier={SupporterTier.T1}
-        alternateText={`While you can use this feature, you must be a supporter at a sufficient tier to
-          have this feature applied during delivery. Consider supporting MonitoRSS's free services and open-source development!`}
-      />
       <FormProvider {...formMethods}>
         <form
           ref={formFocusRef}

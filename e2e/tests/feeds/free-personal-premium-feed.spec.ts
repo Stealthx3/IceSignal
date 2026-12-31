@@ -120,7 +120,7 @@ test.describe("Free personal premium feed", () => {
       await expect(refreshRateInput).toHaveValue("1440");
       await expect(
         scheduleDialog.getByText(
-          "Your plan allows checking as often as every 1 day.",
+          "This feed can be checked as often as every 1 day.",
           { exact: false },
         ),
       ).toBeVisible();
@@ -130,7 +130,7 @@ test.describe("Free personal premium feed", () => {
       const rateError = scheduleDialog.getByRole("alert");
       await expect(
         rateError.getByText(
-          "Your current plan only allows checking this feed once every 1 day or more.",
+          "The fastest refresh rate available is every 1 day.",
           { exact: false },
         ),
       ).toBeVisible();
@@ -158,13 +158,10 @@ test.describe("Free personal premium feed", () => {
       await searchDiscoveryFor(page, "https://www.instagram.com/natgeo/");
       await expect(
         page.getByText(
-          "Your free plan includes 1 premium feed, checked daily. Remove premium feeds until a slot is free, or view plans for more slots.",
+          "The only place for this kind of feed is in use. Remove that feed to add this one.",
           { exact: true },
         ),
       ).toBeVisible({ timeout: 30000 });
-      await expect(
-        page.getByRole("button", { name: "Explore plans" }),
-      ).toBeVisible();
       await capture("free-plan-premium-feed-second-slot-limit.png");
     } finally {
       if (feedId) await deleteFeed(page, feedId).catch(() => {});

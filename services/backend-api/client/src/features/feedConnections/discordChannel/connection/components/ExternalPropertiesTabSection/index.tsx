@@ -34,10 +34,8 @@ import {
 import { useUserFeedContext, useUpdateUserFeed } from "@/features/feed";
 import CreateExternalPropertyModal from "./CreateExternalPropertyModal";
 import { Panel, SavedUnsavedChangesPopupBar, UnsavedChangesBadge } from "@/components";
-import { SubscriberBlockText, BlockableFeature } from "@/features/subscriptionProducts";
 
 import { ExternalPropertyPreview } from "./ExternalPropertyPreview";
-import { SupporterTier } from "@/constants";
 
 import { useExternalPropertiesEligibility } from "./hooks/useExternalPropertiesEligibility";
 import { ExternalProperty } from "@/types";
@@ -401,12 +399,6 @@ export const ExternalPropertiesTabSection = () => {
               </Text>
             </Stack>
             {!eligible ? <Box>{alertComponent}</Box> : undefined}
-            <SubscriberBlockText
-              feature={BlockableFeature.ArticleInjections}
-              supporterTier={SupporterTier.T2}
-              alternateText={`While you can use this feature, you must be a ${SupporterTier.T2} supporter to
-              have this feature applied during delivery. Consider supporting MonitoRSS's free services and open-source development!`}
-            />
           </Stack>
           {!!fields.length && (
             <Stack gap={8} role="list">

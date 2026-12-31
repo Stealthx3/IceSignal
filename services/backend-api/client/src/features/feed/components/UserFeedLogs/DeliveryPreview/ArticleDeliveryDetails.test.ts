@@ -10,6 +10,20 @@ dayjs.extend(relativeTime);
 describe("getExplanationText", () => {
   const futureIso = () => new Date(Date.now() + 60 * 60 * 1000).toISOString();
 
+  it("says when a feed at its daily limit goes on and who can change it, without a plan", () => {
+    const text = getExplanationText(
+      ArticleDeliveryOutcome.RateLimitedFeed,
+      600,
+      null,
+      "REFRESH_RATE",
+      null,
+    );
+
+    expect(text).toBe(
+      "This feed has reached its daily article limit. New articles are delivered again once fewer were sent in the last 24 hours. The person who runs this IceSignal can change the limit.",
+    );
+  });
+
   describe("WouldDeliver", () => {
     it("renders host-cache phrasing when nextRetryReason is HOST_CACHE and cacheDurationMs is set", () => {
       const text = getExplanationText(

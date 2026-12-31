@@ -1,5 +1,5 @@
 import React from "react";
-import { FaDiscord, FaCircleInfo, FaLock } from "react-icons/fa6";
+import { FaDiscord, FaCircleInfo } from "react-icons/fa6";
 import { VStack, Box, Skeleton, Text, HStack, Input, Icon, chakra } from "@chakra-ui/react";
 import { Alert } from "@/components/ui/alert";
 import { Panel } from "@/components/Panel";
@@ -79,7 +79,6 @@ export const PreviewColumn = ({
     setAvatarUrl: onBrandingAvatarUrlChange,
     isDisabled: isBrandingDisabled,
     disabledReason: brandingDisabledReason,
-    webhooksAllowed,
     hasBrandingValues,
   } = useBrandingContext();
   const { data: bot } = useDiscordBot();
@@ -128,14 +127,6 @@ export const PreviewColumn = ({
               <Icon as={FaCircleInfo} boxSize={3} color="fg.muted" aria-hidden="true" />
               <Text fontSize="sm" color="fg.muted">
                 {brandingDisabledReason}
-              </Text>
-            </HStack>
-          )}
-          {!isBrandingDisabled && !webhooksAllowed && (
-            <HStack gap={2} mb={2}>
-              <Icon as={FaLock} boxSize={3} color="fg.muted" />
-              <Text fontSize="xs" color="fg.muted">
-                Upgrade to customize your branding. Preview it here first!
               </Text>
             </HStack>
           )}

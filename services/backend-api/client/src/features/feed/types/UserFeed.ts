@@ -34,7 +34,6 @@ export const UserFeedSchema = object({
   refreshRateLimits: object({
     minimumSeconds: number().required(),
     maximumSeconds: number().required(),
-    canUpgrade: bool().required(),
     limitedBy: string().oneOf(["plan", "platform"]).required(),
   }).required(),
   healthStatus: string().oneOf(Object.values(UserFeedHealthStatus)).required(),

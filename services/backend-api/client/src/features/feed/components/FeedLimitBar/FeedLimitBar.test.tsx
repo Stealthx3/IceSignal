@@ -1,9 +1,8 @@
 import "@testing-library/jest-dom/vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { ChakraProvider } from "@chakra-ui/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { system } from "@/utils/theme";
-import { PricingDialogContext } from "@/features/subscriptionProducts";
 import { FeedLimitBar } from "./index";
 import { FeedScopeProvider } from "../../contexts/FeedScopeContext";
 
@@ -18,14 +17,10 @@ vi.mock("../../../discordUser", () => ({
   useDiscordUserMe: vi.fn(),
 }));
 
-const mockOnOpen = vi.fn();
-
 const renderBar = (props: { showOnlyWhenConstrained?: boolean } = {}) => {
   return render(
     <ChakraProvider value={system}>
-      <PricingDialogContext.Provider value={{ onOpen: mockOnOpen }}>
-        <FeedLimitBar {...props} />
-      </PricingDialogContext.Provider>
+      <FeedLimitBar {...props} />
     </ChakraProvider>,
   );
 };
@@ -69,14 +64,6 @@ describe("FeedLimitBar", () => {
       renderBar();
 
       expect(screen.getByText("Premium Feed Limit: 2/2")).toBeInTheDocument();
-    });
-
-    it("shows Increase Limits button", () => {
-      renderBar();
-
-      expect(
-        screen.getByRole("button", { name: /increase limits/i }),
-      ).toBeInTheDocument();
     });
 
     it("limit count area has role status", () => {
@@ -123,14 +110,6 @@ describe("FeedLimitBar", () => {
       expect(status).toHaveTextContent(/warning/i);
       expect(status).toHaveTextContent("3 remaining");
     });
-
-    it("shows Increase Limits button", () => {
-      renderBar();
-
-      expect(
-        screen.getByRole("button", { name: /increase limits/i }),
-      ).toBeInTheDocument();
-    });
   });
 
   describe("At limit (25/25)", () => {
@@ -143,53 +122,13 @@ describe("FeedLimitBar", () => {
       } as never);
     });
 
-    it("shows feed limit reached text", () => {
+    it("says the limit is reached and how to make room, without selling a plan", () => {
       renderBar();
 
       expect(screen.getAllByRole("status")[0]).toHaveTextContent(
-        "Feed limit reached (25/25)",
+        "Feed limit reached (25/25). Remove a feed to add another. The person who runs this IceSignal can change the limit.",
       );
-    });
-
-    it("shows Increase Limits button", () => {
-      renderBar();
-
-      expect(
-        screen.getByRole("button", { name: /increase limits/i }),
-      ).toBeInTheDocument();
-    });
-  });
-
-  describe("Interactions", () => {
-    it("Increase Limits click calls onOpen from PricingDialogContext", () => {
-      vi.mocked(useUserFeeds).mockReturnValue({
-        data: { results: [], total: 12, premiumFeedCount: 0, premiumFeedLimit: 2 },
-      } as never);
-      vi.mocked(useDiscordUserMe).mockReturnValue({
-        data: { maxUserFeeds: 25 },
-      } as never);
-
-      renderBar();
-
-      fireEvent.click(screen.getByRole("button", { name: /increase limits/i }));
-      expect(mockOnOpen).toHaveBeenCalledTimes(1);
-    });
-
-    it("Increase Limits click at limit opens the pricing dialog targeted at the workspace panel", () => {
-      vi.mocked(useUserFeeds).mockReturnValue({
-        data: { results: [], total: 25, premiumFeedCount: 0, premiumFeedLimit: 2 },
-      } as never);
-      vi.mocked(useDiscordUserMe).mockReturnValue({
-        data: { maxUserFeeds: 25 },
-      } as never);
-
-      renderBar();
-
-      // At the personal limit the upsell points at workspaces (more capacity),
-      // so the dialog opens pre-targeted to the workspace region.
-      fireEvent.click(screen.getByRole("button", { name: /increase limits/i }));
-      expect(mockOnOpen).toHaveBeenCalledTimes(1);
-      expect(mockOnOpen).toHaveBeenCalledWith("workspace");
+      expect(screen.queryByRole("button")).not.toBeInTheDocument();
     });
   });
 
@@ -311,17 +250,15 @@ describe("FeedLimitBar", () => {
     const renderWorkspaceBar = () =>
       render(
         <ChakraProvider value={system}>
-          <PricingDialogContext.Provider value={{ onOpen: mockOnOpen }}>
-            <FeedScopeProvider
-              value={{
-                workspaceId: "t1",
-                workspaceSlug: "my-workspace",
-                maxFeeds: 140,
-              }}
-            >
-              <FeedLimitBar />
-            </FeedScopeProvider>
-          </PricingDialogContext.Provider>
+          <FeedScopeProvider
+            value={{
+              workspaceId: "t1",
+              workspaceSlug: "my-workspace",
+              maxFeeds: 140,
+            }}
+          >
+            <FeedLimitBar />
+          </FeedScopeProvider>
         </ChakraProvider>,
       );
 
@@ -340,14 +277,6 @@ describe("FeedLimitBar", () => {
 
       expect(screen.getByText("Feed Limit: 5/140")).toBeInTheDocument();
       expect(screen.getByText("Premium Feed Limit: 1/5")).toBeInTheDocument();
-    });
-
-    it("hides the Increase Limits upsell in workspace scope", () => {
-      renderWorkspaceBar();
-
-      expect(
-        screen.queryByRole("button", { name: /increase limits/i }),
-      ).not.toBeInTheDocument();
     });
   });
 });
