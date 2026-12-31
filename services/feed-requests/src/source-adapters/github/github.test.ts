@@ -5,8 +5,11 @@ import assert from 'node:assert';
 import {
   canonicalGitHubUrl,
   createGitHubAdapterDefinition,
+  gitHubRateLimitRetryAfter,
   matchGitHubUrl,
 } from '.';
+import { createSourceAdapterRegistry } from '../registry';
+import { createPlatformProviderRouter } from '../../platform-providers/router';
 import { RequestStatus } from '../../feed-fetcher/types';
 import {
   PlatformProviderFetchError,
@@ -106,6 +109,9 @@ describe('matchGitHubUrl', () => {
       'https://github.com/settings/profile',
       'http://github.com/example-org/example-app',
       'https://gist.github.com/example-org/example-app',
+      // ".git" stripped from "..git" and "...git" would leave "." and "..".
+      'https://github.com/example-org/..git',
+      'https://github.com/example-org/...git/tags',
       'not a url',
     ]) {
       assert.strictEqual(matchGitHubUrl(url), null, url);
@@ -118,6 +124,18 @@ describe('matchGitHubUrl', () => {
       'https://github.com/example-org/example-app/releases',
     );
     assert.strictEqual(canonicalGitHubUrl('https://example.com/x'), null);
+  });
+
+  it('lower-cases owner and repository so one repository is one feed', () => {
+    assert.strictEqual(
+      canonicalGitHubUrl('https://github.com/Example-Org/Example-App/tags'),
+      'https://github.com/example-org/example-app/tags',
+    );
+    assert.partialDeepStrictEqual(matchGitHubUrl('https://github.com/Example-Org/Example-App'), {
+      value: 'example-org/example-app',
+      owner: 'example-org',
+      repo: 'example-app',
+    });
   });
 });
 
@@ -198,6 +216,59 @@ describe('GitHub adapter', () => {
     assert.strictEqual(second.document, first.document);
   });
 
+  it('keeps conditional requests across adapters the router creates', async () => {
+    const { calls, httpGet } = fakeHttp([
+      { body: JSON.stringify(RELEASES), headers: new Map([['etag', '"r1"']]) },
+      { ok: false, status: 304 },
+    ]);
+    const sources = createSourceAdapterRegistry([createGitHubAdapterDefinition()]);
+    const router = createPlatformProviderRouter({
+      matchPlatform: sources.matchUrl,
+      platformProviderRegistry: sources.registry,
+      httpGet,
+    });
+    const url = 'https://github.com/example-org/example-app';
+
+    // Each route() builds a fresh adapter, as production does per fetch.
+    const firstRoute = router.route(url)!;
+    const first = await firstRoute.adapter.fetchFeedDocument(firstRoute.identity);
+    const secondRoute = router.route(url)!;
+    const second = await secondRoute.adapter.fetchFeedDocument(secondRoute.identity);
+
+    assert.notStrictEqual(firstRoute.adapter, secondRoute.adapter);
+    assert.strictEqual(calls[1]!.options?.headers?.['if-none-match'], '"r1"');
+    assert.strictEqual(second.document, first.document);
+  });
+
+  it('maps rate limits onto a 429 with the time until reset', async () => {
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    const { httpGet } = fakeHttp([
+      {
+        ok: false,
+        status: 403,
+        headers: new Map([
+          ['x-ratelimit-remaining', '0'],
+          ['x-ratelimit-reset', String(nowSeconds + 1200)],
+        ]),
+      },
+    ]);
+    const adapter = createGitHubAdapterDefinition().create({ httpGet });
+
+    await assert.rejects(adapter.fetchFeedDocument(identity), (err) => {
+      assert.ok(err instanceof PlatformProviderFetchError);
+      assert.strictEqual(err.requestStatus, RequestStatus.BAD_STATUS_CODE);
+      assert.strictEqual(err.statusCode, 429);
+      assert.ok(err.rateLimit);
+      assert.ok(
+        err.rateLimit.retryAfterSeconds > 1100 && err.rateLimit.retryAfterSeconds <= 1201,
+        String(err.rateLimit.retryAfterSeconds),
+      );
+      assert.match(err.message, /FEED_REQUESTS_GITHUB_TOKEN/);
+
+      return true;
+    });
+  });
+
   it('maps API errors onto BAD_STATUS_CODE with the status', async () => {
     const { httpGet } = fakeHttp([{ ok: false, status: 404 }]);
     const adapter = createGitHubAdapterDefinition().create({ httpGet });
@@ -221,5 +292,36 @@ describe('GitHub adapter', () => {
 
       return true;
     });
+  });
+});
+
+describe('gitHubRateLimitRetryAfter', () => {
+  const now = 1_800_000_000_000;
+
+  it('prefers Retry-After, then the reset time, then a minute', () => {
+    assert.strictEqual(gitHubRateLimitRetryAfter(429, new Map([['retry-after', '30']]), now), 30);
+    assert.strictEqual(
+      gitHubRateLimitRetryAfter(403, new Map([['retry-after', '45']]), now),
+      45,
+    );
+    assert.strictEqual(
+      gitHubRateLimitRetryAfter(
+        403,
+        new Map([['x-ratelimit-remaining', '0'], ['x-ratelimit-reset', String(now / 1000 + 600)]]),
+        now,
+      ),
+      600,
+    );
+    assert.strictEqual(gitHubRateLimitRetryAfter(429, new Map(), now), 60);
+  });
+
+  it('leaves other responses alone', () => {
+    // A 403 with requests remaining is a real refusal (e.g. a blocked repository).
+    assert.strictEqual(
+      gitHubRateLimitRetryAfter(403, new Map([['x-ratelimit-remaining', '12']]), now),
+      undefined,
+    );
+    assert.strictEqual(gitHubRateLimitRetryAfter(404, new Map(), now), undefined);
+    assert.strictEqual(gitHubRateLimitRetryAfter(200, new Map(), now), undefined);
   });
 });

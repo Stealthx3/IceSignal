@@ -7,11 +7,19 @@
 //   https://github.com/<owner>/<repo>/releases   releases
 //   https://github.com/<owner>/<repo>/tags       tags
 //
-// The legacy Atom URLs (…/releases.atom, …/tags.atom) don't match and keep
-// the plain fetch path. Requests are conditional (If-None-Match): a 304 doesn't
-// count against GitHub's rate limit, and the adapter reuses the document it
-// built last time. Set FEED_REQUESTS_GITHUB_TOKEN for the authenticated limit;
-// without it the unauthenticated limit applies.
+// A bare repository URL gives its releases. Feed discovery on that page used
+// to find the repository's commits.atom instead; subscribe to that Atom URL
+// directly for commits. The legacy Atom URLs (…/releases.atom, …/tags.atom,
+// …/commits.atom) don't match and keep the plain fetch path.
+//
+// Requests are conditional (If-None-Match), with the last document per API
+// URL kept for the life of the process, so an unchanged repository costs a
+// 304 and no rebuild. Authenticated 304s don't count against GitHub's rate
+// limit; unauthenticated ones still do. Without FEED_REQUESTS_GITHUB_TOKEN
+// the limit is 60 requests an hour per IP, which about 10 GitHub feeds on a
+// 10-minute refresh use up; with a token it is 5,000. A rate-limited response
+// becomes a 429 carrying Retry-After, which the retry backoff (ADR-011)
+// honours and which doesn't mark the feed as failing.
 
 import { RequestStatus } from '../../feed-fetcher/types';
 import {
@@ -61,7 +69,7 @@ export function matchGitHubUrl(url: string): GitHubIdentity | null {
 
   const repo = rawRepo.replace(/\.git$/, '');
 
-  if (!NAME_RE.test(owner) || !NAME_RE.test(repo)) {
+  if (!NAME_RE.test(owner) || !NAME_RE.test(repo) || repo === '.' || repo === '..') {
     return null;
   }
 
@@ -75,7 +83,18 @@ export function matchGitHubUrl(url: string): GitHubIdentity | null {
     return null;
   }
 
-  return { platform: 'github', kind, value: `${owner}/${repo}`, owner, repo };
+  // GitHub names are case-insensitive: lower-case them so one repository is
+  // one feed and one cache entry, however its URL was typed.
+  const lowerOwner = owner.toLowerCase();
+  const lowerRepo = repo.toLowerCase();
+
+  return {
+    platform: 'github',
+    kind,
+    value: `${lowerOwner}/${lowerRepo}`,
+    owner: lowerOwner,
+    repo: lowerRepo,
+  };
 }
 
 export function canonicalGitHubUrl(url: string): string | null {
@@ -178,21 +197,52 @@ interface CachedDocument {
   document: string;
 }
 
+/**
+ * Seconds until GitHub lifts a rate limit, when a response is one: a 429, or a
+ * 403 with no requests remaining or a Retry-After (the secondary limit).
+ * Returns undefined for any other response.
+ */
+export function gitHubRateLimitRetryAfter(
+  status: number,
+  headers: Map<string, string>,
+  nowMs = Date.now(),
+): number | undefined {
+  const remaining = headers.get('x-ratelimit-remaining');
+  const retryAfter = headers.get('retry-after');
+
+  if (status !== 429 && !(status === 403 && (remaining === '0' || retryAfter))) {
+    return undefined;
+  }
+
+  if (retryAfter && /^\d+$/.test(retryAfter.trim())) {
+    return Math.max(1, Number(retryAfter.trim()));
+  }
+
+  const reset = Number(headers.get('x-ratelimit-reset'));
+
+  if (Number.isFinite(reset) && reset > 0) {
+    return Math.max(1, Math.ceil(reset - nowMs / 1000));
+  }
+
+  // GitHub's guidance when it gives no time: wait at least a minute.
+  return 60;
+}
+
 export function createGitHubAdapterDefinition(
   options: { token?: string; cacheSize?: number } = {},
 ): SourceAdapterDefinition {
   const token = options.token?.trim() || undefined;
   const cacheSize = options.cacheSize ?? 2000;
+  // Last document per API URL, for conditional requests. It lives with the
+  // definition, not the adapter: the router creates an adapter per fetch.
+  // Insertion order gives a simple LRU when re-inserted on use.
+  const cache = new Map<string, CachedDocument>();
 
   return {
     kind: 'github',
     match: matchGitHubUrl,
     canonicalUrl: canonicalGitHubUrl,
     create({ httpGet, userAgent }) {
-      // Last document per API URL, for conditional requests. Insertion order
-      // gives a simple LRU when re-inserted on use.
-      const cache = new Map<string, CachedDocument>();
-
       const get = async (apiUrl: string) => {
         const cached = cache.get(apiUrl);
         const headers: Record<string, string> = {
@@ -230,6 +280,19 @@ export function createGitHubAdapterDefinition(
             cache.set(apiUrl, cached);
 
             return { document: cached.document, freshnessSeconds };
+          }
+
+          const retryAfterSeconds = gitHubRateLimitRetryAfter(res.status, res.headers);
+
+          if (retryAfterSeconds !== undefined) {
+            throw new PlatformProviderFetchError(
+              `GitHub API rate limit reached for ${identity.value} ${identity.kind}; ` +
+                `retry in ${retryAfterSeconds}s` +
+                (token ? '' : ' (set FEED_REQUESTS_GITHUB_TOKEN for a higher limit)'),
+              RequestStatus.BAD_STATUS_CODE,
+              429,
+              { retryAfterSeconds },
+            );
           }
 
           if (!res.ok) {

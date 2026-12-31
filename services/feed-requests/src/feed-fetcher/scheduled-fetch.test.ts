@@ -279,4 +279,67 @@ describe('createScheduledFetchProcessor', () => {
       },
     ]);
   });
+  it('backs off a rate-limited source without marking the feed failing', async () => {
+    const run = async (rateLimited: boolean) => {
+      const events: string[] = [];
+      const processor = createScheduledFetchProcessor({
+        backoffConfig: config,
+        feedFetcher: {
+          async fetchAndSaveResponse(url, options) {
+            return {
+              rateLimited,
+              request: {
+                id: 'request-1',
+                url,
+                lookupKey: url,
+                status: RequestStatus.BAD_STATUS_CODE,
+                source: options?.source ?? null,
+                fetchOptions: null,
+                createdAt: new Date(),
+                nextRetryDate: null,
+                errorMessage: null,
+                requestInitiatedAt: new Date(),
+                response: {
+                  statusCode: 429,
+                  textHash: null,
+                  s3ObjectKey: null,
+                  redisCacheKey: null,
+                  headers: { 'retry-after': '1200' },
+                  body: null,
+                },
+              },
+            };
+          },
+        },
+        partitionedRequestsStore: {
+          flushInserts: async () => {},
+          wasRequestedInPastSeconds: async () => false,
+          getLatestRequestWithOkStatus: async () => null,
+          getLatestAttempt: async () => null,
+          getEarliestRequestCreatedAt: async () => null,
+        },
+        hostRateLimiter: {
+          incrementUrlCount: async () => ({ isRateLimited: false }),
+        },
+        cacheStorage: {
+          setNX: async () => true,
+          del: async () => {},
+        },
+        onEvent: (event) => {
+          events.push(event.kind);
+        },
+      });
+
+      await processor.processBatch({
+        rateSeconds: RATE,
+        timestamp: Date.now(),
+        data: [{ url: 'https://github.com/example-org/example-app' }],
+      });
+
+      return events;
+    };
+
+    assert.ok(!(await run(true)).includes('url-failing'));
+    assert.ok((await run(false)).includes('url-failing'));
+  });
 });
