@@ -9,6 +9,7 @@ import type {
   FetchFeedInput,
 } from './schemas';
 import { RequestStatus } from './types';
+import { createSiteQueue, SiteBusyError, type SiteQueue } from './site-queue';
 import type { HostRateLimiterService } from '../host-rate-limiter/host-rate-limiter';
 import type { PartitionedRequestsStore } from '../stores/postgres/partitioned-requests-store';
 
@@ -126,7 +127,9 @@ export function createFetchFeedFlow({
   requestBudgetLimiter,
   hostRateLimiter,
   cacheNamespaceSecret,
+  siteQueue = createSiteQueue(),
 }: {
+  siteQueue?: SiteQueue;
   hostRateLimiter: Pick<HostRateLimiterService, 'incrementUrlCount'>;
   cacheNamespaceSecret: string;
   feedFetcher: Pick<
@@ -180,17 +183,33 @@ export function createFetchFeedFlow({
       Parameters<FeedFetcherService['fetchAndSaveResponse']>[1]
     >,
   ) {
-    // Article pages count towards the same per-site limit as scheduled feeds.
-    // A page over the limit is skipped, not queued: its article is sent without
-    // the external property. Nothing is stored, so the next article tries again.
+    // Every site gets its article page requests a few at a time. A listed site
+    // also has a request limit, which article pages share with scheduled feeds.
+    // A page that waits too long, or is over that limit, is skipped: its article
+    // is sent without the external property. Nothing is stored, so the next
+    // article tries again.
     if (options.outboundPurpose === 'external') {
-      const { isRateLimited } = await hostRateLimiter.incrementUrlCount(url);
+      return siteQueue.run(new URL(url).hostname, async () => {
+        const { isRateLimited } = await hostRateLimiter.incrementUrlCount(url);
 
-      if (isRateLimited) {
-        throw new SiteLimitReachedError();
-      }
+        if (isRateLimited) {
+          throw new SiteLimitReachedError();
+        }
+
+        return fetchWithinBudget(url, scope, options);
+      });
     }
 
+    return fetchWithinBudget(url, scope, options);
+  }
+
+  async function fetchWithinBudget(
+    url: string,
+    scope: RequestBudget | undefined,
+    options: NonNullable<
+      Parameters<FeedFetcherService['fetchAndSaveResponse']>[1]
+    >,
+  ) {
     if (!scope || scope.mode === 'unlimited') {
       return fetchAndFlush(deps, url, options);
     }
@@ -472,14 +491,21 @@ export function createFetchFeedFlow({
       try {
         return await fetchFeedWithPurpose(data, 'external');
       } catch (err) {
-        if (!(err instanceof SiteLimitReachedError)) {
+        const isBusy = err instanceof SiteBusyError;
+
+        if (!isBusy && !(err instanceof SiteLimitReachedError)) {
           throw err;
         }
 
+        const { host } = new URL(data.url);
+
+        const reason = isBusy
+          ? `too many pages of ${host} are waiting`
+          : `the request limit for ${host} is reached`;
+
         logger.warn(
-          `Skipped an article page: the request limit for` +
-            ` ${new URL(data.url).host} is reached. The article is sent` +
-            ` without its external properties.`,
+          `Skipped an article page: ${reason}. The article is sent without` +
+            ` its external properties.`,
           { url: data.url },
         );
 

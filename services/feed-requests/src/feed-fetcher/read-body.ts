@@ -13,16 +13,30 @@ export class ResponseTooLargeError extends Error {
   }
 }
 
+interface ReadBodyOptions {
+  gzip: boolean;
+  maxBytes: number;
+  reserve: () => Promise<void>;
+}
+
+// Bodies up to this size are read without asking for room. Most feeds and
+// pages are smaller, so they never wait for a large one.
+export const SMALL_BODY_BYTES = 256 * 1024;
+
 /**
  * Reads a response body into memory, at most `maxBytes` of it. The limit holds
  * for what is downloaded and for what it unpacks to, and is checked while
  * reading: a small file that unpacks to a large one never gets that far.
  * Passing the limit destroys the body, which ends the download.
+ *
+ * Past SMALL_BODY_BYTES it waits for `reserve`, once, before it reads on.
  */
 export async function readBody(
   body: Readable,
-  { gzip, maxBytes }: { gzip: boolean; maxBytes: number },
+  { gzip, maxBytes, reserve }: ReadBodyOptions,
 ): Promise<Buffer> {
+  let reserved: Promise<void> | undefined;
+
   const limited = async function* (source: AsyncIterable<Buffer>) {
     let size = 0;
 
@@ -31,6 +45,10 @@ export async function readBody(
 
       if (size > maxBytes) {
         throw new ResponseTooLargeError(maxBytes);
+      }
+
+      if (size > SMALL_BODY_BYTES) {
+        await (reserved ??= reserve());
       }
 
       yield chunk;

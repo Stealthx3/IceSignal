@@ -96,6 +96,8 @@ export const configSchema = z.object({
   // and as unpacked.
   FEED_REQUESTS_MAX_FEED_SIZE_MB: positiveWithDefault(10),
   FEED_REQUESTS_MAX_ARTICLE_PAGE_SIZE_MB: positiveWithDefault(5),
+  // Shared by all feeds and pages over 256 KB that are read at the same time.
+  FEED_REQUESTS_MAX_LARGE_BODIES_MB: positiveWithDefault(100),
   FEED_REQUESTS_ALLOWED_FEED_IP_RANGES: z.string().default(''),
   FEED_REQUESTS_ALLOWED_EXTERNAL_IP_RANGES: z.string().default(''),
   FEED_REQUESTS_BLOCKED_IP_RANGES: z.string().default(''),
@@ -162,6 +164,7 @@ export function testConfig(): Config {
     FEED_REQUESTS_REQUEST_TIMEOUT_MS: 15000,
     FEED_REQUESTS_MAX_FEED_SIZE_MB: 10,
     FEED_REQUESTS_MAX_ARTICLE_PAGE_SIZE_MB: 5,
+    FEED_REQUESTS_MAX_LARGE_BODIES_MB: 100,
     FEED_REQUESTS_ALLOWED_FEED_IP_RANGES: '',
     FEED_REQUESTS_ALLOWED_EXTERNAL_IP_RANGES: '',
     FEED_REQUESTS_BLOCKED_IP_RANGES: '',

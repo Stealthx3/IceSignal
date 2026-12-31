@@ -108,7 +108,17 @@ These settings accept comma-separated CIDR ranges. If your network uses public I
 - `FEED_REQUESTS_MAX_ARTICLE_PAGE_SIZE_MB` (default `5`): for pages that articles link to, which external properties read. The article is sent without the properties of a larger page.
 - `FEED_REQUESTS_REQUEST_TIMEOUT_MS` (default `15000`): the total time for one request, the download included.
 
-Both sizes count what is downloaded and what it unpacks to. The `feed-requests` service logs a warning for each refused feed or page, and for each article page it skips because a site's request limit is reached. Feeds and article pages share that limit, but today only two sites have one: `data.sec.gov` and `nasdaq.com`. Requests to every other site aren't limited per site.
+Both sizes count what is downloaded and what it unpacks to. The `feed-requests` service logs a warning for each refused feed or page, and for each article page it skips because a site's request limit is reached. Feeds and article pages share that limit, but today only two sites have one: `data.sec.gov` and `nasdaq.com`.
+
+Article pages of every site are requested at most two at a time, across all feeds, with a pause of half a second after each one. A page that waits longer than 20 seconds is skipped with a warning, and its article is sent without the external properties. The site is the exact host name in the article's link; redirects aren't counted. Feeds don't wait for this.
+
+##### Memory
+
+Many requests run at the same time: with the default settings up to 75 scheduled feeds (3 batches of 25) and 500 article pages (100 deliveries of 5). If all of them had the largest size, their downloads alone would take about 3.2 GB, and several times that while they are processed. No compose file here sets a memory limit.
+
+`FEED_REQUESTS_MAX_LARGE_BODIES_MB` (default `100`) therefore limits all feeds and pages over 256 KB together, while `feed-requests` downloads and stores them. Each counts with the largest size allowed for its kind, so by default 10 large feeds or 20 large pages run at once. The others wait, and the wait doesn't count towards their time limit. Expect up to about four times this value in memory at the worst moment, because a text exists in several forms while it is stored. Smaller feeds and pages don't wait; at the default settings they add at most about 150 MB, again up to four times. Lower the value on a small server.
+
+The limit doesn't cover feeds that are read back from the cache for delivery, nor the memory `user-feeds` needs to read feeds and pages.
 
 #### Customize Site Domain
 

@@ -11,6 +11,7 @@ import {
 import { createObjectFileStorageService } from './object-file-storage/object-file-storage';
 import { createHostRateLimiterService } from './host-rate-limiter/host-rate-limiter';
 import { createRequestBudgetLimiter } from './cache-storage/request-budget-limiter';
+import { createBodyBudget, type BodyBudget } from './feed-fetcher/body-budget';
 import { createFeedFetcherService } from './feed-fetcher/feed-fetcher';
 import { createPlatformProviderRouter } from './platform-providers/router';
 import {
@@ -76,6 +77,18 @@ interface CoreInfrastructure {
 
 // IceSignal's in-repo source adapters (ADR-013) replace upstream's private
 // @synzen/platform-adapters package behind the platform-providers seam.
+let bodyBudgetInstance: BodyBudget | undefined;
+
+// The API and the scheduled fetches usually run in one process, so they share
+// one budget.
+function getBodyBudget(): BodyBudget {
+  bodyBudgetInstance ??= createBodyBudget(
+    loadConfig().FEED_REQUESTS_MAX_LARGE_BODIES_MB * 1024 * 1024,
+  );
+
+  return bodyBudgetInstance;
+}
+
 let sourceAdapterRegistryInstance: SourceAdapterRegistry | undefined;
 
 function getSourceAdapterRegistry(): SourceAdapterRegistry {
@@ -127,6 +140,7 @@ async function buildCoreInfrastructure(
     maxFeedBytes: config.FEED_REQUESTS_MAX_FEED_SIZE_MB * 1024 * 1024,
     maxArticlePageBytes:
       config.FEED_REQUESTS_MAX_ARTICLE_PAGE_SIZE_MB * 1024 * 1024,
+    bodyBudget: getBodyBudget(),
     platformResponseFreshnessSeconds:
       config.FEED_REQUESTS_PLATFORM_RESPONSE_FRESHNESS_SECONDS,
     objectFileStorage,

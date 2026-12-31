@@ -7,6 +7,7 @@ describe('request limits', () => {
     ['FEED_REQUESTS_REQUEST_TIMEOUT_MS', 15000],
     ['FEED_REQUESTS_MAX_FEED_SIZE_MB', 10],
     ['FEED_REQUESTS_MAX_ARTICLE_PAGE_SIZE_MB', 5],
+    ['FEED_REQUESTS_MAX_LARGE_BODIES_MB', 100],
   ] as const) {
     const parse = (value?: string) => configSchema.shape[name].safeParse(value);
 
