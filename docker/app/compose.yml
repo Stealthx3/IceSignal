@@ -16,6 +16,7 @@ services:
     image: *app-image
     entrypoint: ["/usr/local/bin/icesignal-init-secrets"]
     restart: "no"
+    network_mode: none
     volumes:
       - icesignal-data:/data
 
