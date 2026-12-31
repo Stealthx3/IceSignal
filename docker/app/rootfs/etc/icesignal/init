@@ -1,0 +1,42 @@
+#!/command/with-contenv bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 IceSignal contributors
+#
+# One-time startup work, run by s6 before any service starts: check settings,
+# generate secrets, set up MongoDB's replica set and run database migrations.
+set -euo pipefail
+
+/usr/local/bin/icesignal-init-secrets
+# shellcheck source=/dev/null
+. /etc/icesignal/env.sh
+
+missing=()
+for name in ICESIGNAL_DISCORD_BOT_TOKEN ICESIGNAL_DISCORD_CLIENT_ID \
+  ICESIGNAL_DISCORD_CLIENT_SECRET ICESIGNAL_DOMAIN ICESIGNAL_CONTACT_EMAIL; do
+  [ -n "${!name:-}" ] || missing+=("$name")
+done
+if [ "${#missing[@]}" -gt 0 ]; then
+  echo "icesignal: set ${missing[*]} (see docker/app/README.md)" >&2
+  exit 1
+fi
+
+node /etc/icesignal/mongo-replica-set.cjs
+
+# Retry each migration while Postgres is still starting.
+migrate() {
+  local name="$1" dir="$2"; shift 2
+  local tries=0
+  until (cd "/usr/src/app/services/$dir" && "$@"); do
+    tries=$((tries + 1))
+    if [ "$tries" -ge 30 ]; then
+      echo "icesignal: $name migrations failed" >&2
+      return 1
+    fi
+    echo "icesignal: $name migrations not done yet, retrying in 5s"
+    sleep 5
+  done
+}
+migrate feed-requests feed-requests node dist/scripts/run-migrations.js up
+migrate user-feeds user-feeds-next node dist/src/scripts/run-migrations.js
+
+echo "icesignal: startup checks and migrations done"
