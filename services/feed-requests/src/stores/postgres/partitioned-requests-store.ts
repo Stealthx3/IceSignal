@@ -8,7 +8,12 @@ import {
 } from '../../feed-fetcher/types';
 import { getUrlHost } from '../../utils/get-url-host';
 import logger from '../../utils/logger';
-import { createExecutor, toPgPlaceholders, withTransaction } from './index';
+import {
+  createExecutor,
+  toPgPlaceholders,
+  withTransaction,
+  type SqlExecutor,
+} from './index';
 
 const sha1 = createHash('sha1');
 
@@ -34,7 +39,10 @@ export interface PartitionedRequestsStore {
     lookupKey: string,
     timeframeSeconds: number,
   ): Promise<boolean>;
-  flushInserts(inserts: PartitionedRequestInsert[]): Promise<void>;
+  flushInserts(
+    inserts: PartitionedRequestInsert[],
+    options?: { statementTimeoutMs?: number },
+  ): Promise<void>;
   getLatestNextRetryDate(lookupKey: string, since?: Date): Promise<Date | null>;
   getLatestRequestWithOkStatus(
     lookupKey: string,
@@ -106,7 +114,7 @@ export function createPartitionedRequestsStore(
       return rows.length > 0;
     },
 
-    async flushInserts(inserts) {
+    async flushInserts(inserts, options) {
       if (inserts.length === 0) {
         return;
       }
@@ -130,7 +138,7 @@ export function createPartitionedRequestsStore(
       });
 
       const flushInsertBatch = async (batch: PartitionedRequestInsert[]) => {
-        await withTransaction(pool, async (txExec) => {
+        const insertAll = async (txExec: SqlExecutor) => {
           const query = async (sql: string, params?: unknown[]) =>
             txExec(toPgPlaceholders(sql), params);
 
@@ -234,7 +242,9 @@ export function createPartitionedRequestsStore(
               ],
             );
           }
-        });
+        };
+
+        await withTransaction(pool, insertAll, options);
       };
 
       for (let attempt = 1; ; ++attempt) {

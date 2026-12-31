@@ -9,6 +9,7 @@ import {
 import { gzipSync } from 'node:zlib';
 import { createFeedFetcherService } from './feed-fetcher';
 import { createFetchFeedFlow } from './fetch-feed';
+import { createPagePlaces, createPlaces } from './places';
 import { fetchFeedInputSchema } from './schemas';
 import { RequestStatus } from './types';
 import { createHostRateLimiterService } from '../host-rate-limiter/host-rate-limiter';
@@ -255,5 +256,112 @@ describe('fetch limits', { timeout: 30_000 }, () => {
       'https://data.sec.gov/1',
       'https://example.com/3',
     ]);
+  });
+});
+
+describe('many requests at once', { timeout: 30_000 }, () => {
+  type FlowDeps = Parameters<typeof createFetchFeedFlow>[0];
+
+  const setUp = (places: Partial<FlowDeps>) => {
+    const flow = createFetchFeedFlow({
+      cacheNamespaceSecret: 'test-secret',
+      hostRateLimiter: {
+        incrementUrlCount: async () => ({ isRateLimited: false }),
+      },
+      partitionedRequestsStore: { flushInserts: async () => {} } as never,
+      feedFetcher: {
+        fetchAndSaveResponse: service.fetchAndSaveResponse.bind(service),
+        canReuseCachedResponse: () => true,
+        getLatestRequest: async () => null,
+        getLatestRequestNon304: async () => null,
+      } as never,
+      ...places,
+    });
+    const input = (url: string) =>
+      fetchFeedInputSchema.parse({ url, executeFetchIfNotExists: true });
+
+    return {
+      fetchFeed: (url: string) => flow.fetchFeed(input(url)),
+      fetchPage: (url: string) => flow.fetchExternalContent(input(url)),
+    };
+  };
+
+  it('opens no more connections than there are places', async (t) => {
+    let open = 0;
+    let most = 0;
+    const { url } = await serve(t, (response) => {
+      open++;
+      most = Math.max(most, open);
+      setTimeout(() => {
+        open--;
+        response.end('feed');
+      }, 10);
+    });
+    const { fetchFeed } = setUp({ feedPlaces: createPlaces(5) });
+    const results = await Promise.all(
+      Array.from({ length: 60 }, (_, i) => fetchFeed(`${url}${i}`)),
+    );
+
+    assert.deepEqual(
+      new Set(results.map(({ requestStatus }) => requestStatus)),
+      new Set(['SUCCESS']),
+    );
+    assert.equal(most, 5);
+  });
+
+  it('serves a small feed after slow servers had all places', async (t) => {
+    const slow = await serve(t, () => {});
+    const small = await serve(t, (response) => response.end('small'));
+    const { fetchFeed } = setUp({ feedPlaces: createPlaces(3) });
+    const order: string[] = [];
+    const slowFeeds = Array.from({ length: 6 }, async (_, i) => {
+      const { requestStatus } = await fetchFeed(`${slow.url}${i}`);
+      order.push(requestStatus);
+    });
+    const { requestStatus } = await fetchFeed(small.url);
+
+    // Its own wait for a place didn't count towards its time limit. It started
+    // when the second three slow ones had ended.
+    assert.equal(requestStatus, 'SUCCESS');
+    assert.ok(order.length >= 4 && order.length <= 6, `${order.length} ended`);
+    await Promise.all(slowFeeds);
+    assert.ok(!order.includes('SUCCESS'));
+  });
+
+  it('asks a person to try again when a lookup waits too long', async (t) => {
+    const slow = await serve(t, () => {});
+    const { fetchFeed } = setUp({
+      feedPlaces: createPlaces(1),
+      maxLookupWaitMs: 50,
+    });
+    const running = fetchFeed(slow.url);
+    await assert.rejects(fetchFeed(`${slow.url}waiting`), {
+      statusCode: 429,
+      retryAfterSeconds: 60,
+    });
+
+    assert.equal((await running).requestStatus, 'FETCH_TIMEOUT');
+  });
+
+  it('keeps places for feeds while article pages are slow', async (t) => {
+    const slow = await serve(t, () => {});
+    const small = await serve(t, (response) => response.end('small'));
+    const { fetchFeed, fetchPage } = setUp({
+      feedPlaces: createPlaces(1),
+      pagePlaces: createPagePlaces({ max: 2, maxWaitMs: 50 }),
+    });
+    let pagesDone = 0;
+    const pages = Array.from({ length: 2 }, async (_, i) => {
+      await fetchPage(`${slow.url}${i}`);
+      pagesDone++;
+    });
+    const waiting = fetchPage(`${slow.url}waiting`);
+
+    assert.equal((await fetchFeed(small.url)).requestStatus, 'SUCCESS');
+    assert.equal(pagesDone, 0);
+    // Without a place in time, the page is skipped.
+    assert.equal((await waiting).requestStatus, 'FETCH_ERROR');
+    assert.equal(pagesDone, 0);
+    await Promise.all(pages);
   });
 });

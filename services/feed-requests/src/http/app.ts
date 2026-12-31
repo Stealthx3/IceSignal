@@ -20,6 +20,7 @@ import {
   parseWithMessages,
 } from '../feed-fetcher/schemas';
 import { createFetchFeedFlow } from '../feed-fetcher/fetch-feed';
+import type { PagePlaces, Places } from '../feed-fetcher/places';
 import { RequestStatus } from '../feed-fetcher/types';
 import type { PartitionedRequestsStore } from '../stores/postgres/partitioned-requests-store';
 import type { HostRateLimiterService } from '../host-rate-limiter/host-rate-limiter';
@@ -106,6 +107,8 @@ export interface HttpAppDeps {
   feedFetcher: FeedFetcherService;
   partitionedRequestsStore: PartitionedRequestsStore;
   hostRateLimiter: HostRateLimiterService;
+  feedPlaces?: Places;
+  pagePlaces?: PagePlaces;
   discoveryHints?: unknown[];
   requestBudgetLimiter?: {
     reserve(
@@ -145,6 +148,8 @@ export function createApp(deps: HttpAppDeps): FastifyInstance {
     requestBudgetLimiter: deps.requestBudgetLimiter,
     hostRateLimiter: deps.hostRateLimiter,
     cacheNamespaceSecret: deps.apiKey,
+    feedPlaces: deps.feedPlaces,
+    pagePlaces: deps.pagePlaces,
   });
 
   const requireApiKey = async (

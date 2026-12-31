@@ -41,7 +41,7 @@ describe("fetchRest", () => {
     expect(getSentHeaders(fetchMock)["Content-Type"]).toBe("application/json");
   });
 
-  it("reports the retry time for a premium lookup budget response", async () => {
+  it("reports the retry time for a refused feed lookup", async () => {
     fetchMock.mockResolvedValue(new Response(JSON.stringify({
       isStandardized: true,
       code: "PREMIUM_LOOKUP_LIMIT_REACHED",
@@ -51,7 +51,7 @@ describe("fetchRest", () => {
       requestOptions: { method: "POST", body: "{}" },
     })).rejects.toMatchObject({
       errorCode: "PREMIUM_LOOKUP_LIMIT_REACHED",
-      message: "Premium lookup limit reached. Try again in 2 minutes.",
+      message: "Too many feed lookups right now. Try again in 2 minutes.",
     });
   });
 

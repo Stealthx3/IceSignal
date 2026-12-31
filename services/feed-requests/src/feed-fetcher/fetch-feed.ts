@@ -9,10 +9,23 @@ import type {
   FetchFeedInput,
 } from './schemas';
 import { RequestStatus } from './types';
+import {
+  createFeedPlaces,
+  createPagePlaces,
+  NoPlaceError,
+  type PagePlaces,
+  type Places,
+} from './places';
+import { storeAnswer } from './store-answer';
+import { withTimeout } from '../shared/utils/with-timeout';
 import type { HostRateLimiterService } from '../host-rate-limiter/host-rate-limiter';
 import type { PartitionedRequestsStore } from '../stores/postgres/partitioned-requests-store';
 
 const HTTP_STATUS_NOT_MODIFIED = 304;
+
+// With the 15 seconds of the request itself, a lookup still answers before a
+// common reverse proxy gives up (after 60 seconds).
+const DEFAULT_MAX_LOOKUP_WAIT_MS = 40_000;
 
 const DEFAULT_STALENESS_THRESHOLD_SECONDS = 1800;
 
@@ -97,19 +110,50 @@ function buildFetchAndSaveOptions(
 
 class SiteLimitReachedError extends Error {}
 
+/** Reaches the person as "too many lookups, try again in a minute". */
+const createTryAgainError = (message: string, retryAfterSeconds: number) =>
+  Object.assign(new Error(message), {
+    statusCode: 429,
+    status: 429,
+    expose: true,
+    retryAfterSeconds,
+  });
+
 async function fetchAndFlush(
   deps: {
     feedFetcher: Pick<FeedFetcherService, 'fetchAndSaveResponse'>;
     partitionedRequestsStore: Pick<PartitionedRequestsStore, 'flushInserts'>;
+    feedPlaces: Places;
+    pagePlaces: PagePlaces;
+    maxLookupWaitMs: number;
   },
   url: string,
   options?: Parameters<FeedFetcherService['fetchAndSaveResponse']>[1],
 ) {
-  const result = await deps.feedFetcher.fetchAndSaveResponse(url, options);
+  const fetchAndStore = async () => {
+    const result = await deps.feedFetcher.fetchAndSaveResponse(url, options);
 
-  await deps.partitionedRequestsStore.flushInserts([result.request]);
+    await storeAnswer(deps.partitionedRequestsStore, result.request);
 
-  return result;
+    return result;
+  };
+
+  if (options?.outboundPurpose === 'external') {
+    return deps.pagePlaces.run(url, fetchAndStore);
+  }
+
+  try {
+    return await deps.feedPlaces.run(fetchAndStore, {
+      first: true,
+      maxWaitMs: deps.maxLookupWaitMs,
+    });
+  } catch (err) {
+    if (err instanceof NoPlaceError) {
+      throw createTryAgainError('Too many feed lookups are waiting', 60);
+    }
+
+    throw err;
+  }
 }
 
 export interface FetchFeedFlow {
@@ -126,7 +170,14 @@ export function createFetchFeedFlow({
   requestBudgetLimiter,
   hostRateLimiter,
   cacheNamespaceSecret,
+  feedPlaces = createFeedPlaces(),
+  pagePlaces = createPagePlaces(),
+  maxLookupWaitMs = DEFAULT_MAX_LOOKUP_WAIT_MS,
 }: {
+  /** Shared with the scheduled fetches of the same process. */
+  feedPlaces?: Places;
+  pagePlaces?: PagePlaces;
+  maxLookupWaitMs?: number;
   hostRateLimiter: Pick<HostRateLimiterService, 'incrementUrlCount'>;
   cacheNamespaceSecret: string;
   feedFetcher: Pick<
@@ -149,7 +200,13 @@ export function createFetchFeedFlow({
     ): Promise<{ retryAfterSeconds: number }>;
   };
 }): FetchFeedFlow {
-  const deps = { feedFetcher, partitionedRequestsStore };
+  const deps = {
+    feedFetcher,
+    partitionedRequestsStore,
+    feedPlaces,
+    pagePlaces,
+    maxLookupWaitMs,
+  };
   const inFlight = new Map<string, ReturnType<typeof fetchAndFlush>>();
 
   async function reserve(scope?: Extract<RequestBudget, { mode: 'limited' }>) {
@@ -161,15 +218,13 @@ export function createFetchFeedFlow({
       throw new Error('Request budget unavailable');
     }
 
-    const { retryAfterSeconds } = await requestBudgetLimiter.reserve(scope);
+    const { retryAfterSeconds } = await withTimeout(
+      requestBudgetLimiter.reserve(scope),
+      'Checking the request budget',
+    );
 
     if (retryAfterSeconds > 0) {
-      throw Object.assign(new Error('Request budget exhausted'), {
-        statusCode: 429,
-        status: 429,
-        expose: true,
-        retryAfterSeconds,
-      });
+      throw createTryAgainError('Request budget exhausted', retryAfterSeconds);
     }
   }
 
@@ -180,9 +235,10 @@ export function createFetchFeedFlow({
       Parameters<FeedFetcherService['fetchAndSaveResponse']>[1]
     >,
   ) {
-    // Article pages count towards the same per-site limit as scheduled feeds.
-    // A page over the limit is skipped, not queued: its article is sent without
-    // the external property. Nothing is stored, so the next article tries again.
+    // Listed sites also have a request limit, which article pages share with
+    // scheduled feeds. A page over that limit, or without a place in time, is
+    // skipped: its article is sent without the external property. Nothing is
+    // stored, so the next article tries again.
     if (options.outboundPurpose === 'external') {
       const { isRateLimited } = await hostRateLimiter.incrementUrlCount(url);
 
@@ -472,14 +528,20 @@ export function createFetchFeedFlow({
       try {
         return await fetchFeedWithPurpose(data, 'external');
       } catch (err) {
-        if (!(err instanceof SiteLimitReachedError)) {
+        const isBusy = err instanceof NoPlaceError;
+
+        if (!isBusy && !(err instanceof SiteLimitReachedError)) {
           throw err;
         }
 
+        const { host } = new URL(data.url);
+        const reason = isBusy
+          ? 'it waited too long for its turn'
+          : `the request limit for ${host} is reached`;
+
         logger.warn(
-          `Skipped an article page: the request limit for` +
-            ` ${new URL(data.url).host} is reached. The article is sent` +
-            ` without its external properties.`,
+          `Skipped an article page: ${reason}. The article is sent without` +
+            ` its external properties.`,
           { url: data.url },
         );
 

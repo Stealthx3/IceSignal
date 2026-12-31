@@ -41,6 +41,9 @@ const positiveWithDefault = (def: number, max = Number.MAX_SAFE_INTEGER) =>
     .transform((val) => Number(val || def))
     .pipe(z.number().positive().max(max));
 
+const placesWithDefault = (def: number) =>
+  positiveWithDefault(def).pipe(z.int());
+
 // Node fires a longer timer at once.
 const MAX_TIMER_MS = 2 ** 31 - 1;
 
@@ -96,6 +99,9 @@ export const configSchema = z.object({
   // and as unpacked.
   FEED_REQUESTS_MAX_FEED_SIZE_MB: positiveWithDefault(10),
   FEED_REQUESTS_MAX_ARTICLE_PAGE_SIZE_MB: positiveWithDefault(5),
+  // How many feeds, and how many article pages, are requested at once.
+  FEED_REQUESTS_MAX_CONCURRENT_FEEDS: placesWithDefault(25),
+  FEED_REQUESTS_MAX_CONCURRENT_ARTICLE_PAGES: placesWithDefault(20),
   FEED_REQUESTS_ALLOWED_FEED_IP_RANGES: z.string().default(''),
   FEED_REQUESTS_ALLOWED_EXTERNAL_IP_RANGES: z.string().default(''),
   FEED_REQUESTS_BLOCKED_IP_RANGES: z.string().default(''),
@@ -162,6 +168,8 @@ export function testConfig(): Config {
     FEED_REQUESTS_REQUEST_TIMEOUT_MS: 15000,
     FEED_REQUESTS_MAX_FEED_SIZE_MB: 10,
     FEED_REQUESTS_MAX_ARTICLE_PAGE_SIZE_MB: 5,
+    FEED_REQUESTS_MAX_CONCURRENT_FEEDS: 25,
+    FEED_REQUESTS_MAX_CONCURRENT_ARTICLE_PAGES: 20,
     FEED_REQUESTS_ALLOWED_FEED_IP_RANGES: '',
     FEED_REQUESTS_ALLOWED_EXTERNAL_IP_RANGES: '',
     FEED_REQUESTS_BLOCKED_IP_RANGES: '',

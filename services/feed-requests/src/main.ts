@@ -12,6 +12,11 @@ import { createObjectFileStorageService } from './object-file-storage/object-fil
 import { createHostRateLimiterService } from './host-rate-limiter/host-rate-limiter';
 import { createRequestBudgetLimiter } from './cache-storage/request-budget-limiter';
 import { createFeedFetcherService } from './feed-fetcher/feed-fetcher';
+import {
+  createFeedPlaces,
+  createPagePlaces,
+  type Places,
+} from './feed-fetcher/places';
 import { createPlatformProviderRouter } from './platform-providers/router';
 import {
   buildSourceAdapterRegistry,
@@ -72,6 +77,18 @@ interface CoreInfrastructure {
   requestBudgetLimiter: ReturnType<typeof createRequestBudgetLimiter>;
   partitionedRequestsStore: ReturnType<typeof createPartitionedRequestsStore>;
   feedFetcher: ReturnType<typeof createFeedFetcherService>;
+}
+
+let feedPlacesInstance: Places | undefined;
+
+// The API and the scheduled fetches usually run in one process, so they share
+// the places for feeds.
+function getFeedPlaces(): Places {
+  feedPlacesInstance ??= createFeedPlaces(
+    loadConfig().FEED_REQUESTS_MAX_CONCURRENT_FEEDS,
+  );
+
+  return feedPlacesInstance;
 }
 
 // IceSignal's in-repo source adapters (ADR-013) replace upstream's private
@@ -171,6 +188,10 @@ async function startApi() {
     isPlatformUrl: () => false,
     resolvePlatformUrl: buildPlatformUrlCanonicalizer(),
     discoveryHints: [],
+    feedPlaces: getFeedPlaces(),
+    pagePlaces: createPagePlaces({
+      max: config.FEED_REQUESTS_MAX_CONCURRENT_ARTICLE_PAGES,
+    }),
   });
 
   await app.listen({
@@ -224,6 +245,7 @@ async function startService() {
     hostRateLimiter,
     cacheStorage,
     publish,
+    feedPlaces: getFeedPlaces(),
   });
   const consumer = createQueueConsumer(
     connection,

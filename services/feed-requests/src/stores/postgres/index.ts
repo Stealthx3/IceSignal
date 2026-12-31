@@ -65,11 +65,19 @@ export function execute(sql: string, params?: unknown[]) {
 export async function withTransaction<T>(
   pool: Pool,
   fn: (exec: SqlExecutor) => Promise<T>,
+  { statementTimeoutMs }: { statementTimeoutMs?: number } = {},
 ): Promise<T> {
   const client = await pool.connect();
 
   try {
     await client.query('BEGIN');
+
+    if (statementTimeoutMs) {
+      // LOCAL: it ends with this transaction, not with the pooled connection.
+      await client.query(
+        `SET LOCAL statement_timeout = ${Math.ceil(statementTimeoutMs)}`,
+      );
+    }
 
     const exec = createExecutor(client);
     const result = await fn(exec);
