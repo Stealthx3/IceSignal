@@ -36,6 +36,11 @@ services:
       file: ./docker-compose.base.yml
       service: mongo
 
+  mongo-replica-set:
+    extends:
+      file: ./docker-compose.base.yml
+      service: mongo-replica-set
+
   feed-requests-postgres-db:
     extends:
       file: ./docker-compose.base.yml
@@ -107,9 +112,12 @@ services:
     image: ghcr.io/stealthx3/icesignal-monolith:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
     restart: on-failure:3
     depends_on:
-      - mongo
-      - user-feeds-service
-      - feed-requests-service
+      mongo-replica-set:
+        condition: service_completed_successfully
+      user-feeds-service:
+        condition: service_started
+      feed-requests-service:
+        condition: service_started
     ports:
       - "${BACKEND_API_PORT:-8000}:${BACKEND_API_PORT:-8000}"
     env_file: *env-files

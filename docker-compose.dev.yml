@@ -35,15 +35,18 @@ services:
   mongo:
     restart: on-failure:5
     image: mongo:7.0.2
-    hostname: mongo
     volumes:
       - mongodb-dev-data:/data/db
-      - ./rs-initiate.js:/docker-entrypoint-initdb.d/rs-initiate.js
     ports:
       - "127.0.0.1:27018:27017"
     command: ["--replSet", "dbrs", "--bind_ip_all", "--port", "27017"]
     networks:
       - monitorss-default
+
+  mongo-replica-set:
+    extends:
+      file: docker-compose.base.yml
+      service: mongo-replica-set
 
   feed-requests-postgres-db:
     extends:
@@ -245,9 +248,12 @@ services:
       dockerfile: services/backend-api/Dockerfile.dev
     restart: on-failure:5
     depends_on:
-      - mongo
-      - user-feeds-service
-      - feed-requests-service
+      mongo-replica-set:
+        condition: service_completed_successfully
+      user-feeds-service:
+        condition: service_started
+      feed-requests-service:
+        condition: service_started
     healthcheck:
       test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:8000/api/v1/health', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
       interval: 5s

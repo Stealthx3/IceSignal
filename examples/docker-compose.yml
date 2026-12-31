@@ -1,290 +1,330 @@
+# Runs IceSignal with one container per service. Put your settings in a file
+# named .env next to this one.
+#
+# In IceSignal's repository, scripts/docker/example-compose.py writes this file
+# from docker-compose.yml. Make changes there.
 name: monitorss-prod
-networks:
-  monitorss-default:
-    driver: bridge
 services:
   bot-presence-service:
-    command:
-      - node
-      - dist/main.js
-    depends_on:
-      mongo:
-        condition: service_started
-        required: true
-      rabbitmq-broker:
-        condition: service_healthy
-        required: true
-    env_file:
-      - path: ./.env
-        required: false
-    environment:
-      - BOT_PRESENCE_RABBITMQ_URL=${BOT_PRESENCE_RABBITMQ_URL:-amqp://rabbitmq-broker:5672}
-    image: ghcr.io/stealthx3/icesignal-bot-presence:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
-    networks:
-      monitorss-default: null
     restart: on-failure:5
-  discord-rest-listener-service:
-    command:
-      - node
-      - build/app.js
     depends_on:
-      mongo:
-        condition: service_started
-        required: true
       rabbitmq-broker:
         condition: service_healthy
-        required: true
-    env_file:
-      - path: ./.env
-        required: false
+      mongo:
+        condition: service_started
     environment:
-      - DISCORD_REST_LISTENER_RABBITMQ_URI=${DISCORD_REST_LISTENER_RABBITMQ_URI:-amqp://rabbitmq-broker:5672}
-      - DISCORD_REST_LISTENER_MAX_REQ_PER_SEC=${DISCORD_REST_LISTENER_MAX_REQ_PER_SEC:-40}
-      - NODE_ENV=${NODE_ENV:-production}
-    image: ghcr.io/stealthx3/icesignal-discord-rest-listener:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
+    - BOT_PRESENCE_RABBITMQ_URL=${BOT_PRESENCE_RABBITMQ_URL:-amqp://rabbitmq-broker:5672}
     networks:
-      monitorss-default: null
-    restart: on-failure:10
-  feed-requests-postgres-db:
-    environment:
-      - POSTGRES_USER=${POSTGRES_USER:-postgres}
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
+    - monitorss-default
+    image: ghcr.io/stealthx3/icesignal-bot-presence:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
+    command:
+    - node
+    - dist/main.js
+    env_file:
+    - path: ./.env
+      required: false
+  feed-requests-redis-cache:
+    image: redis:7-alpine
+    restart: always
+    command: redis-server --save 60 1
+    volumes:
+    - feed-requests-redis-data:/data
+    networks:
+    - monitorss-default
+  rabbitmq-broker:
+    image: rabbitmq:3-management-alpine
+    container_name: rabbitmq-broker
     healthcheck:
-      interval: 10s
-      retries: 10
-      test:
-        - CMD
-        - pg_isready
-        - '-q'
-        - '-d'
-        - postgres
-        - '-U'
-        - postgres
-      timeout: 45s
-    image: postgres:17-alpine
+      test: rabbitmq-diagnostics -q check_port_listener 5672
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+    - monitorss-default
+    volumes:
+    - rabbitmq-data:/var/lib/rabbitmq
+  mongo:
+    restart: on-failure:5
+    command: mongod --replSet dbrs --port 27017
     logging:
       driver: none
-    networks:
-      monitorss-default: null
-    restart: always
+    image: mongo:8.0
     volumes:
-      - source: feed-requests-postgres17-data
-        target: /var/lib/postgresql/data
-        type: volume
-        volume: {}
+    - mongodb-data:/data/db
+    networks:
+    - monitorss-default
+  mongo-replica-set:
+    image: mongo:8.0
+    depends_on:
+      mongo:
+        condition: service_started
+    command:
+    - mongosh
+    - --quiet
+    - --nodb
+    - --eval
+    - |
+      const host = "mongo:27017";
+      const deadline = Date.now() + 120000;
+      const say = (text) => print("mongo-replica-set: " + text);
+      let problem = "it has no primary";
+      let done = false;
+      while (!done && Date.now() < deadline) {
+        try {
+          const admin = connect("mongodb://" + host + "/admin?directConnection=true&serverSelectionTimeoutMS=5000");
+          const hello = admin.runCommand({ hello: 1 });
+          if (hello.isWritablePrimary) {
+            say(hello.setName ? "ready" : "MongoDB runs without --replSet, so there is nothing to set up");
+            done = true;
+          } else {
+            // Either there is no set yet, or its one member has a name this
+            // server doesn't answer to, such as an old container's.
+            let config = null;
+            try {
+              config = admin.runCommand({ replSetGetConfig: 1 }).config;
+            } catch (error) {
+              if (error.codeName !== "NotYetInitialized") throw error;
+            }
+            if (!config) {
+              admin.runCommand({ replSetInitiate: { _id: "dbrs", members: [{ _id: 0, host }] } });
+              say("set up with member " + host);
+            } else if (config.members.length === 1 && config.members[0].host !== host) {
+              say("renaming member " + config.members[0].host + " to " + host);
+              config.members[0].host = host;
+              config.version += 1;
+              admin.runCommand({ replSetReconfig: config, force: true });
+            }
+          }
+        } catch (error) {
+          problem = error.message;
+        }
+        if (!done) sleep(1000);
+      }
+      if (!done) {
+        say("MongoDB was not ready after two minutes: " + problem);
+        say("see 'MongoDB Replica Set' in IceSignal's README");
+      }
+      quit(done ? 0 : 1);
+    tmpfs:
+    - /data/db:mode=1777
+    - /data/configdb
+    networks:
+    - monitorss-default
+  feed-requests-postgres-db:
+    restart: always
+    healthcheck:
+      test:
+      - CMD
+      - pg_isready
+      - -q
+      - -h
+      - 127.0.0.1
+      - -d
+      - postgres
+      - -U
+      - postgres
+      timeout: 45s
+      interval: 5s
+      retries: 10
+    environment:
+    - POSTGRES_USER=${POSTGRES_USER:-postgres}
+    - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
+    logging:
+      driver: none
+    image: postgres:17-alpine
+    volumes:
+    - feed-requests-postgres17-data:/var/lib/postgresql/data
+    networks:
+    - monitorss-default
+  discord-rest-listener-service:
+    restart: on-failure:10
+    depends_on:
+      rabbitmq-broker:
+        condition: service_healthy
+      mongo-replica-set:
+        condition: service_completed_successfully
+    environment:
+    - DISCORD_REST_LISTENER_RABBITMQ_URI=${DISCORD_REST_LISTENER_RABBITMQ_URI:-amqp://rabbitmq-broker:5672}
+    - DISCORD_REST_LISTENER_MAX_REQ_PER_SEC=${DISCORD_REST_LISTENER_MAX_REQ_PER_SEC:-40}
+    - NODE_ENV=${NODE_ENV:-production}
+    networks:
+    - monitorss-default
+    image: ghcr.io/stealthx3/icesignal-discord-rest-listener:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
+    command:
+    - node
+    - build/app.js
+    env_file:
+    - path: ./.env
+      required: false
+  feed-requests-service:
+    restart: on-failure:5
+    healthcheck:
+      test: wget --no-verbose --tries=1 --spider http://127.0.0.1:5000/v1/feed-requests/health || exit 1
+      interval: 5s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      feed-requests-postgres-db:
+        condition: service_started
+      rabbitmq-broker:
+        condition: service_healthy
+      feed-requests-postgres-migration:
+        condition: service_completed_successfully
+    environment:
+    - FEED_REQUESTS_POSTGRES_URI=${FEED_REQUESTS_POSTGRES_URI:-postgres://postgres:postgres@feed-requests-postgres-db:5432/feedrequests}
+    - FEED_REQUESTS_POSTGRES_SCHEMA=${FEED_REQUESTS_POSTGRES_SCHEMA:-feedrequests}
+    - FEED_REQUESTS_API_KEY=${FEED_REQUESTS_API_KEY:-feed-requests-api-key}
+    - FEED_REQUESTS_API_PORT=${FEED_REQUESTS_API_PORT:-5000}
+    - FEED_REQUESTS_RABBITMQ_BROKER_URL=${FEED_REQUESTS_RABBITMQ_BROKER_URL:-amqp://rabbitmq-broker:5672}
+    - FEED_REQUESTS_FAILED_REQUEST_DURATION_THRESHOLD_HOURS=${FEED_REQUESTS_FAILED_REQUEST_DURATION_THRESHOLD_HOURS:-48}
+    - FEED_REQUESTS_REDIS_URI=${FEED_REQUESTS_REDIS_URI:-redis://feed-requests-redis-cache:6379}
+    - FEED_REQUESTS_REDIS_DISABLE_CLUSTER=${FEED_REQUESTS_REDIS_DISABLE_CLUSTER:-true}
+    - NODE_ENV=${NODE_ENV:-production}
+    networks:
+    - monitorss-default
+    image: ghcr.io/stealthx3/icesignal-feed-requests:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
+    command:
+    - node
+    - dist/main.js
+    env_file:
+    - path: ./.env
+      required: false
   feed-requests-postgres-migration:
+    restart: on-failure:5
     command: npm run migration:up
     depends_on:
       feed-requests-postgres-db:
-        condition: service_started
-        required: true
-    env_file:
-      - path: ./.env
-        required: false
+        condition: service_healthy
     environment:
-      - FEED_REQUESTS_POSTGRES_URI=${FEED_REQUESTS_POSTGRES_URI:-postgres://postgres:postgres@feed-requests-postgres-db:5432/feedrequests}
-      - FEED_REQUESTS_POSTGRES_SCHEMA=${FEED_REQUESTS_POSTGRES_SCHEMA:-feedrequests}
-      - FEED_REQUESTS_API_KEY=${FEED_REQUESTS_API_KEY:-feed-requests-api-key}
-      - FEED_REQUESTS_API_PORT=${FEED_REQUESTS_API_PORT:-5000}
-      - FEED_REQUESTS_RABBITMQ_BROKER_URL=${FEED_REQUESTS_RABBITMQ_BROKER_URL:-amqp://rabbitmq-broker:5672}
-      - FEED_REQUESTS_FAILED_REQUEST_DURATION_THRESHOLD_HOURS=${FEED_REQUESTS_FAILED_REQUEST_DURATION_THRESHOLD_HOURS:-48}
-      - FEED_REQUESTS_START_TARGET=${FEED_REQUESTS_START_TARGET:-service}
-      - FEED_REQUESTS_S3_API_KEY_ID=${FEED_REQUESTS_S3_API_KEY_ID:-1}
-      - FEED_REQUESTS_S3_API_KEY=${FEED_REQUESTS_S3_API_KEY:-1}
-      - FEED_REQUESTS_REDIS_URI=${FEED_REQUESTS_REDIS_URI:-redis://feed-requests-redis-cache:6379}
-      - FEED_REQUESTS_REDIS_DISABLE_CLUSTER=${FEED_REQUESTS_REDIS_DISABLE_CLUSTER:-true}
-      - NODE_ENV=${NODE_ENV:-production}
+    - FEED_REQUESTS_POSTGRES_URI=${FEED_REQUESTS_POSTGRES_URI:-postgres://postgres:postgres@feed-requests-postgres-db:5432/feedrequests}
+    - FEED_REQUESTS_POSTGRES_SCHEMA=${FEED_REQUESTS_POSTGRES_SCHEMA:-feedrequests}
+    - FEED_REQUESTS_API_KEY=${FEED_REQUESTS_API_KEY:-feed-requests-api-key}
+    - FEED_REQUESTS_API_PORT=${FEED_REQUESTS_API_PORT:-5000}
+    - FEED_REQUESTS_RABBITMQ_BROKER_URL=${FEED_REQUESTS_RABBITMQ_BROKER_URL:-amqp://rabbitmq-broker:5672}
+    - FEED_REQUESTS_FAILED_REQUEST_DURATION_THRESHOLD_HOURS=${FEED_REQUESTS_FAILED_REQUEST_DURATION_THRESHOLD_HOURS:-48}
+    - FEED_REQUESTS_START_TARGET=${FEED_REQUESTS_START_TARGET:-service}
+    - FEED_REQUESTS_S3_API_KEY_ID=${FEED_REQUESTS_S3_API_KEY_ID:-1}
+    - FEED_REQUESTS_S3_API_KEY=${FEED_REQUESTS_S3_API_KEY:-1}
+    - FEED_REQUESTS_REDIS_URI=${FEED_REQUESTS_REDIS_URI:-redis://feed-requests-redis-cache:6379}
+    - FEED_REQUESTS_REDIS_DISABLE_CLUSTER=${FEED_REQUESTS_REDIS_DISABLE_CLUSTER:-true}
+    - NODE_ENV=${NODE_ENV:-production}
+    networks:
+    - monitorss-default
     image: ghcr.io/stealthx3/icesignal-feed-requests:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
-    networks:
-      monitorss-default: null
+    env_file:
+    - path: ./.env
+      required: false
+  user-feeds-service:
     restart: on-failure:5
-  feed-requests-redis-cache:
-    command: redis-server --save 60 1
-    image: redis:7-alpine
-    networks:
-      monitorss-default: null
-    restart: always
-    volumes:
-      - source: feed-requests-redis-data
-        target: /data
-        type: volume
-        volume: {}
-  feed-requests-service:
-    command:
-      - node
-      - dist/main.js
     depends_on:
       feed-requests-postgres-db:
         condition: service_started
-        required: true
-      rabbitmq-broker:
-        condition: service_healthy
-        required: true
-    env_file:
-      - path: ./.env
-        required: false
-    environment:
-      - FEED_REQUESTS_POSTGRES_URI=${FEED_REQUESTS_POSTGRES_URI:-postgres://postgres:postgres@feed-requests-postgres-db:5432/feedrequests}
-      - FEED_REQUESTS_POSTGRES_SCHEMA=${FEED_REQUESTS_POSTGRES_SCHEMA:-feedrequests}
-      - FEED_REQUESTS_API_KEY=${FEED_REQUESTS_API_KEY:-feed-requests-api-key}
-      - FEED_REQUESTS_API_PORT=${FEED_REQUESTS_API_PORT:-5000}
-      - FEED_REQUESTS_RABBITMQ_BROKER_URL=${FEED_REQUESTS_RABBITMQ_BROKER_URL:-amqp://rabbitmq-broker:5672}
-      - FEED_REQUESTS_FAILED_REQUEST_DURATION_THRESHOLD_HOURS=${FEED_REQUESTS_FAILED_REQUEST_DURATION_THRESHOLD_HOURS:-48}
-      - FEED_REQUESTS_REDIS_URI=${FEED_REQUESTS_REDIS_URI:-redis://feed-requests-redis-cache:6379}
-      - FEED_REQUESTS_REDIS_DISABLE_CLUSTER=${FEED_REQUESTS_REDIS_DISABLE_CLUSTER:-true}
-      - NODE_ENV=${NODE_ENV:-production}
-    healthcheck:
-      interval: 5s
-      retries: 3
-      test: wget --no-verbose --tries=1 --spider http://127.0.0.1:5000/v1/feed-requests/health || exit 1
-      timeout: 5s
-    image: ghcr.io/stealthx3/icesignal-feed-requests:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
-    networks:
-      monitorss-default: null
-    restart: on-failure:5
-  mongo:
-    command: mongod --port 27017
-    image: mongo:8.0
-    logging:
-      driver: none
-    networks:
-      monitorss-default: null
-    restart: on-failure:5
-    volumes:
-      - source: mongodb-data
-        target: /data/db
-        type: volume
-        volume: {}
-  monolith:
-    command:
-      - node
-      - dist/main.js
-    depends_on:
       feed-requests-service:
         condition: service_started
-        required: true
-      mongo:
-        condition: service_started
-        required: true
-      user-feeds-service:
-        condition: service_started
-        required: true
-    env_file:
-      - path: ./.env
-        required: false
-    environment:
-      - BACKEND_API_NODE_ENV=${BACKEND_API_NODE_ENV:-local}
-      - BACKEND_API_PORT=${BACKEND_API_PORT:-8000}
-      - BACKEND_API_DEFAULT_MAX_FEEDS=${BACKEND_API_DEFAULT_MAX_FEEDS:-999999}
-      - BACKEND_API_USER_FEEDS_API_HOST=${BACKEND_API_USER_FEEDS_API_HOST:-http://user-feeds-service:5000}
-      - BACKEND_API_FEED_REQUESTS_API_HOST=${BACKEND_API_FEED_REQUESTS_API_HOST:-http://feed-requests-service:5000}
-      - BACKEND_API_FEED_USER_AGENT=${BACKEND_API_FEED_USER_AGENT:-IceSignal}
-      - BACKEND_API_RABBITMQ_BROKER_URL=${BACKEND_API_RABBITMQ_BROKER_URL:-amqp://guest:guest@rabbitmq-broker:5672/}
-      - BACKEND_API_USER_FEEDS_API_KEY=${BACKEND_API_USER_FEEDS_API_KEY:-user-feeds-api-key}
-      - BACKEND_API_FEED_REQUESTS_API_KEY=${BACKEND_API_FEED_REQUESTS_API_KEY:-feed-requests-api-key}
-      - LOG_LEVEL=${LOG_LEVEL:-info}
-      - NODE_ENV=${NODE_ENV:-production}
-    image: ghcr.io/stealthx3/icesignal-monolith:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
-    networks:
-      monitorss-default: null
-    ports:
-      - ${BACKEND_API_PORT:-8000}:${BACKEND_API_PORT:-8000}
-    restart: on-failure:3
-  rabbitmq-broker:
-    container_name: rabbitmq-broker
-    healthcheck:
-      interval: 5s
-      retries: 20
-      test: rabbitmq-diagnostics -q ping
-      timeout: 5s
-    image: rabbitmq:3-management-alpine
-    networks:
-      monitorss-default: null
-    volumes:
-      - source: rabbitmq-data
-        target: /var/lib/rabbitmq
-        type: volume
-        volume: {}
-  schedule-emitter-service:
-    command:
-      - node
-      - dist/scripts/schedule-emitter.js
-    depends_on:
-      mongo:
-        condition: service_started
-        required: true
       rabbitmq-broker:
         condition: service_started
-        required: true
-    env_file:
-      - path: ./.env
-        required: false
+      user-feeds-postgres-migration:
+        condition: service_completed_successfully
+    healthcheck:
+      test: wget --no-verbose --tries=1 --spider http://127.0.0.1:5000/v1/user-feeds/health || exit 1
+      interval: 5s
+      timeout: 5s
+      retries: 3
     environment:
-      - BACKEND_API_USER_FEEDS_API_HOST=${BACKEND_API_USER_FEEDS_API_HOST:-----IRRELEVANT----}
-      - BACKEND_API_USER_FEEDS_API_KEY=${BACKEND_API_USER_FEEDS_API_KEY:-----IRRELEVANT----}
-      - BACKEND_API_FEED_REQUESTS_API_HOST=${BACKEND_API_FEED_REQUESTS_API_HOST:-----IRRELEVANT----}
-      - BACKEND_API_FEED_REQUESTS_API_KEY=${BACKEND_API_FEED_REQUESTS_API_KEY:-----IRRELEVANT----}
-      - BACKEND_API_DISCORD_REDIRECT_URI=${BACKEND_API_DISCORD_REDIRECT_URI:-----IRRELEVANT----}
-      - BACKEND_API_DEFAULT_MAX_FEEDS=${BACKEND_API_DEFAULT_MAX_FEEDS:-10}
-      - BACKEND_API_FEED_USER_AGENT=${BACKEND_API_FEED_USER_AGENT:-----IRRELEVANT----}
-      - BACKEND_API_RABBITMQ_BROKER_URL=${BACKEND_API_RABBITMQ_BROKER_URL:-amqp://guest:guest@rabbitmq-broker:5672/}
-      - NODE_ENV=${NODE_ENV:-production}
-    image: ghcr.io/stealthx3/icesignal-monolith:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
+    - USER_FEEDS_POSTGRES_URI=${USER_FEEDS_POSTGRES_URI:-postgres://postgres:postgres@feed-requests-postgres-db:5432/userfeeds}
+    - USER_FEEDS_API_PORT=${USER_FEEDS_API_PORT:-5000}
+    - USER_FEEDS_RABBITMQ_BROKER_URL=${USER_FEEDS_RABBITMQ_BROKER_URL:-amqp://guest:guest@rabbitmq-broker:5672}
+    - USER_FEEDS_FEED_REQUESTS_API_URL=${USER_FEEDS_FEED_REQUESTS_API_URL:-http://feed-requests-service:5000/v1/feed-requests}
+    - USER_FEEDS_FEED_REQUESTS_API_KEY=${USER_FEEDS_FEED_REQUESTS_API_KEY:-feed-requests-api-key}
+    - USER_FEEDS_API_KEY=${USER_FEEDS_API_KEY:-user-feeds-api-key}
+    - USER_FEEDS_REDIS_URI=${USER_FEEDS_REDIS_URI:-redis://feed-requests-redis-cache:6379}
+    - USER_FEEDS_REDIS_DISABLE_CLUSTER=${USER_FEEDS_REDIS_DISABLE_CLUSTER:-true}
+    - NODE_ENV=${NODE_ENV:-production}
     networks:
-      monitorss-default: null
-    restart: on-failure:10
+    - monitorss-default
+    image: ghcr.io/stealthx3/icesignal-user-feeds:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
+    env_file:
+    - path: ./.env
+      required: false
   user-feeds-postgres-migration:
+    restart: on-failure:5
     command: node ./dist/src/scripts/run-migrations.js
     depends_on:
       feed-requests-postgres-db:
-        condition: service_started
-        required: true
-    env_file:
-      - path: ./.env
-        required: false
+        condition: service_healthy
     environment:
-      - USER_FEEDS_POSTGRES_URI=${USER_FEEDS_POSTGRES_URI:-postgres://postgres:postgres@feed-requests-postgres-db:5432/userfeeds}
-      - NODE_ENV=${NODE_ENV:-production}
-    image: ghcr.io/stealthx3/icesignal-user-feeds:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
+    - USER_FEEDS_POSTGRES_URI=${USER_FEEDS_POSTGRES_URI:-postgres://postgres:postgres@feed-requests-postgres-db:5432/userfeeds}
+    - NODE_ENV=${NODE_ENV:-production}
     networks:
-      monitorss-default: null
-    restart: on-failure:5
-  user-feeds-service:
+    - monitorss-default
+    image: ghcr.io/stealthx3/icesignal-user-feeds:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
+    env_file:
+    - path: ./.env
+      required: false
+  schedule-emitter-service:
+    restart: on-failure:10
     depends_on:
-      feed-requests-postgres-db:
+      mongo-replica-set:
+        condition: service_completed_successfully
+      rabbitmq-broker:
+        condition: service_healthy
+    environment:
+    - BACKEND_API_USER_FEEDS_API_HOST=${BACKEND_API_USER_FEEDS_API_HOST:-----IRRELEVANT----}
+    - BACKEND_API_USER_FEEDS_API_KEY=${BACKEND_API_USER_FEEDS_API_KEY:-----IRRELEVANT----}
+    - BACKEND_API_FEED_REQUESTS_API_HOST=${BACKEND_API_FEED_REQUESTS_API_HOST:-----IRRELEVANT----}
+    - BACKEND_API_FEED_REQUESTS_API_KEY=${BACKEND_API_FEED_REQUESTS_API_KEY:-----IRRELEVANT----}
+    - BACKEND_API_DISCORD_REDIRECT_URI=${BACKEND_API_DISCORD_REDIRECT_URI:-----IRRELEVANT----}
+    - BACKEND_API_DEFAULT_MAX_FEEDS=${BACKEND_API_DEFAULT_MAX_FEEDS:-10}
+    - BACKEND_API_FEED_USER_AGENT=${BACKEND_API_FEED_USER_AGENT:-----IRRELEVANT----}
+    - BACKEND_API_RABBITMQ_BROKER_URL=${BACKEND_API_RABBITMQ_BROKER_URL:-amqp://guest:guest@rabbitmq-broker:5672/}
+    - NODE_ENV=${NODE_ENV:-production}
+    networks:
+    - monitorss-default
+    command:
+    - node
+    - dist/scripts/schedule-emitter.js
+    image: ghcr.io/stealthx3/icesignal-monolith:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
+    env_file:
+    - path: ./.env
+      required: false
+  monolith:
+    image: ghcr.io/stealthx3/icesignal-monolith:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
+    restart: on-failure:3
+    depends_on:
+      mongo-replica-set:
+        condition: service_completed_successfully
+      user-feeds-service:
         condition: service_started
-        required: true
       feed-requests-service:
         condition: service_started
-        required: true
-      rabbitmq-broker:
-        condition: service_started
-        required: true
+    ports:
+    - ${BACKEND_API_PORT:-8000}:${BACKEND_API_PORT:-8000}
     env_file:
-      - path: ./.env
-        required: false
+    - path: ./.env
+      required: false
     environment:
-      - USER_FEEDS_POSTGRES_URI=${USER_FEEDS_POSTGRES_URI:-postgres://postgres:postgres@feed-requests-postgres-db:5432/userfeeds}
-      - USER_FEEDS_API_PORT=${USER_FEEDS_API_PORT:-5000}
-      - USER_FEEDS_RABBITMQ_BROKER_URL=${USER_FEEDS_RABBITMQ_BROKER_URL:-amqp://guest:guest@rabbitmq-broker:5672}
-      - USER_FEEDS_FEED_REQUESTS_API_URL=${USER_FEEDS_FEED_REQUESTS_API_URL:-http://feed-requests-service:5000/v1/feed-requests}
-      - USER_FEEDS_FEED_REQUESTS_API_KEY=${USER_FEEDS_FEED_REQUESTS_API_KEY:-feed-requests-api-key}
-      - USER_FEEDS_API_KEY=${USER_FEEDS_API_KEY:-user-feeds-api-key}
-      - USER_FEEDS_REDIS_URI=${USER_FEEDS_REDIS_URI:-redis://feed-requests-redis-cache:6379}
-      - USER_FEEDS_REDIS_DISABLE_CLUSTER=${USER_FEEDS_REDIS_DISABLE_CLUSTER:-true}
-      - NODE_ENV=${NODE_ENV:-production}
-    healthcheck:
-      interval: 5s
-      retries: 3
-      test: wget --no-verbose --tries=1 --spider http://127.0.0.1:5000/v1/user-feeds/health || exit 1
-      timeout: 5s
-    image: ghcr.io/stealthx3/icesignal-user-feeds:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
+    - BACKEND_API_NODE_ENV=${BACKEND_API_NODE_ENV:-local}
+    - BACKEND_API_PORT=${BACKEND_API_PORT:-8000}
+    - BACKEND_API_DEFAULT_MAX_FEEDS=${BACKEND_API_DEFAULT_MAX_FEEDS:-999999}
+    - BACKEND_API_USER_FEEDS_API_HOST=${BACKEND_API_USER_FEEDS_API_HOST:-http://user-feeds-service:5000}
+    - BACKEND_API_FEED_REQUESTS_API_HOST=${BACKEND_API_FEED_REQUESTS_API_HOST:-http://feed-requests-service:5000}
+    - BACKEND_API_FEED_USER_AGENT=${BACKEND_API_FEED_USER_AGENT:-IceSignal}
+    - BACKEND_API_RABBITMQ_BROKER_URL=${BACKEND_API_RABBITMQ_BROKER_URL:-amqp://guest:guest@rabbitmq-broker:5672/}
+    - BACKEND_API_USER_FEEDS_API_KEY=${BACKEND_API_USER_FEEDS_API_KEY:-user-feeds-api-key}
+    - BACKEND_API_FEED_REQUESTS_API_KEY=${BACKEND_API_FEED_REQUESTS_API_KEY:-feed-requests-api-key}
+    - LOG_LEVEL=${LOG_LEVEL:-info}
+    - NODE_ENV=${NODE_ENV:-production}
+    command:
+    - node
+    - dist/main.js
     networks:
-      monitorss-default: null
-    restart: on-failure:5
+    - monitorss-default
 volumes:
+  mongodb-data: null
+  rabbitmq-data: null
   feed-requests-postgres17-data: null
   feed-requests-redis-data:
     driver: local
-  mongodb-data: null
-  rabbitmq-data: null
+networks:
+  monitorss-default:
+    driver: bridge

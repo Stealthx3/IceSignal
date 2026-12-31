@@ -24,12 +24,76 @@ services:
 
   mongo:
     restart: on-failure:5
-    command: mongod --port 27017
+    command: mongod --replSet dbrs --port 27017
     logging:
       driver: none
     image: mongo:8.0
     volumes:
       - "mongodb-data:/data/db"
+    networks:
+      - monitorss-default
+
+  # Makes the MongoDB above a replica set of one, which the backend needs for
+  # transactions, then exits. Safe to run every time: a set that works is left
+  # alone. Its member is named after the service, so the name stays the same in
+  # any folder and after the container is recreated.
+  mongo-replica-set:
+    image: mongo:8.0
+    depends_on:
+      mongo:
+        condition: service_started
+    command:
+      - mongosh
+      - --quiet
+      - --nodb
+      - --eval
+      - |
+        const host = "mongo:27017";
+        const deadline = Date.now() + 120000;
+        const say = (text) => print("mongo-replica-set: " + text);
+        let problem = "it has no primary";
+        let done = false;
+        while (!done && Date.now() < deadline) {
+          try {
+            const admin = connect("mongodb://" + host + "/admin?directConnection=true&serverSelectionTimeoutMS=5000");
+            const hello = admin.runCommand({ hello: 1 });
+            if (hello.isWritablePrimary) {
+              say(hello.setName ? "ready" : "MongoDB runs without --replSet, so there is nothing to set up");
+              done = true;
+            } else {
+              // Either there is no set yet, or its one member has a name this
+              // server doesn't answer to, such as an old container's.
+              let config = null;
+              try {
+                config = admin.runCommand({ replSetGetConfig: 1 }).config;
+              } catch (error) {
+                if (error.codeName !== "NotYetInitialized") throw error;
+              }
+              if (!config) {
+                admin.runCommand({ replSetInitiate: { _id: "dbrs", members: [{ _id: 0, host }] } });
+                say("set up with member " + host);
+              } else if (config.members.length === 1 && config.members[0].host !== host) {
+                say("renaming member " + config.members[0].host + " to " + host);
+                config.members[0].host = host;
+                config.version += 1;
+                admin.runCommand({ replSetReconfig: config, force: true });
+              }
+            }
+          } catch (error) {
+            problem = error.message;
+          }
+          if (!done) sleep(1000);
+        }
+        if (!done) {
+          say("MongoDB was not ready after two minutes: " + problem);
+          say("see 'MongoDB Replica Set' in IceSignal's README");
+        }
+        quit(done ? 0 : 1);
+    # Keeps the image from creating empty data volumes for this container.
+    # mongosh keeps its own log in the first.
+    tmpfs:
+      - /data/db:mode=1777
+      - /data/configdb
     networks:
       - monitorss-default
 
@@ -79,8 +143,8 @@ services:
     depends_on:
       rabbitmq-broker:
         condition: service_healthy
-      mongo:
-        condition: service_started
+      mongo-replica-set:
+        condition: service_completed_successfully
     environment:
       - DISCORD_REST_LISTENER_RABBITMQ_URI=${DISCORD_REST_LISTENER_RABBITMQ_URI:-amqp://rabbitmq-broker:5672}
       - DISCORD_REST_LISTENER_MAX_REQ_PER_SEC=${DISCORD_REST_LISTENER_MAX_REQ_PER_SEC:-40}
@@ -248,8 +312,8 @@ services:
       target: build
     restart: on-failure:10
     depends_on:
-      mongo:
-        condition: service_started
+      mongo-replica-set:
+        condition: service_completed_successfully
       rabbitmq-broker:
         condition: service_healthy
     environment:
