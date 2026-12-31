@@ -130,6 +130,8 @@ export type PlatformUrlMatcher = (url: string) => PlatformFeedIdentity | null;
 
 export interface PlatformProviderAdapterFactoryDeps {
   httpGet: PlatformHttpGet;
+  /** The service's configured user-agent; httpGet sets none of its own. */
+  userAgent?: string;
 }
 
 /**

@@ -9,9 +9,22 @@ import {
   type SourceAdapterDefinition,
 } from './registry';
 
-export const SOURCE_ADAPTERS: SourceAdapterDefinition[] = [];
+import { createGitHubAdapterDefinition } from './github';
 
-export const sourceAdapterRegistry = createSourceAdapterRegistry(SOURCE_ADAPTERS);
+export interface SourceAdapterSettings {
+  /** FEED_REQUESTS_GITHUB_TOKEN: raises GitHub's API rate limit. */
+  githubToken?: string;
+}
+
+export function createSourceAdapters(
+  settings: SourceAdapterSettings = {},
+): SourceAdapterDefinition[] {
+  return [createGitHubAdapterDefinition({ token: settings.githubToken })];
+}
+
+export function buildSourceAdapterRegistry(settings: SourceAdapterSettings = {}) {
+  return createSourceAdapterRegistry(createSourceAdapters(settings));
+}
 
 export {
   createSourceAdapterRegistry,

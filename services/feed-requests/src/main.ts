@@ -13,7 +13,10 @@ import { createHostRateLimiterService } from './host-rate-limiter/host-rate-limi
 import { createRequestBudgetLimiter } from './cache-storage/request-budget-limiter';
 import { createFeedFetcherService } from './feed-fetcher/feed-fetcher';
 import { createPlatformProviderRouter } from './platform-providers/router';
-import { sourceAdapterRegistry } from './source-adapters';
+import {
+  buildSourceAdapterRegistry,
+  type SourceAdapterRegistry,
+} from './source-adapters';
 import type { PlatformUrlMatcher } from './platform-providers/types';
 import { createApp } from './http/app';
 import {
@@ -73,14 +76,24 @@ interface CoreInfrastructure {
 
 // IceSignal's in-repo source adapters (ADR-013) replace upstream's private
 // @synzen/platform-adapters package behind the platform-providers seam.
+let sourceAdapterRegistryInstance: SourceAdapterRegistry | undefined;
+
+function getSourceAdapterRegistry(): SourceAdapterRegistry {
+  sourceAdapterRegistryInstance ??= buildSourceAdapterRegistry({
+    githubToken: loadConfig().FEED_REQUESTS_GITHUB_TOKEN,
+  });
+
+  return sourceAdapterRegistryInstance;
+}
+
 function buildPlatformUrlMatcher(): PlatformUrlMatcher {
-  return (url) => sourceAdapterRegistry.matchUrl(url);
+  return (url) => getSourceAdapterRegistry().matchUrl(url);
 }
 
 // Feed creation stores the canonical URL of an adapter source, so what gets
 // stored is exactly what the router serves.
 function buildPlatformUrlCanonicalizer(): (url: string) => string | null {
-  return (url) => sourceAdapterRegistry.canonicalUrl(url);
+  return (url) => getSourceAdapterRegistry().canonicalUrl(url);
 }
 
 async function buildCoreInfrastructure(
@@ -101,6 +114,7 @@ async function buildCoreInfrastructure(
     key: config.FEED_REQUESTS_S3_API_KEY,
   });
   const partitionedRequestsStore = createPartitionedRequestsStore(pool);
+  const sourceAdapterRegistry = getSourceAdapterRegistry();
   const platformProviderRegistry = sourceAdapterRegistry.registry;
   logger.info('Source adapters', { kinds: sourceAdapterRegistry.kinds });
   const feedFetcher = createFeedFetcherService({
@@ -119,6 +133,7 @@ async function buildCoreInfrastructure(
         matchPlatform: platformUrlMatcher,
         platformProviderRegistry,
         httpGet,
+        userAgent: config.FEED_REQUESTS_FEED_REQUEST_DEFAULT_USER_AGENT,
       }),
   });
 
