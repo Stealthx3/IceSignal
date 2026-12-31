@@ -135,7 +135,7 @@ If you run IceSignal for other people, these optional settings in `.env` add lin
 
 The control panel shows the first letter of a feed's site instead of its icon. No icon service learns which sites people follow.
 
-The article preview is different: the browser loads an article's pictures straight from the site that hosts them, and emoji pictures from Discord and `twemoji.maxcdn.com`. Those servers see the reader's IP address, but not the page the request came from.
+The article preview is different: the browser loads an article's pictures straight from the site that hosts them, and avatars and custom emoji from Discord. Those servers see the reader's IP address, but not the page the request came from.
 
 #### Enable Reddit Authorizations
 
