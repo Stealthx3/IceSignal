@@ -205,7 +205,7 @@ describe('FeedFetcherService', () => {
 
       assert.strictEqual(
         capturedRequests[0].headers['accept'],
-        'application/rss+xml,application/xml,text/xml,*/*;q=0.8',
+        'application/rss+xml,application/xml,text/xml,application/feed+json,*/*;q=0.8',
       );
     });
 
@@ -216,7 +216,7 @@ describe('FeedFetcherService', () => {
 
       assert.strictEqual(
         capturedRequests[0].headers['accept'],
-        'text/html,text/xml,application/xml,application/rss+xml',
+        'text/html,text/xml,application/xml,application/rss+xml,application/feed+json',
       );
     });
 

@@ -8,12 +8,7 @@ ENV NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt
 
 WORKDIR /usr/src/app
 
-ARG NPM_TOKEN
-
-# The service's .npmrc points the optional @synzen scope at GitHub Packages.
-# Without NPM_TOKEN that optional package is skipped and the build goes on.
-COPY package.json package-lock.json ./
-COPY services/feed-requests/.npmrc ./.npmrc
+COPY package.json package-lock.json .npmrc ./
 COPY packages ./packages
 COPY services/feed-requests/package.json ./services/feed-requests/
 
