@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { captureException } from "@sentry/react";
+import { logError } from "@/utils/logError";
 import { usePaddleContext } from "../contexts/PaddleContext";
 import { useUserMe } from "../../discordUser";
 import { ProductKey, PRICE_IDS } from "../../../constants";
@@ -190,8 +190,8 @@ export const usePricingData = ({ isOpen }: UsePricingDataOptions) => {
         }
       } catch (err) {
         setHasError(true);
-        captureException(new Error("Price preview failed to load"), {
-          extra: { error: err },
+        logError(new Error("Price preview failed to load"), {
+          error: err,
         });
       } finally {
         setIsLoading(false);

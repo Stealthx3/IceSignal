@@ -11,7 +11,7 @@ import {
 } from "react";
 import { initializePaddle, Paddle, RetainCancellationFlowResult } from "@paddle/paddle-js";
 import { useNavigate } from "react-router-dom";
-import { captureException } from "@sentry/react";
+import { logError } from "@/utils/logError";
 import { Box, Spinner, Stack, Text } from "@chakra-ui/react";
 import { useDiscordUserMe, useUserMe } from "@/features/discordUser";
 import { notifyError } from "@/utils/notifyError";
@@ -278,10 +278,10 @@ export const PaddleContextProvider = ({ children }: PropsWithChildren<{}>) => {
       .catch((error: unknown) => {
         setHasLoadFailed(true);
 
-        // captureException keeps the failure visible in Sentry (it previously
+        // logError keeps the failure visible in the console (it previously
         // only surfaced as an unhandled rejection); the error-reports POST
         // surfaces it in telemetry, like checkout.error reports.
-        captureException(error);
+        logError(error);
         fetch("/api/v1/error-reports", {
           method: "POST",
           body: JSON.stringify({
@@ -438,7 +438,7 @@ export const PaddleContextProvider = ({ children }: PropsWithChildren<{}>) => {
             },
           });
         } catch (err) {
-          captureException(err);
+          logError(err);
         }
 
         throw e;
@@ -545,7 +545,7 @@ export const PaddleContextProvider = ({ children }: PropsWithChildren<{}>) => {
       }
 
       if (!paddle) {
-        captureException(Error("Failed to open paddle checkout since paddle is not initialized"));
+        logError(Error("Failed to open paddle checkout since paddle is not initialized"));
         notifyError(
           "Unable to load checkout",
           "Please try refreshing the page or using a different browser.",

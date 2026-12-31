@@ -8,12 +8,7 @@ import { join } from "path";
 import type { Container } from "./container";
 import { Environment } from "./config";
 import { stampSessionEpoch, type SessionAccessToken } from "./infra/auth";
-import {
-  errorHandler,
-  notFoundHandler,
-  BadRequestError,
-  ApiErrorCode,
-} from "./infra/error-handler";
+import { errorHandler, notFoundHandler } from "./infra/error-handler";
 import addFormats from "ajv-formats";
 import type Ajv from "ajv";
 import {
@@ -117,92 +112,6 @@ export async function createApp(
 
       // Health check endpoint
       instance.get("/health", async () => ({ ok: 1 }));
-
-      // Sentry tunnel endpoint (bypasses ad blockers)
-      instance.post("/sentry-tunnel", async (request) => {
-        const config = request.container.config;
-        const sentryHost = config.BACKEND_API_SENTRY_HOST;
-        const projectIds = config.BACKEND_API_SENTRY_PROJECT_IDS;
-
-        if (!sentryHost || !projectIds?.length) {
-          return { ok: 1 };
-        }
-
-        const envelope = request.body as Buffer;
-        const pieces = envelope.toString().split("\n");
-        const headerLine = pieces[0];
-
-        if (!headerLine) {
-          throw new BadRequestError(
-            ApiErrorCode.INVALID_REQUEST,
-            "Invalid sentry envelope: missing header",
-          );
-        }
-
-        let header: { dsn: string };
-        try {
-          header = JSON.parse(headerLine);
-        } catch {
-          throw new BadRequestError(
-            ApiErrorCode.INVALID_REQUEST,
-            "Invalid sentry envelope: malformed header JSON",
-          );
-        }
-
-        let hostname: string;
-        let pathname: string;
-        try {
-          const parsed = new URL(header.dsn);
-          hostname = parsed.hostname;
-          pathname = parsed.pathname;
-        } catch {
-          throw new BadRequestError(
-            ApiErrorCode.INVALID_REQUEST,
-            "Invalid sentry envelope: malformed DSN URL",
-          );
-        }
-
-        const projectId = pathname.replace("/", "");
-
-        if (hostname !== sentryHost) {
-          throw new BadRequestError(
-            ApiErrorCode.INVALID_REQUEST,
-            `Invalid sentry hostname: ${hostname}`,
-          );
-        }
-
-        if (!projectId || !projectIds.includes(projectId)) {
-          throw new BadRequestError(
-            ApiErrorCode.INVALID_REQUEST,
-            `Invalid sentry project id: ${projectId}`,
-          );
-        }
-
-        const url = `https://${hostname}/api/${projectId}/envelope/`;
-
-        try {
-          const res = await fetch(url, {
-            method: "POST",
-            body: envelope,
-          });
-
-          if (!res.ok) {
-            let bodyText: string | null = null;
-            try {
-              bodyText = await res.text();
-            } catch {}
-            logger.error(`Failed to send envelope to sentry: ${res.status}`, {
-              body: bodyText,
-            });
-          }
-        } catch (error) {
-          const message =
-            error instanceof Error ? error.message : String(error);
-          logger.error(`Failed to forward envelope to sentry: ${message}`);
-        }
-
-        return { ok: 1 };
-      });
 
       // Discord auth routes
       await instance.register(discordAuthRoutes, { prefix: "/discord" });

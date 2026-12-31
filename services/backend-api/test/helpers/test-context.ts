@@ -137,8 +137,6 @@ function createTestConfig(overrides?: Partial<Config>): Config {
 
     BACKEND_API_ALLOW_LEGACY_REVERSION: false,
 
-    BACKEND_API_SENTRY_HOST: undefined,
-    BACKEND_API_SENTRY_PROJECT_IDS: [],
 
     BACKEND_API_ENCRYPTION_KEY_HEX: undefined,
 

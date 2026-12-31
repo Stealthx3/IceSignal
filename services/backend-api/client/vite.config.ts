@@ -1,6 +1,5 @@
 /// <reference types="vitest/config" />
 /// <reference types="vitest" />
-import { sentryVitePlugin } from "@sentry/vite-plugin";
 import { defineConfig, ProxyOptions } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import { resolve } from "path";
@@ -28,17 +27,7 @@ const proxyOptionsByEnv: Record<string, Record<string, ProxyOptions>> = {
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [
-    react(),
-    sentryVitePlugin({
-      org: process.env.SENTRY_ORG,
-      project: process.env.SENTRY_PROJECT,
-      release: {
-        name: process.env.SENTRY_RELEASE,
-      },
-      telemetry: !process.env.CI,
-    }),
-  ],
+  plugins: [react()],
   publicDir: "./public",
   resolve: {
     alias: {
@@ -63,9 +52,6 @@ export default defineConfig({
         manualChunks(id) {
           if (id.includes("node_modules/highlight.js/")) {
             return "vendor-hljs";
-          }
-          if (id.includes("node_modules/@sentry/")) {
-            return "vendor-sentry";
           }
         },
       },

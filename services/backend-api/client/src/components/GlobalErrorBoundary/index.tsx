@@ -1,6 +1,6 @@
 import { Box } from "@chakra-ui/react";
 import React, { ReactNode } from "react";
-import * as Sentry from "@sentry/react";
+import { ErrorBoundary } from "../ErrorBoundary";
 import { ErrorAlert } from "../ErrorAlert";
 
 interface Props {
@@ -18,5 +18,5 @@ const FallbackComponent = () => {
 const fallback = <FallbackComponent />;
 
 export const GlobalErrorBoundary = ({ children }: Props) => {
-  return <Sentry.ErrorBoundary fallback={fallback}>{children}</Sentry.ErrorBoundary>;
+  return <ErrorBoundary fallback={fallback}>{children}</ErrorBoundary>;
 };

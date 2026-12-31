@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { captureException } from "@sentry/react";
+import { logError } from "@/utils/logError";
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ApiAdapterError from "@/utils/ApiAdapterError";
@@ -13,7 +13,7 @@ vi.mock("./api", () => ({
   dismissLegalNotice: vi.fn(),
 }));
 vi.mock("@/utils/notifyError", () => ({ notifyError: vi.fn() }));
-vi.mock("@sentry/react", () => ({ captureException: vi.fn() }));
+vi.mock("@/utils/logError", () => ({ logError: vi.fn() }));
 
 const noticeResponse = {
   result: null,
@@ -139,7 +139,7 @@ describe("useDismissLegalNotice", () => {
     await act(async () => result.current.mutate("2026-09-01"));
 
     await waitFor(() => expect(result.current.error).toBe(failure));
-    expect(captureException).toHaveBeenCalledWith(failure);
+    expect(logError).toHaveBeenCalledWith(failure);
     expect(notifyError).toHaveBeenCalledWith(
       expect.stringMatching(/dismissal/i),
       failure,

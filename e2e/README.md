@@ -111,7 +111,7 @@ must live in `tests/billing/` and be listed in `PADDLE_CHECKOUT_TESTS` so it run
 container start), not the Vite dev server — the dev server's per-request module transforms and
 development-mode React made page-heavy specs 25–50% more expensive, which is what pushed them
 against their timeouts. `--mode development` keeps `import.meta.env.MODE` as `development` (dev-only
-UI, Sentry environment).
+UI).
 
 `import.meta.env.PROD` is `true` in any Vite build, so which Paddle world the client talks to (API
 environment + price IDs) is decided by the explicit `VITE_PADDLE_ENVIRONMENT` variable instead (see

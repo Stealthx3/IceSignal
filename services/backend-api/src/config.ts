@@ -126,13 +126,6 @@ const configSchema = z.object({
     .default("false")
     .transform((val) => val === "true"),
 
-  // Sentry
-  BACKEND_API_SENTRY_HOST: z.string().optional(),
-  BACKEND_API_SENTRY_PROJECT_IDS: z
-    .string()
-    .default("")
-    .transform((val) => (val ? val.split(",") : [])),
-
   // Encryption
   BACKEND_API_ENCRYPTION_KEY_HEX: z
     .string()

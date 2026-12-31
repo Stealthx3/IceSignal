@@ -18,7 +18,7 @@ import {
 } from "@chakra-ui/react";
 import { FaMagnifyingGlass, FaUpRightFromSquare, FaXmark } from "react-icons/fa6";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { captureException } from "@sentry/react";
+import { logError } from "@/utils/logError";
 import { useOwnedPersonalFeeds } from "../../hooks/useOwnedPersonalFeeds";
 import { isRedditFeedUrl } from "../../utils/isRedditFeedUrl";
 import { InlineErrorAlert } from "@/components";
@@ -345,7 +345,7 @@ export const OwnedPersonalFeedPicker = ({
       setResultLine(line);
       announce(line);
     } catch (err) {
-      captureException(err);
+      logError(err);
       setPickError("Could not select your feeds automatically. Please pick them below.");
     } finally {
       setIsPicking(false);
