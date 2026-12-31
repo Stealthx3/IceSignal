@@ -14,6 +14,9 @@
       "main"
     ]
   },
+  "plugins": {
+    "icesuite-forkkit": "1.0.0"
+  },
   "fork": {
     "upstream": "synzen/MonitoRSS",
     "kind": "hard",
