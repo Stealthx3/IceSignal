@@ -1,23 +1,10 @@
 /**
- * One-command dev session for Paddle webhook testing.
- *
- * Replaces the manual three-step dance of:
- *   1. docker compose -f docker-compose.dev.yml up --watch
- *   2. ngrok http 8000
- *   3. pasting the ngrok URL into the Paddle sandbox notification setting
- *
- * Instead this:
- *   - brings up the dev stack with file-watching,
- *   - opens a cloudflared tunnel to the web-api port,
- *   - PATCHes the Paddle sandbox notification setting's destination to
- *     <tunnel>/api/v1/subscription-products/paddle-webhook,
- *   - and on exit, tears down the tunnel and the stack.
+ * One-command dev session: takes over a leftover stack, brings the dev stack up
+ * with file-watching, and tears it down on exit.
  */
 import { spawn, type ChildProcess } from "child_process";
 import { readFileSync } from "fs";
 import { join, resolve } from "path";
-import { startTunnel, stopTunnel } from "../helpers/tunnel";
-import { updateNotificationUrl } from "../helpers/paddle-api";
 import {
   DEV_PROJECT_NAME,
   assertPortAvailable,
@@ -29,7 +16,6 @@ import {
 
 const REPO_ROOT = resolve(__dirname, "..", "..");
 const COMPOSE_FILE = join(REPO_ROOT, "docker-compose.dev.yml");
-const WEBHOOK_PATH = "/api/v1/subscription-products/paddle-webhook";
 
 // Loads KEY=VALUE pairs from an env file into process.env without clobbering
 // anything already set in the real environment.
@@ -52,27 +38,6 @@ function loadEnvFile(path: string): void {
       process.env[key] = value;
     }
   }
-}
-
-// The notification setting id is encoded in the webhook secret
-// (pdl_<settingId>_<random>), so derive it from there to avoid a duplicate
-// source of truth. An explicit E2E_PADDLE_NOTIFICATION_SETTING_ID still wins.
-function resolveNotificationSettingId(): string {
-  if (process.env.E2E_PADDLE_NOTIFICATION_SETTING_ID) {
-    return process.env.E2E_PADDLE_NOTIFICATION_SETTING_ID;
-  }
-
-  const secret = process.env.BACKEND_API_PADDLE_WEBHOOK_SECRET ?? "";
-  const match = secret.match(/^pdl_(ntfset_[a-z0-9]+)_/i);
-  if (match) {
-    return match[1];
-  }
-
-  throw new Error(
-    "Could not resolve the Paddle notification setting id. Set " +
-      "E2E_PADDLE_NOTIFICATION_SETTING_ID, or ensure " +
-      "BACKEND_API_PADDLE_WEBHOOK_SECRET is in pdl_<settingId>_<secret> form.",
-  );
 }
 
 // Bring the stack up detached so its container logs don't flood the terminal.
@@ -222,29 +187,11 @@ async function stopCompose(): Promise<void> {
   }
 }
 
-// Billing is on only when the supporter program is enabled AND Paddle is
-// configured. When it's off the stack runs in the self-host posture (workspaces
-// fully active, no subscriptions), so there is no webhook to receive and the
-// tunnel + notification PATCH are skipped entirely. Mirrors isBillingEnabled in
-// the backend (ENABLE_SUPPORTERS master switch + PADDLE_KEY + PADDLE_URL).
-function isBillingEnabled(): boolean {
-  return Boolean(
-    process.env.BACKEND_API_ENABLE_SUPPORTERS === "true" &&
-      process.env.BACKEND_API_PADDLE_KEY &&
-      process.env.BACKEND_API_PADDLE_URL,
-  );
-}
-
 async function main() {
   loadEnvFile(join(REPO_ROOT, ".env.local"));
   loadEnvFile(join(__dirname, "..", ".env"));
 
   const port = Number(process.env.BACKEND_API_PORT ?? 8000);
-  const billingEnabled = isBillingEnabled();
-  if (billingEnabled) {
-    process.env.E2E_PADDLE_NOTIFICATION_SETTING_ID =
-      resolveNotificationSettingId();
-  }
 
   let shuttingDown = false;
   await takeOverPreviousStack();
@@ -258,7 +205,6 @@ async function main() {
     if (shuttingDown) return;
     shuttingDown = true;
     console.log("\nShutting down dev session...");
-    await stopTunnel().catch(() => undefined);
     if (!compose.killed) {
       compose.kill("SIGINT");
     }
@@ -270,30 +216,10 @@ async function main() {
   process.on("SIGTERM", () => void shutdown(0));
   compose.on("exit", (code) => void shutdown(code ?? 0));
 
-  if (!billingEnabled) {
-    console.log("\n========================================================");
-    console.log("  Billing disabled (self-host posture).");
-    console.log("  Skipping cloudflared tunnel and webhook setup.");
-    console.log("  Dev stack is running with --watch. Ctrl+C to stop.");
-    console.log("========================================================\n");
-    return;
-  }
-
-  console.log(`Opening cloudflared tunnel to http://localhost:${port}...`);
-  const tunnelUrl = await startTunnel(port);
-  const webhookUrl = `${tunnelUrl}${WEBHOOK_PATH}`;
-
-  await updateNotificationUrl(webhookUrl);
-
-  console.log("\n========================================================");
-  console.log(`  Tunnel:        ${tunnelUrl}`);
-  console.log(`  Paddle webhook: ${webhookUrl}`);
-  console.log("  Dev stack is running with --watch. Ctrl+C to stop.");
-  console.log("========================================================\n");
+  console.log("\nDev stack is running with --watch. Ctrl+C to stop.\n");
 }
 
-main().catch(async (err) => {
+main().catch((err) => {
   console.error(err instanceof Error ? err.message : String(err));
-  await stopTunnel().catch(() => undefined);
   process.exit(1);
 });

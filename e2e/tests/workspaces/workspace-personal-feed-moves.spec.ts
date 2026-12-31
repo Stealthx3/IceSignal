@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "../../fixtures/test-fixtures";
 import { MOCK_RSS_FEED_URL } from "../../helpers/constants";
-import { getDiscordUserIdFromPage } from "../../helpers/paddle-db";
+import { getDiscordUserIdFromPage } from "../../helpers/session";
 import {
   changePersonalFeedOwnerInDb,
   deletePersonalFeedInDb,
@@ -178,7 +178,6 @@ test("paginates an over-capacity personal feed move and shows the selected total
     workspaceName,
     selfUserId: userId,
     selfRole: "owner",
-    withActiveSubscription: true,
   });
   const feedTitles = Array.from(
     { length: 71 },
@@ -322,9 +321,6 @@ test("moves a constrained batch into a populated workspace and preserves disable
       name: "Move personal feeds — workspace full",
     }),
   ).toHaveAttribute("aria-disabled", "true");
-  await expect(
-    page.getByRole("menuitem", { name: "Manage feed capacity" }),
-  ).toHaveAttribute("href", new RegExp(`/workspaces/${slug}/settings/billing$`));
 });
 
 test("keeps the selection visible and refreshes capacity after a concurrent workspace change", async ({

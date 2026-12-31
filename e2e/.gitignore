@@ -1,6 +1,5 @@
 # Local run artifacts captured by the E2E runner
 logs/
-.paddle-state*.json
 test-results
 test-results-*
 playwright-report-*

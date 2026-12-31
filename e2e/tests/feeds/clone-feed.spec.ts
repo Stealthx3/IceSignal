@@ -6,7 +6,7 @@ import {
   updateFeed,
   updateConnection,
 } from "../../helpers/api";
-import { getDiscordUserIdFromPage } from "../../helpers/paddle-db";
+import { getDiscordUserIdFromPage } from "../../helpers/session";
 import {
   enableWorkspacesFeatureInDb,
   setVerifiedEmailInDb,

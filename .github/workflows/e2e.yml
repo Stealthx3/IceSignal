@@ -27,12 +27,6 @@ on:
 permissions:
   contents: read
 
-env:
-  BACKEND_API_PADDLE_KEY: ${{ secrets.BACKEND_API_PADDLE_KEY }}
-  BACKEND_API_PADDLE_URL: https://sandbox-api.paddle.com
-  BACKEND_API_PADDLE_WEBHOOK_SECRET: ${{ secrets.BACKEND_API_PADDLE_WEBHOOK_SECRET }}
-  VITE_PADDLE_CLIENT_TOKEN: ${{ secrets.VITE_PADDLE_CLIENT_TOKEN }}
-
 jobs:
   e2e-web:
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
@@ -78,66 +72,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: e2e-web-report-shard-${{ matrix.shard }}
-          path: |
-            e2e/playwright-report/
-            e2e/test-results/
-            e2e/logs/
-          retention-days: 30
-
-  # IceSignal: e2e-paddle needs upstream's Paddle sandbox secrets, which this
-  # repository does not have. This gate reads them (already mapped into the
-  # workflow-level env above) and e2e-paddle is skipped when either is empty.
-  # A job-level `if:` cannot read env or secrets, hence the separate gate job.
-  # The billing removal under the platform-provider decision (option C, see
-  # docs/decisions/2026-12-27-platform-provider-hook.md) deletes this gate and
-  # the e2e-paddle job together.
-  paddle-secrets:
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    outputs:
-      present: ${{ steps.check.outputs.present }}
-    steps:
-      - id: check
-        run: |
-          if [ -n "$BACKEND_API_PADDLE_KEY" ] && [ -n "$VITE_PADDLE_CLIENT_TOKEN" ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Paddle secrets are not set; e2e-paddle is skipped."
-          fi
-
-  e2e-paddle:
-    needs: paddle-secrets
-    if: needs.paddle-secrets.outputs.present == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - run: npm ci -w e2e
-
-      - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
-
-      - name: Install cloudflared
-        run: |
-          curl -fsSL -o cloudflared.deb https://github.com/cloudflare/cloudflared/releases/download/2026.5.1/cloudflared-linux-amd64.deb
-          sudo dpkg -i cloudflared.deb
-
-      - name: Run E2E tests (paddle)
-        run: npm run e2e:paddle
-
-      - name: Upload test results
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: e2e-paddle-report
           path: |
             e2e/playwright-report/
             e2e/test-results/

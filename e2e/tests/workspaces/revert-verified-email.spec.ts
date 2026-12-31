@@ -4,7 +4,7 @@ import {
   type Page,
   createContextForDiscordUser,
 } from "../../fixtures/test-fixtures";
-import { getDiscordUserIdFromPage } from "../../helpers/paddle-db";
+import { getDiscordUserIdFromPage } from "../../helpers/session";
 import { enableWorkspacesFeatureInDb, setVerifiedEmailInDb } from "../../helpers/workspaces-db";
 import { waitForVerificationCode, waitForMail, resetCapturedMail } from "../../helpers/smtp";
 

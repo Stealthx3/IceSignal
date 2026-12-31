@@ -5,11 +5,6 @@ import {
   getTestChannelId,
   createWebhookConnection,
 } from "../../helpers/api";
-import {
-  setSupporterStatusInDb,
-  clearSupporterStatusInDb,
-  getDiscordUserIdFromPage,
-} from "../../helpers/paddle-db";
 
 async function navigateToTemplateModal(
   page: Page,
@@ -68,19 +63,6 @@ async function navigateToTemplateModal(
   return modal;
 }
 
-// This stack still runs with supporters on, where the backend accepts branding
-// from supporters only.
-async function withBrandingAllowed(page: Page, run: () => Promise<void>) {
-  const discordUserId = await getDiscordUserIdFromPage(page);
-  await setSupporterStatusInDb(discordUserId);
-
-  try {
-    await run();
-  } finally {
-    await clearSupporterStatusInDb(discordUserId);
-  }
-}
-
 test.describe("Branding Fields - Template Gallery Modal", () => {
   test("shows branding fields and updates the preview live", async ({
     page,
@@ -127,21 +109,19 @@ test.describe("Branding Fields - Template Gallery Modal", () => {
       "serverName and channelName must be configured in e2econfig.json",
     );
 
-    await withBrandingAllowed(page, async () => {
-      const modal = await navigateToTemplateModal(
-        page,
-        testFeed.id,
-        serverName!,
-        channelName!,
-      );
+    const modal = await navigateToTemplateModal(
+      page,
+      testFeed.id,
+      serverName!,
+      channelName!,
+    );
 
-      await modal.getByLabel("Display Name").fill("My Custom Bot");
-      await modal.getByRole("button", { name: "Save", exact: true }).click();
+    await modal.getByLabel("Display Name").fill("My Custom Bot");
+    await modal.getByRole("button", { name: "Save", exact: true }).click();
 
-      await expect(
-        page.getByRole("alert").getByText("You're all set"),
-      ).toBeVisible({ timeout: 10000 });
-    });
+    await expect(
+      page.getByRole("alert").getByText("You're all set"),
+    ).toBeVisible({ timeout: 10000 });
   });
 });
 
@@ -185,32 +165,30 @@ test.describe("Branding Fields - Connection Settings", () => {
   }) => {
     const { feed, connection } = testFeedWithConnection;
 
-    await withBrandingAllowed(page, async () => {
-      await page.goto(
-        `/feeds/${feed.id}/discord-channel-connections/${connection.id}?view=message`,
-      );
+    await page.goto(
+      `/feeds/${feed.id}/discord-channel-connections/${connection.id}?view=message`,
+    );
 
-      // Make the form dirty by modifying an existing form field (text content)
-      const textContent = page.getByRole("textbox", { name: "Text Content" });
-      await textContent.scrollIntoViewIfNeeded({ timeout: 15000 });
-      await textContent.fill("{{title}} modified");
+    // Make the form dirty by modifying an existing form field (text content)
+    const textContent = page.getByRole("textbox", { name: "Text Content" });
+    await textContent.scrollIntoViewIfNeeded({ timeout: 15000 });
+    await textContent.fill("{{title}} modified");
 
-      const displayNameInput = page.getByRole("textbox", {
-        name: /Display Name/i,
-      });
-      await displayNameInput.scrollIntoViewIfNeeded();
-      await displayNameInput.fill("My Custom Bot");
-
-      await page.getByRole("button", { name: "Save all changes" }).click();
-      await expect(
-        page.getByText("You have unsaved changes on this page!"),
-      ).toBeHidden({ timeout: 15000 });
-
-      await page.reload();
-      await expect(
-        page.getByRole("textbox", { name: /Display Name/i }),
-      ).toHaveValue("My Custom Bot", { timeout: 15000 });
+    const displayNameInput = page.getByRole("textbox", {
+      name: /Display Name/i,
     });
+    await displayNameInput.scrollIntoViewIfNeeded();
+    await displayNameInput.fill("My Custom Bot");
+
+    await page.getByRole("button", { name: "Save all changes" }).click();
+    await expect(
+      page.getByText("You have unsaved changes on this page!"),
+    ).toBeHidden({ timeout: 15000 });
+
+    await page.reload();
+    await expect(
+      page.getByRole("textbox", { name: /Display Name/i }),
+    ).toHaveValue("My Custom Bot", { timeout: 15000 });
   });
 });
 
@@ -319,110 +297,103 @@ test.describe("Branding Fields - Message Builder", () => {
     const channelId = getTestChannelId();
     test.skip(!channelId, "channelId must be configured in e2econfig.json");
 
-    const discordUserId = await getDiscordUserIdFromPage(page);
-    await setSupporterStatusInDb(discordUserId);
+    const connection = await createWebhookConnection(
+      page,
+      testFeed.id,
+      channelId!,
+      {
+        name: `Branding Clear Test ${Date.now()}`,
+        webhookName: "Original Branding Name",
+      },
+    );
 
-    try {
-      const connection = await createWebhookConnection(
-        page,
-        testFeed.id,
-        channelId!,
-        {
-          name: `Branding Clear Test ${Date.now()}`,
-          webhookName: "Original Branding Name",
-        },
-      );
+    await page.goto(
+      `/feeds/${testFeed.id}/discord-channel-connections/${connection.id}/message-builder`,
+    );
 
-      await page.goto(
-        `/feeds/${testFeed.id}/discord-channel-connections/${connection.id}/message-builder`,
-      );
+    // Dismiss the welcome dialog
+    const welcomeDialog = page.getByRole("dialog", {
+      name: "Welcome to your Message Builder!",
+    });
+    await expect(welcomeDialog).toBeVisible({ timeout: 10000 });
+    await welcomeDialog
+      .getByRole("button", {
+        name: "Skip the message builder tour and start using the feature",
+      })
+      .click();
+    await expect(welcomeDialog).not.toBeVisible({ timeout: 5000 });
 
-      // Dismiss the welcome dialog
-      const welcomeDialog = page.getByRole("dialog", {
-        name: "Welcome to your Message Builder!",
-      });
-      await expect(welcomeDialog).toBeVisible({ timeout: 10000 });
-      await welcomeDialog
+    // Wait for article to load in preview
+    await expect(
+      page.getByText("Previewing Article", { exact: true }),
+    ).toBeVisible({ timeout: 15000 });
+
+    // Expand the branding section (collapsed by default)
+    const brandingSummary = page.locator("summary").filter({
+      hasText: "Branding:",
+    });
+    await expect(brandingSummary).toBeVisible({ timeout: 5000 });
+    await brandingSummary.click();
+
+    // Verify existing branding is shown
+    const displayNameInput = page.getByLabel("Display Name");
+    await expect(displayNameInput).toBeVisible({ timeout: 5000 });
+    await expect(displayNameInput).toHaveValue("Original Branding Name", {
+      timeout: 5000,
+    });
+
+    // Clear the display name
+    await displayNameInput.clear();
+
+    // The save button should be enabled since branding changed
+    const saveButton = page.getByRole("button", { name: "Save Changes" });
+    await expect(saveButton).not.toHaveAttribute("aria-disabled", "true", {
+      timeout: 5000,
+    });
+
+    // Save changes
+    await saveButton.click();
+
+    // Verify save succeeded - button should go back to aria-disabled
+    await expect(saveButton).toHaveAttribute("aria-disabled", "true", {
+      timeout: 30000,
+    });
+
+    // Verify the branding summary shows "Default"
+    await expect(brandingSummary).toContainText("Default");
+
+    // Reload and verify the clear persisted
+    await page.reload();
+
+    // Dismiss welcome dialog again after reload
+    const welcomeDialogAfterReload = page.getByRole("dialog", {
+      name: "Welcome to your Message Builder!",
+    });
+    if (
+      await welcomeDialogAfterReload
+        .isVisible({ timeout: 5000 })
+        .catch(() => false)
+    ) {
+      await welcomeDialogAfterReload
         .getByRole("button", {
           name: "Skip the message builder tour and start using the feature",
         })
         .click();
-      await expect(welcomeDialog).not.toBeVisible({ timeout: 5000 });
-
-      // Wait for article to load in preview
-      await expect(
-        page.getByText("Previewing Article", { exact: true }),
-      ).toBeVisible({ timeout: 15000 });
-
-      // Expand the branding section (collapsed by default)
-      const brandingSummary = page.locator("summary").filter({
-        hasText: "Branding:",
-      });
-      await expect(brandingSummary).toBeVisible({ timeout: 5000 });
-      await brandingSummary.click();
-
-      // Verify existing branding is shown
-      const displayNameInput = page.getByLabel("Display Name");
-      await expect(displayNameInput).toBeVisible({ timeout: 5000 });
-      await expect(displayNameInput).toHaveValue("Original Branding Name", {
-        timeout: 5000,
-      });
-
-      // Clear the display name
-      await displayNameInput.clear();
-
-      // The save button should be enabled since branding changed
-      const saveButton = page.getByRole("button", { name: "Save Changes" });
-      await expect(saveButton).not.toHaveAttribute("aria-disabled", "true", {
-        timeout: 5000,
-      });
-
-      // Save changes
-      await saveButton.click();
-
-      // Verify save succeeded - button should go back to aria-disabled
-      await expect(saveButton).toHaveAttribute("aria-disabled", "true", {
-        timeout: 30000,
-      });
-
-      // Verify the branding summary shows "Default"
-      await expect(brandingSummary).toContainText("Default");
-
-      // Reload and verify the clear persisted
-      await page.reload();
-
-      // Dismiss welcome dialog again after reload
-      const welcomeDialogAfterReload = page.getByRole("dialog", {
-        name: "Welcome to your Message Builder!",
-      });
-      if (
-        await welcomeDialogAfterReload
-          .isVisible({ timeout: 5000 })
-          .catch(() => false)
-      ) {
-        await welcomeDialogAfterReload
-          .getByRole("button", {
-            name: "Skip the message builder tour and start using the feature",
-          })
-          .click();
-      }
-
-      // Wait for article to load
-      await expect(
-        page.getByText("Previewing Article", { exact: true }),
-      ).toBeVisible({ timeout: 15000 });
-
-      // Verify the display name field is empty
-      await expect(page.getByLabel("Display Name")).toHaveValue("", {
-        timeout: 5000,
-      });
-
-      // Verify the branding summary shows "Default"
-      await expect(
-        page.locator("summary").filter({ hasText: "Branding:" }),
-      ).toContainText("Default");
-    } finally {
-      await clearSupporterStatusInDb(discordUserId);
     }
+
+    // Wait for article to load
+    await expect(
+      page.getByText("Previewing Article", { exact: true }),
+    ).toBeVisible({ timeout: 15000 });
+
+    // Verify the display name field is empty
+    await expect(page.getByLabel("Display Name")).toHaveValue("", {
+      timeout: 5000,
+    });
+
+    // Verify the branding summary shows "Default"
+    await expect(
+      page.locator("summary").filter({ hasText: "Branding:" }),
+    ).toContainText("Default");
   });
 });

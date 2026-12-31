@@ -21,30 +21,6 @@ function resolveWorkers(): number {
   return INSTANCE === "0" ? 8 : 4;
 }
 
-const PADDLE_CHECKOUT_TESTS = [
-  "**/billing/paddle-checkout.spec.ts",
-  "**/billing/paddle-retain-cancellation.spec.ts",
-  "**/billing/paddle-personal-interval-switch.spec.ts",
-  "**/billing/paddle-additional-feeds.spec.ts",
-  "**/billing/paddle-workspace-roundtrip.spec.ts",
-  "**/billing/paddle-workspace-interval-switch.spec.ts",
-  "**/billing/paddle-workspace-conversion.spec.ts",
-  // Not a checkout test, but it needs a billing-enabled backend (dormant
-  // workspaces only exist when Paddle is configured), and the E2E runner blanks
-  // the Paddle vars for every non-billing run.
-  "**/billing/dormant-workspace-feed-retry.spec.ts",
-  // Also not a checkout test: it opens the pricing dialog from the account
-  // settings page, which only renders when enableBilling is true (Paddle
-  // configured). Without this it runs under e2e-web with Paddle blanked, so the
-  // "Manage Subscription" button never appears and the test times out.
-  "**/billing/pricing-dialog-focus.spec.ts",
-  "**/billing/premium-lookup-budget.spec.ts",
-  "**/billing/paddle-workspace-slug-reuse-regression.spec.ts",
-  "**/billing/paddle-workspace-feed-discovery-limit-regression.spec.ts",
-  "**/billing/billing-email.spec.ts",
-  "**/billing/workspace-legacy-tier2-allowance.spec.ts",
-];
-
 export default defineConfig({
   testDir: "./tests",
   fullyParallel: true,
@@ -52,13 +28,13 @@ export default defineConfig({
   retries: 1,
   workers: resolveWorkers(),
   outputDir: `./test-results${SUFFIX}`,
-  // Default per-test ceiling. The genuinely-slow flows (Paddle webhook activation,
-  // which can take ~90s) raise this locally with test.setTimeout(); the default
-  // stays tight so a broken UI fails in a reasonable window, not minutes.
+  // Default per-test ceiling. The genuinely-slow flows raise this locally with
+  // test.setTimeout(); the default stays tight so a broken UI fails in a
+  // reasonable window, not minutes.
   timeout: 60_000,
   // Default assertion timeout: a missing/unrendered element fails an expect() in
-  // 10s, not at the per-test ceiling. Webhook-gated assertions pass an explicit
-  // longer timeout where the wait is legitimately slow.
+  // 10s, not at the per-test ceiling. Assertions pass an explicit longer timeout
+  // where the wait is legitimately slow.
   expect: { timeout: 10_000 },
   reporter: [
     ["html", { outputFolder: `./playwright-report${SUFFIX}`, open: "never" }],
@@ -88,36 +64,16 @@ export default defineConfig({
   },
   projects: [
     {
-      name: "e2e-paddle-setup",
-      testMatch: "**/billing/paddle.setup.ts",
-      teardown: "e2e-paddle-teardown",
-      use: {},
-    },
-    {
-      name: "e2e-paddle-teardown",
-      testMatch: "**/billing/paddle.teardown.ts",
-      use: {},
-    },
-    {
       name: "e2e-web",
       use: { ...devices["Desktop Chrome"] },
       testIgnore: [
-        ...PADDLE_CHECKOUT_TESTS,
         // Scheduler specs wait on real scheduler ticks and wall-clock backoff
         // tiers, so they run in their own project/CI job instead of the
         // sharded suite.
         "**/tests/scheduler/**",
         "**/auth.setup.ts",
         "**/mock-auth.setup.ts",
-        "**/paddle.setup.ts",
-        "**/paddle.teardown.ts",
       ],
-    },
-    {
-      name: "e2e-paddle",
-      use: { ...devices["Desktop Chrome"] },
-      dependencies: ["e2e-paddle-setup"],
-      testMatch: PADDLE_CHECKOUT_TESTS,
     },
     {
       name: "e2e-scheduler",

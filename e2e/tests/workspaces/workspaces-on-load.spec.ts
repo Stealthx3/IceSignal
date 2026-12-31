@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "../../fixtures/test-fixtures";
 import { createWorkspace } from "../../helpers/api";
-import { getDiscordUserIdFromPage } from "../../helpers/paddle-db";
+import { getDiscordUserIdFromPage } from "../../helpers/session";
 import { enableWorkspacesFeatureInDb, setVerifiedEmailInDb } from "../../helpers/workspaces-db";
 
 // Covers the "existing workspace present on initial load" path: the header workspace

@@ -1,5 +1,5 @@
 import { test, expect, type Page, createAuthenticatedContext } from "../../fixtures/test-fixtures";
-import { getDiscordUserIdFromPage } from "../../helpers/paddle-db";
+import { getDiscordUserIdFromPage } from "../../helpers/session";
 import {
   enableWorkspacesFeatureInDb,
   getUserMongoIdFromDiscordId,

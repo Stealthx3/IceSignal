@@ -1,6 +1,6 @@
 import { test, expect } from "../../fixtures/test-fixtures";
 import { MOCK_RSS_FEED_URL } from "../../helpers/constants";
-import { getDiscordUserIdFromPage } from "../../helpers/paddle-db";
+import { getDiscordUserIdFromPage } from "../../helpers/session";
 import {
   deletePersonalFeedsByTitlePrefixInDb,
   getUserMongoIdFromDiscordId,
