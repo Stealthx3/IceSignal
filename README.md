@@ -44,8 +44,8 @@ Docker is required to easily coordinate and run multiple services at once.
    3. Replace all instances of "BOT_TOKEN_HERE" with your Discord bot application token
    4. Replace all instances of "BOT_CLIENT_ID_HERE" with your Discord bot application ID
    5. Replace all instances of "BOT_CLIENT_SECRET_HERE" with your Discord bot application secret
-   6. Set `BACKEND_API_SESSION_SECRET` to a random 64-character string
-   7. Set `BACKEND_API_SESSION_SALT` to a random 16-character string
+   6. Set `BACKEND_API_SESSION_SECRET` to the output of `openssl rand -hex 32`
+   7. Set `BACKEND_API_SESSION_SALT` to the output of `openssl rand -hex 8`
    8. Add `http://localhost:8000/api/v1/discord/callback-v2` to the list of redirect URIs in your Discord application in the OAuth2 page
 7. Run `docker compose up -d`. Make sure all containers, except those with "migration" in it, are running via `docker ps`.
    - If you run into issues with network timeouts, pass the parallel flag to only build 1 container at once: `docker compose --parallel 1 up -d`

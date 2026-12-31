@@ -1,0 +1,16 @@
+# Changelog
+
+What operators need to know, newest first. Each release's full list of changes is on the [Releases page](../../releases).
+
+## Unreleased
+
+### Before you update
+
+- **An install that still uses the session secret or salt from `.env.example` stops starting.** Those values were public, so anyone could forge a sign-in to an instance that used them. Set new ones in `.env`, then start again. Everyone signs in again once, and unused links in emails about a changed address stop working.
+
+  ```sh
+  openssl rand -hex 32   # BACKEND_API_SESSION_SECRET
+  openssl rand -hex 8    # BACKEND_API_SESSION_SALT
+  ```
+
+  The backend also refuses a missing value, a secret under 32 characters, or a salt that isn't exactly 16. The all-in-one image makes its own and isn't affected.
