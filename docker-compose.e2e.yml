@@ -149,10 +149,8 @@ services:
       - FEED_REQUESTS_REDIS_DISABLE_CLUSTER=true
       - FEED_REQUESTS_FEEDS_MONGODB_URI=mongodb://mongo:27017/rss?replicaSet=dbrs&directConnection=true
       - FEED_REQUESTS_FEED_REQUEST_DEFAULT_USER_AGENT=IceSignal
-      # Platform-response freshness must stay <= the backend's premium-refresh
-      # floor (60s here): a higher value makes the host cache hold re-fetches
-      # of the same platform URL past the feed's whole delivery window, so the
-      # extend-hook's second post never reaches the pipeline.
+      # Source-adapter responses stay fresh for at most 60s, so a spec that
+      # changes a fixture sees the change within one refresh.
       - FEED_REQUESTS_PLATFORM_RESPONSE_FRESHNESS_SECONDS=60
     networks:
       - e2e-default
