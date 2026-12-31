@@ -11,6 +11,7 @@ import { useUserMe } from "@/features/discordUser";
 import { usePaddleContext } from "@/features/subscriptionProducts";
 import { isReservedSlug, SLUG_PATTERN, slugifyPreview } from "@/utils/slugify";
 import ApiAdapterError from "@/utils/ApiAdapterError";
+import { isServerWordedErrorCode } from "@/utils/serverWordedErrorCodes";
 import { ApiErrorCode, getStandardErrorCodeMessage } from "@/utils/getStandardErrorCodeMessage";
 import {
   DialogRoot,
@@ -234,7 +235,7 @@ export const CreateWorkspaceDialog = ({ isOpen, onClose, onCreated }: Props) => 
                       <InlineErrorAlert
                         title="Failed to create workspace"
                         description={
-                          error.errorCode
+                          error.errorCode && !isServerWordedErrorCode(error.errorCode)
                             ? getStandardErrorCodeMessage(error.errorCode as ApiErrorCode)
                             : error.message
                         }

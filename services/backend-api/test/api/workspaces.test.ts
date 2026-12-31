@@ -31,6 +31,7 @@ interface WorkspaceListResult {
 }
 interface ErrorResult {
   code: string;
+  message: string;
 }
 
 async function seedWorkspaceUser(
@@ -810,5 +811,38 @@ describe("Workspaces API list needsBilling (billing enabled)", { concurrency: tr
     });
 
     assert.strictEqual((await listItem(discordId, slug))?.needsBilling, false);
+  });
+});
+
+describe("Workspaces API without a replica set", () => {
+  let ctx: AppTestContext;
+
+  before(async () => {
+    ctx = await createAppTestContext();
+    ctx.container.workspaceRepository.canCreateWorkspaces = async () => false;
+  });
+
+  after(async () => {
+    await ctx.teardown();
+  });
+
+  it("names the cause instead of failing with an internal error", async () => {
+    const discordId = randomUUID();
+    await seedWorkspaceUser(ctx, discordId);
+    const user = await ctx.asUser(discordId);
+
+    const res = await user.fetch("/api/v1/workspaces", {
+      method: "POST",
+      body: JSON.stringify({
+        name: "Newsroom",
+        slug: `newsroom-${discordId.slice(0, 8)}`,
+      }),
+    });
+
+    assert.strictEqual(res.status, 503);
+    const body = await readJson<ErrorResult>(res);
+    assert.strictEqual(body.code, "WORKSPACES_NOT_SET_UP");
+    assert.match(body.message, /database isn't set up for workspaces yet/);
+    assert.match(body.message, /"MongoDB Replica Set"/);
   });
 });

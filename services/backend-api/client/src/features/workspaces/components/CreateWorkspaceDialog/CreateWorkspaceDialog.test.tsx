@@ -260,6 +260,19 @@ describe("CreateWorkspaceDialog", () => {
     expect(screen.queryByText(/raw server detail/i)).not.toBeInTheDocument();
   });
 
+  it("shows the server's explanation when the database isn't set up for workspaces", () => {
+    mockVerified();
+    h.createError.current = {
+      message: "This IceSignal's database isn't set up for workspaces yet.",
+      errorCode: "WORKSPACES_NOT_SET_UP",
+    };
+
+    renderDialog();
+
+    expect(screen.getByText("Failed to create workspace")).toBeInTheDocument();
+    expect(screen.getByText(/database isn't set up for workspaces yet/i)).toBeInTheDocument();
+  });
+
   it("explains the never-activated workspace cap when creation is rejected for it", () => {
     mockVerified();
     h.createError.current = {

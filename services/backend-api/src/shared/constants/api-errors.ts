@@ -80,6 +80,7 @@ export enum ApiErrorCode {
   EMAIL_VERIFICATION_REVERT_SUPERSEDED = "EMAIL_VERIFICATION_REVERT_SUPERSEDED",
   EMAIL_ALREADY_IN_USE = "EMAIL_ALREADY_IN_USE",
   EMAIL_NOT_VERIFIED = "EMAIL_NOT_VERIFIED",
+  WORKSPACES_NOT_SET_UP = "WORKSPACES_NOT_SET_UP",
   WORKSPACE_NOT_FOUND = "WORKSPACE_NOT_FOUND",
   WORKSPACE_NOT_SUBSCRIBED = "WORKSPACE_NOT_SUBSCRIBED",
   WORKSPACE_NEVER_ACTIVATED_EXISTS = "WORKSPACE_NEVER_ACTIVATED_EXISTS",
@@ -225,6 +226,8 @@ export const API_ERROR_MESSAGES: Record<ApiErrorCode, string> = {
     "This revert link no longer applies because the verified email has since been changed again. Sign in to review your account, and contact support if you did not make that change.",
   EMAIL_ALREADY_IN_USE: "This email is already in use by another account",
   EMAIL_NOT_VERIFIED: "A verified email is required to perform this action",
+  WORKSPACES_NOT_SET_UP:
+    'This IceSignal\'s database isn\'t set up for workspaces yet. The person who runs it finds the steps in the README, under "MongoDB Replica Set".',
   WORKSPACE_NOT_FOUND: "Workspace not found",
   WORKSPACE_NOT_SUBSCRIBED:
     "This workspace does not have an active subscription, so feeds cannot be added",

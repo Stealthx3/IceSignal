@@ -25,6 +25,7 @@ import {
   revokeExternalCredentialById,
   upsertExternalCredential,
 } from "./external-credentials.subdocument";
+import { supportsTransactions } from "../../infra/mongo-transactions";
 
 // owner ⊇ admin. There is no read-only tier: every membership can manage the
 // workspace and its feeds. Only owner-gated actions (delete, transfer) require
@@ -567,6 +568,12 @@ export class WorkspaceMongooseRepository extends BaseMongooseRepository<
     return doc
       ? this.toEntity(doc as WorkspaceDoc & { _id: Types.ObjectId })
       : null;
+  }
+
+  // Creating a workspace takes a transaction, which a MongoDB server that isn't
+  // a replica set doesn't have.
+  canCreateWorkspaces(): Promise<boolean> {
+    return supportsTransactions(this.workspaceModel.db);
   }
 
   async createWorkspaceWithOwner(input: {
