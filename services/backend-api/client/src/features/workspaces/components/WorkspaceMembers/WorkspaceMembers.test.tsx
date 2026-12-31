@@ -14,7 +14,6 @@ const h = vi.hoisted(() => ({
       name: "Acme",
       slug: "acme",
       myRole: "owner" as "owner" | "admin",
-      subscription: null as null | { status: string },
     },
   },
   members: {
@@ -131,7 +130,6 @@ describe("WorkspaceMembers", () => {
       name: "Acme",
       slug: "acme",
       myRole: "owner",
-      subscription: null,
     };
     h.selfUserId.current = "self";
     h.members.current = [
@@ -227,7 +225,6 @@ describe("WorkspaceMembers", () => {
       name: "Acme",
       slug: "acme",
       myRole: "admin",
-      subscription: null,
     };
 
     renderView();
@@ -449,7 +446,6 @@ describe("WorkspaceMembers", () => {
       name: "Acme",
       slug: "acme",
       myRole: "admin",
-      subscription: null,
     };
 
     renderView();
@@ -511,43 +507,6 @@ describe("WorkspaceMembers", () => {
     expect(h.createSuccessAlert).toHaveBeenCalledWith(
       expect.objectContaining({ title: "Ownership transferred" }),
     );
-  });
-
-  it("warns about the billing tail only when the workspace has a subscription", async () => {
-    const user = userEvent.setup();
-    h.workspace.current = {
-      id: "ws-1",
-      name: "Acme",
-      slug: "acme",
-      myRole: "owner",
-      subscription: { status: "active" },
-    };
-
-    renderView();
-
-    const region = screen.getByRole("region", { name: "Members" });
-    const adminRow = within(region)
-      .getAllByRole("listitem")
-      .find((el) => within(el).queryByText(/admin/i)) as HTMLElement;
-    await user.click(within(adminRow).getByRole("button", { name: /make .* the owner/i }));
-
-    const dialog = await screen.findByRole("alertdialog");
-    expect(within(dialog).getByText(/keep billing your payment method/i)).toBeInTheDocument();
-  });
-
-  it("omits the billing-tail warning when the workspace has no subscription", async () => {
-    const user = userEvent.setup();
-
-    renderView();
-
-    const region = screen.getByRole("region", { name: "Members" });
-    const adminRow = within(region)
-      .getAllByRole("listitem")
-      .find((el) => within(el).queryByText(/admin/i)) as HTMLElement;
-    await user.click(within(adminRow).getByRole("button", { name: /make .* the owner/i }));
-
-    const dialog = await screen.findByRole("alertdialog");
-    expect(within(dialog).queryByText(/keep billing your payment method/i)).not.toBeInTheDocument();
   });
 
   it("shows the friendly mapped message for a coded transfer error", async () => {

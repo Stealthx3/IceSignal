@@ -116,7 +116,7 @@ const determineHeaders = (requestOptions?: RequestInit) => {
 
   // Only advertise a JSON content type when a body is actually present. Fastify's
   // JSON parser rejects an empty body when Content-Type is application/json, which
-  // breaks bodiless POSTs (e.g. billing cancel/resume).
+  // breaks bodiless POSTs.
   if (isJsonMethod && requestOptions?.body != null) {
     headers["Content-Type"] = "application/json";
   }

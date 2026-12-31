@@ -9,7 +9,6 @@ import { Provider } from "./components/ui/provider";
 import { Toaster } from "./components/ui/toaster";
 import { GlobalErrorBoundary } from "./components/GlobalErrorBoundary";
 import App from "./App";
-import { PricingDialogProvider, PaddleContextProvider } from "@/features/subscriptionProducts";
 
 /**
  * From https://github.com/facebook/react/issues/11538#issuecomment-417504600
@@ -106,11 +105,7 @@ prepare().then(() => {
       <Provider forcedTheme="dark" defaultTheme="dark">
         <QueryClientProvider client={queryClient}>
           <GlobalErrorBoundary>
-            <PaddleContextProvider>
-              <PricingDialogProvider>
-                <App />
-              </PricingDialogProvider>
-            </PaddleContextProvider>
+            <App />
           </GlobalErrorBoundary>
         </QueryClientProvider>
         <Toaster />

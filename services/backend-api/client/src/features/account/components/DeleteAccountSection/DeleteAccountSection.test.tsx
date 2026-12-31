@@ -3,18 +3,10 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { ChakraProvider } from "@chakra-ui/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { system } from "@/utils/theme";
-import { ProductKey } from "@/constants";
 import { DeleteAccountSection } from "./index";
 
 interface TestUser {
   verifiedEmail?: string;
-  enableBilling: boolean;
-  isOnPatreon: boolean;
-  subscription: {
-    product: { key: string };
-    status: string;
-    cancellationDate: string | null;
-  };
 }
 
 const h = vi.hoisted(() => ({
@@ -49,13 +41,6 @@ vi.mock("../../../auth", () => ({
 
 const buildUser = (overrides: Partial<TestUser> = {}): TestUser => ({
   verifiedEmail: "verified@example.com",
-  enableBilling: true,
-  isOnPatreon: false,
-  subscription: {
-    product: { key: ProductKey.Free },
-    status: "ACTIVE",
-    cancellationDate: null,
-  },
   ...overrides,
 });
 
@@ -98,78 +83,6 @@ describe("DeleteAccountSection", () => {
       screen.queryByRole("button", { name: /send confirmation code/i }),
     ).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /permanently delete account/i })).toBeInTheDocument();
-  });
-
-  it("does not offer the destructive confirm to a no-email user blocked by a subscription", () => {
-    h.user = buildUser({
-      verifiedEmail: undefined,
-      subscription: {
-        product: { key: ProductKey.Tier2 },
-        status: "ACTIVE",
-        cancellationDate: null,
-      },
-    });
-    renderSection();
-    openDialog();
-
-    expect(
-      screen.queryByRole("button", { name: /permanently delete account/i }),
-    ).not.toBeInTheDocument();
-    expect(screen.getByText(/cancel it in the billing section/i)).toBeInTheDocument();
-  });
-
-  it("explains the active-subscription blocker instead of offering to send a code", () => {
-    h.user = buildUser({
-      subscription: {
-        product: { key: ProductKey.Tier2 },
-        status: "ACTIVE",
-        cancellationDate: null,
-      },
-    });
-    renderSection();
-    openDialog();
-
-    expect(screen.getByText(/cancel it in the billing section/i)).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: /send confirmation code/i }),
-    ).not.toBeInTheDocument();
-  });
-
-  it("does not block on a subscription that is already scheduled to cancel", () => {
-    h.user = buildUser({
-      subscription: {
-        product: { key: ProductKey.Tier2 },
-        status: "ACTIVE",
-        cancellationDate: new Date().toISOString(),
-      },
-    });
-    renderSection();
-    openDialog();
-
-    expect(screen.getByRole("button", { name: /send confirmation code/i })).toBeInTheDocument();
-  });
-
-  it("does not block when billing is disabled on the instance", () => {
-    h.user = buildUser({
-      enableBilling: false,
-      subscription: {
-        product: { key: ProductKey.Tier2 },
-        status: "ACTIVE",
-        cancellationDate: null,
-      },
-    });
-    renderSection();
-    openDialog();
-
-    expect(screen.getByRole("button", { name: /send confirmation code/i })).toBeInTheDocument();
-  });
-
-  it("warns Patreon pledgers that deletion does not cancel their pledge", () => {
-    h.user = buildUser({ isOnPatreon: true });
-    renderSection();
-    openDialog();
-
-    expect(screen.getByText(/does not cancel your patreon pledge/i)).toBeInTheDocument();
   });
 
   it("walks the full flow: send code, confirm with the code, then show success", async () => {
@@ -239,5 +152,20 @@ describe("DeleteAccountSection", () => {
     fireEvent.click(screen.getByRole("button", { name: /permanently delete account/i }));
 
     expect(await screen.findByText(/only owner of one or more workspaces/i)).toBeInTheDocument();
+  });
+
+  it("names the subscription record when the server refuses because of one", () => {
+    h.deleteError = {
+      errorCode: "ACCOUNT_DELETE_ACTIVE_SUBSCRIPTION",
+      message: "raw server message",
+    };
+    renderSection();
+    openDialog();
+
+    expect(
+      screen.getByText(
+        "This account still has a subscription record. Ask the administrator of this instance.",
+      ),
+    ).toBeInTheDocument();
   });
 });

@@ -2,7 +2,7 @@ import { Button, ButtonProps } from "@chakra-ui/react";
 import { forwardRef } from "react";
 
 /**
- * A destructive action button (delete, discard, remove, cancel-subscription). Owns the destructive
+ * A destructive action button (delete, discard, remove). Owns the destructive
  * look so call sites express the ROLE instead of stacking `variant="outline" colorPalette="red"` —
  * the same Tier-2 move `PrimaryActionButton` makes for the accent. It overrides the border to the
  * palette's `fg` (the same soft red as the label) because the global `outline` button recipe pins

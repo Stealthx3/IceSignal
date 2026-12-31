@@ -4,11 +4,10 @@ import { Navigate, Outlet, useParams } from "react-router-dom";
 import { pages } from "@/constants";
 import { FeedScopeProvider } from "@/features/feed";
 import RouteParams from "@/types/RouteParams";
-import { usePaddleContext } from "@/features/subscriptionProducts";
 import ApiAdapterError from "@/utils/ApiAdapterError";
 import { ErrorAlert } from "@/components/ErrorAlert";
-import { CurrentWorkspaceProvider, JustConvertedWorkspaceProvider } from "../../contexts";
-import { useRefetchFeedsOnWorkspaceActivation, useWorkspace } from "../../hooks";
+import { CurrentWorkspaceProvider } from "../../contexts";
+import { useWorkspace } from "../../hooks";
 
 /**
  * The `/workspaces/:workspaceSlug` layout route. Validates `:workspaceSlug` via the
@@ -24,15 +23,7 @@ import { useRefetchFeedsOnWorkspaceActivation, useWorkspace } from "../../hooks"
  */
 export const WorkspaceScopeLayout = ({ header }: { header?: ReactNode }) => {
   const { workspaceSlug } = useParams<RouteParams>();
-  const { isConfigured: isPaddleConfigured } = usePaddleContext();
   const { workspace, status: workspaceStatus, error, refetch } = useWorkspace({ workspaceSlug });
-
-  // Hosted here (not in the dormant activation empty state) because that empty
-  // state unmounts in the same transition the subscription lands, racing its
-  // own refetch. This layout stays mounted across dormant -> active.
-  useRefetchFeedsOnWorkspaceActivation({
-    subscription: workspace?.subscription,
-  });
 
   let redditConnection;
 
@@ -58,9 +49,6 @@ export const WorkspaceScopeLayout = ({ header }: { header?: ReactNode }) => {
           workspaceName: workspace?.name,
           maxFeeds: workspace?.maxFeeds,
           maxDailyArticles: workspace?.maxDailyArticles,
-          // Dormant = billing exists on this instance but the workspace has no
-          // active subscription; feed UI swaps to activation prompts.
-          workspaceDormant: workspace ? isPaddleConfigured && !workspace.subscription : undefined,
           redditConnection,
           refreshRedditConnection: refetch,
         }}
@@ -90,25 +78,23 @@ export const WorkspaceScopeLayout = ({ header }: { header?: ReactNode }) => {
           <Navigate to={pages.notFound()} replace />
         )}
         {workspace && (
-          <JustConvertedWorkspaceProvider>
-            <Suspense
-              fallback={
-                <Center
-                  as="main"
-                  width="100%"
-                  mt={24}
-                  role="status"
-                  aria-live="polite"
-                  aria-busy="true"
-                >
-                  <VisuallyHidden>Loading workspace content</VisuallyHidden>
-                  <Spinner aria-hidden="true" />
-                </Center>
-              }
-            >
-              <Outlet />
-            </Suspense>
-          </JustConvertedWorkspaceProvider>
+          <Suspense
+            fallback={
+              <Center
+                as="main"
+                width="100%"
+                mt={24}
+                role="status"
+                aria-live="polite"
+                aria-busy="true"
+              >
+                <VisuallyHidden>Loading workspace content</VisuallyHidden>
+                <Spinner aria-hidden="true" />
+              </Center>
+            }
+          >
+            <Outlet />
+          </Suspense>
         )}
       </FeedScopeProvider>
     </CurrentWorkspaceProvider>

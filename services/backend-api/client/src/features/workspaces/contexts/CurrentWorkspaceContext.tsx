@@ -11,9 +11,6 @@ export interface CurrentWorkspace {
   myRole: WorkspaceRole | null;
   // The workspace's feed limit, used to render the feed-limit bar.
   maxFeeds?: number;
-  // The workspace's own subscription state; null when unsubscribed (dormant
-  // if billing is enabled).
-  subscription?: Workspace["subscription"];
 }
 
 /**
@@ -39,7 +36,6 @@ export const CurrentWorkspaceProvider = ({
             slug: workspace.slug,
             myRole: workspace.role,
             maxFeeds: workspace.maxFeeds,
-            subscription: workspace.subscription,
           }
         : null,
     [workspace],

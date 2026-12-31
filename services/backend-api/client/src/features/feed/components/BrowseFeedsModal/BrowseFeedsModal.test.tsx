@@ -7,7 +7,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { system } from "@/utils/theme";
 import { CuratedFeed, CuratedCategory } from "../../types";
-import { PricingDialogContext } from "@/features/subscriptionProducts";
 import { BrowseFeedsModal } from "./index";
 
 const mockCategories: Array<CuratedCategory & { count: number }> = [
@@ -139,9 +138,7 @@ const renderModal = (props: Partial<React.ComponentProps<typeof BrowseFeedsModal
     <QueryClientProvider client={queryClient}>
       <ChakraProvider value={system}>
         <MemoryRouter>
-          <PricingDialogContext.Provider value={{ onOpen: vi.fn() }}>
-            <BrowseFeedsModal {...defaultProps} {...props} />
-          </PricingDialogContext.Provider>
+          <BrowseFeedsModal {...defaultProps} {...props} />
         </MemoryRouter>
       </ChakraProvider>
     </QueryClientProvider>,
@@ -377,9 +374,7 @@ describe("BrowseFeedsModal", () => {
       rerender(
         <ChakraProvider value={system}>
           <MemoryRouter>
-            <PricingDialogContext.Provider value={{ onOpen: vi.fn() }}>
-              <BrowseFeedsModal {...defaultProps} initialCategory="tech" isOpen={false} />
-            </PricingDialogContext.Provider>
+            <BrowseFeedsModal {...defaultProps} initialCategory="tech" isOpen={false} />
           </MemoryRouter>
         </ChakraProvider>,
       );
@@ -387,9 +382,7 @@ describe("BrowseFeedsModal", () => {
       rerender(
         <ChakraProvider value={system}>
           <MemoryRouter>
-            <PricingDialogContext.Provider value={{ onOpen: vi.fn() }}>
-              <BrowseFeedsModal {...defaultProps} initialCategory="sports" isOpen />
-            </PricingDialogContext.Provider>
+            <BrowseFeedsModal {...defaultProps} initialCategory="sports" isOpen />
           </MemoryRouter>
         </ChakraProvider>,
       );
@@ -409,9 +402,7 @@ describe("BrowseFeedsModal", () => {
       rerender(
         <ChakraProvider value={system}>
           <MemoryRouter>
-            <PricingDialogContext.Provider value={{ onOpen: vi.fn() }}>
-              <BrowseFeedsModal {...defaultProps} initialCategory="gaming" isOpen={false} />
-            </PricingDialogContext.Provider>
+            <BrowseFeedsModal {...defaultProps} initialCategory="gaming" isOpen={false} />
           </MemoryRouter>
         </ChakraProvider>,
       );
@@ -419,9 +410,7 @@ describe("BrowseFeedsModal", () => {
       rerender(
         <ChakraProvider value={system}>
           <MemoryRouter>
-            <PricingDialogContext.Provider value={{ onOpen: vi.fn() }}>
-              <BrowseFeedsModal {...defaultProps} initialCategory={undefined} isOpen />
-            </PricingDialogContext.Provider>
+            <BrowseFeedsModal {...defaultProps} initialCategory={undefined} isOpen />
           </MemoryRouter>
         </ChakraProvider>,
       );
@@ -676,14 +665,12 @@ describe("BrowseFeedsModal", () => {
       rerender(
         <ChakraProvider value={system}>
           <MemoryRouter>
-            <PricingDialogContext.Provider value={{ onOpen: vi.fn() }}>
-              <BrowseFeedsModal
-                {...defaultProps}
-                feedActionStates={feedActionStates}
-                initialCategory="gaming"
-                isOpen={false}
-              />
-            </PricingDialogContext.Provider>
+            <BrowseFeedsModal
+              {...defaultProps}
+              feedActionStates={feedActionStates}
+              initialCategory="gaming"
+              isOpen={false}
+            />
           </MemoryRouter>
         </ChakraProvider>,
       );
@@ -691,14 +678,12 @@ describe("BrowseFeedsModal", () => {
       rerender(
         <ChakraProvider value={system}>
           <MemoryRouter>
-            <PricingDialogContext.Provider value={{ onOpen: vi.fn() }}>
-              <BrowseFeedsModal
-                {...defaultProps}
-                feedActionStates={feedActionStates}
-                initialCategory="gaming"
-                isOpen
-              />
-            </PricingDialogContext.Provider>
+            <BrowseFeedsModal
+              {...defaultProps}
+              feedActionStates={feedActionStates}
+              initialCategory="gaming"
+              isOpen
+            />
           </MemoryRouter>
         </ChakraProvider>,
       );

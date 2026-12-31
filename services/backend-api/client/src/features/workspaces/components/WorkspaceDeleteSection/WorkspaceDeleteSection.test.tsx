@@ -33,16 +33,12 @@ vi.mock("react-router-dom", async (importOriginal) => {
   return { ...actual, useNavigate: () => h.navigate };
 });
 
-const asRole = (
-  myRole: "owner" | "admin",
-  subscription?: { status: string; cancellationDate?: string | null } | null,
-) =>
+const asRole = (myRole: "owner" | "admin") =>
   vi.mocked(useCurrentWorkspace).mockReturnValue({
     id: "workspace-1",
     name: "Acme Marketing",
     slug: "acme-marketing",
     myRole,
-    subscription,
   } as never);
 
 const renderSection = () =>
@@ -125,37 +121,6 @@ describe("WorkspaceDeleteSection", () => {
     );
   });
 
-  it("blocks deletion and points to billing when a live subscription exists", () => {
-    asRole("owner", { status: "ACTIVE", cancellationDate: null });
-
-    renderSection();
-
-    expect(screen.getByRole("button", { name: "Delete workspace" })).toBeDisabled();
-    expect(screen.getByText(/cancel this workspace's subscription/i)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "billing page" })).toHaveAttribute(
-      "href",
-      "/workspaces/acme-marketing/settings/billing",
-    );
-  });
-
-  it("allows deletion once the subscription is scheduled to cancel", () => {
-    asRole("owner", { status: "ACTIVE", cancellationDate: "2027-03-01T00:00:00.000Z" });
-
-    renderSection();
-
-    expect(screen.getByRole("button", { name: "Delete workspace" })).not.toBeDisabled();
-    expect(screen.queryByText(/cancel this workspace's subscription/i)).not.toBeInTheDocument();
-  });
-
-  it("allows deletion when there is no subscription", () => {
-    asRole("owner", null);
-
-    renderSection();
-
-    expect(screen.getByRole("button", { name: "Delete workspace" })).not.toBeDisabled();
-    expect(screen.queryByText(/cancel this workspace's subscription/i)).not.toBeInTheDocument();
-  });
-
   it("keeps the dialog open and shows the error when deletion fails", async () => {
     asRole("owner");
     h.deleteWorkspace.mockRejectedValue(new Error("boom"));
@@ -174,13 +139,16 @@ describe("WorkspaceDeleteSection", () => {
     expect(screen.getByRole("alertdialog")).toBeInTheDocument();
   });
 
-  it("renders the friendly mapped message for a coded deletion error, not the raw string", async () => {
+  it.each([
+    ["WORKSPACE_INSUFFICIENT_ROLE", /you do not have permission/i],
+    [
+      "WORKSPACE_HAS_ACTIVE_SUBSCRIPTION",
+      "This workspace still has a subscription record. Ask the administrator of this instance.",
+    ],
+  ])("shows its own text for %s, not the raw string", async (errorCode, text) => {
     asRole("owner");
     h.deleteWorkspace.mockRejectedValue(new Error("raw server detail"));
-    h.deleteError.current = {
-      message: "raw server detail",
-      errorCode: "WORKSPACE_INSUFFICIENT_ROLE",
-    };
+    h.deleteError.current = { message: "raw server detail", errorCode };
 
     renderSection();
 
@@ -190,7 +158,7 @@ describe("WorkspaceDeleteSection", () => {
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete workspace" }));
 
-    expect(await within(dialog).findByText(/you do not have permission/i)).toBeInTheDocument();
+    expect(await within(dialog).findByText(text)).toBeInTheDocument();
     expect(within(dialog).queryByText(/raw server detail/i)).not.toBeInTheDocument();
   });
 

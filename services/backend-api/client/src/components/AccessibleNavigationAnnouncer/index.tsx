@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { chakra } from "@chakra-ui/react";
-import { pages } from "../../constants";
 
 export const AccessibleNavigationAnnouncer = () => {
   // the message that will be announced
@@ -39,13 +38,7 @@ export const AccessibleNavigationAnnouncer = () => {
           return;
         }
 
-        const checkoutRootPath = pages.checkout(":id").split("/")[1];
-
-        if (locationPathname.includes(checkoutRootPath)) {
-          setMessage(`Navigated to checkout page.`);
-        } else {
-          setMessage(`Navigated to ${locationPathname.slice(1)} page.`);
-        }
+        setMessage(`Navigated to ${locationPathname.slice(1)} page.`);
 
         const h1Element = document.querySelector("h1");
 

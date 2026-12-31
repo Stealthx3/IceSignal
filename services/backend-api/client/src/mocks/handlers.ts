@@ -1,6 +1,5 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { delay, HttpResponse, http } from "msw";
-import premiumFeedPolicy from "@/shared/premium-feed-policy.json";
 import {
   GetDiscordAuthStatusOutput,
   GetDiscordBotOutput,
@@ -70,7 +69,6 @@ import mockUserFeedSummary from "./data/userFeedSummary";
 import { UserFeedManagerStatus } from "../constants";
 import mockUserFeedManagementInvites from "./data/userFeedManagementInvites";
 import mockUserMe from "./data/userMe";
-import { GetSubscriptionChangePreviewOutput } from "../features/subscriptionProducts";
 import { mockUserFeedDeliveryLogs } from "./data/userFeedDeliveryLogs";
 import { getMockDeliveryPreviews, getMockFeedState } from "./data/deliveryPreview";
 import { DeliveryPreviewStage } from "../features/feed/types/DeliveryPreview";
@@ -111,47 +109,6 @@ const handlers = [
   http.get("/api/v1/curated-feeds/discovery-hints", () =>
     HttpResponse.json({ result: { hints: [] } }),
   ),
-  http.get("/api/v1/subscription-products/premium-feed-policy", () =>
-    HttpResponse.json({ data: {
-      freeMinimumIntervalSeconds: Math.max(premiumFeedPolicy.freePersonal.minimumIntervalSeconds, premiumFeedPolicy.defaultProviderMinimumIntervalSeconds),
-      personalMinimumIntervalSeconds: Math.max(premiumFeedPolicy.personal.minimumIntervalSeconds, premiumFeedPolicy.defaultProviderMinimumIntervalSeconds),
-      workspaceMinimumIntervalSeconds: Math.max(premiumFeedPolicy.paidPlanMinimumIntervalSeconds, premiumFeedPolicy.defaultProviderMinimumIntervalSeconds),
-    } }),
-  ),
-  http.get("/api/v1/subscription-products/update-preview", async () => {
-    await delay(500);
-
-    return HttpResponse.json<GetSubscriptionChangePreviewOutput>({
-      data: {
-        immediateTransaction: {
-          billingPeriod: {
-            startsAt: new Date(2020, 1, 1).toISOString(),
-            endsAt: new Date(2021, 2, 1).toISOString(),
-          },
-          subtotalFormatted: `$${(Math.random() * 100).toFixed(2)}`,
-          taxFormatted: `$${(Math.random() * 100).toFixed(2)}`,
-          creditFormatted: `$${(Math.random() * 100).toFixed(2)}`,
-          credit: `${(Math.random() * 100).toFixed(2)}`,
-          totalFormatted: `$${(Math.random() * 100).toFixed(2)}`,
-          grandTotalFormatted: `$${(Math.random() * 100).toFixed(2)}`,
-        },
-      },
-    });
-  }),
-  http.post("/api/v1/subscription-products/update", async () => {
-    await delay(500);
-
-    return new HttpResponse(null, {
-      status: 204,
-    });
-  }),
-  http.get("/api/v1/subscription-products/cancel", async () => {
-    await delay(500);
-
-    return new HttpResponse(null, {
-      status: 204,
-    });
-  }),
   http.post("/api/v1/error-reports", async () => {
     await delay(500);
 
@@ -263,13 +220,11 @@ const handlers = [
     }
 
     const id = `workspace-${workspacesStore.length + 1}`;
-    // A freshly created workspace has no subscription yet, so it needs billing.
     workspacesStore.push({
       id,
       name: body.name,
       slug: body.slug,
       role: "owner",
-      needsBilling: true,
     });
 
     return HttpResponse.json<CreateWorkspaceOutput>({
@@ -304,7 +259,6 @@ const handlers = [
         name: workspace.name,
         slug: workspace.slug,
         role: workspace.role,
-        needsBilling: workspace.needsBilling,
         maxFeeds: workspace.maxFeeds,
         maxDailyArticles: workspace.maxDailyArticles,
       },
@@ -415,14 +369,6 @@ const handlers = [
         supportUrl: "https://example.com/support",
       },
     }),
-  ),
-
-  http.patch(
-    "/api/v1/discord-users/@me/supporter",
-    async () =>
-      new HttpResponse(null, {
-        status: 204,
-      }),
   ),
 
   http.get("/api/v1/discord-users/@me/servers", async () => {

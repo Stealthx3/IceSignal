@@ -4,13 +4,10 @@ import userEvent from "@testing-library/user-event";
 import { ChakraProvider } from "@chakra-ui/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useEffect } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { system } from "@/utils/theme";
 import { CuratedFeed, UserFeedComputedStatus } from "../features/feed/types";
-import { PricingDialogContext } from "@/features/subscriptionProducts";
 import { FeedScopeProvider, UserFeedStatusFilterContext } from "../features/feed";
-import { JustConvertedWorkspaceProvider, useJustConvertedWorkspace } from "@/features/workspaces";
 import { UserFeeds } from "./UserFeeds";
 
 const {
@@ -68,22 +65,20 @@ const {
   const useUserFeedsReturnMock = vi.fn();
   const unconfiguredFeedsReturnMock = vi.fn();
   const useOwnedPersonalFeedsReturnMock = vi.fn();
-  // Personal scope (the default for most tests) has no current workspace; the
-  // dormant-activation tests set this to a workspace before rendering.
+  // Personal scope (the default for most tests) has no current workspace;
+  // workspace tests set one before rendering.
   const currentWorkspaceMock: {
     current:
       | {
           id: string;
           slug: string;
           name: string;
-          subscription?: { productKey: string };
         }
       | {
           id: string;
           slug: string;
           name: string;
           myRole: "owner" | "admin";
-          subscription?: { productKey: string };
         }
       | undefined;
   } = { current: undefined };
@@ -296,16 +291,8 @@ vi.mock("../features/feed/components/CopyUserFeedSettingsDialog", () => ({
   CopyUserFeedSettingsDialog: () => null,
 }));
 
-vi.mock("@/features/subscriptionProducts", async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  ReducedLimitAlert: () => null,
-}));
-
 vi.mock("@/features/workspaces", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  // Stand in for the dormant activation surface so the dormant feeds page can be
-  // rendered without the workspace/paddle hook graph the real component pulls in.
-  WorkspaceActivationEmptyState: () => <div data-testid="workspace-activation-empty-state" />,
   useCurrentWorkspace: () => mockCurrentWorkspace.current,
 }));
 
@@ -343,9 +330,7 @@ const renderPage = () => {
     <QueryClientProvider client={queryClient}>
       <ChakraProvider value={system}>
         <MemoryRouter>
-          <PricingDialogContext.Provider value={{ onOpen: vi.fn() }}>
-            <UserFeeds />
-          </PricingDialogContext.Provider>
+          <UserFeeds />
         </MemoryRouter>
       </ChakraProvider>
     </QueryClientProvider>,
@@ -433,7 +418,6 @@ describe("UserFeeds - active empty workspace personal feed move", () => {
       id: "ws-1",
       slug: "workspace-one",
       name: "Workspace One",
-      subscription: { productKey: "tier2" },
     };
     mockUseUserFeedsReturn.mockReturnValue({
       data: { results: [], total: 0, feedsWithoutConnections: 0 },
@@ -467,18 +451,16 @@ describe("UserFeeds - active empty workspace personal feed move", () => {
       <QueryClientProvider client={queryClient}>
         <ChakraProvider value={system}>
           <MemoryRouter>
-            <PricingDialogContext.Provider value={{ onOpen: vi.fn() }}>
-              <FeedScopeProvider
-                value={{
-                  workspaceId: "ws-1",
-                  workspaceSlug: "workspace-one",
-                  maxFeeds: 70,
-                  redditConnection: null,
-                }}
-              >
-                <UserFeeds />
-              </FeedScopeProvider>
-            </PricingDialogContext.Provider>
+            <FeedScopeProvider
+              value={{
+                workspaceId: "ws-1",
+                workspaceSlug: "workspace-one",
+                maxFeeds: 70,
+                redditConnection: null,
+              }}
+            >
+              <UserFeeds />
+            </FeedScopeProvider>
           </MemoryRouter>
         </ChakraProvider>
       </QueryClientProvider>,
@@ -507,18 +489,16 @@ describe("UserFeeds - active empty workspace personal feed move", () => {
       <QueryClientProvider client={queryClient}>
         <ChakraProvider value={system}>
           <MemoryRouter>
-            <PricingDialogContext.Provider value={{ onOpen: vi.fn() }}>
-              <FeedScopeProvider
-                value={{
-                  workspaceId: "ws-1",
-                  workspaceSlug: "workspace-one",
-                  maxFeeds: 70,
-                  redditConnection: null,
-                }}
-              >
-                <UserFeeds />
-              </FeedScopeProvider>
-            </PricingDialogContext.Provider>
+            <FeedScopeProvider
+              value={{
+                workspaceId: "ws-1",
+                workspaceSlug: "workspace-one",
+                maxFeeds: 70,
+                redditConnection: null,
+              }}
+            >
+              <UserFeeds />
+            </FeedScopeProvider>
           </MemoryRouter>
         </ChakraProvider>
       </QueryClientProvider>,
@@ -623,18 +603,16 @@ describe("UserFeeds - active empty workspace personal feed move", () => {
       <QueryClientProvider client={queryClient}>
         <ChakraProvider value={system}>
           <MemoryRouter>
-            <PricingDialogContext.Provider value={{ onOpen: vi.fn() }}>
-              <FeedScopeProvider
-                value={{
-                  workspaceId: "ws-1",
-                  workspaceSlug: "workspace-one",
-                  maxFeeds: 70,
-                  redditConnection: null,
-                }}
-              >
-                <UserFeeds />
-              </FeedScopeProvider>
-            </PricingDialogContext.Provider>
+            <FeedScopeProvider
+              value={{
+                workspaceId: "ws-1",
+                workspaceSlug: "workspace-one",
+                maxFeeds: 70,
+                redditConnection: null,
+              }}
+            >
+              <UserFeeds />
+            </FeedScopeProvider>
           </MemoryRouter>
         </ChakraProvider>
       </QueryClientProvider>,
@@ -671,7 +649,6 @@ describe("UserFeeds - populated workspace personal feed move", () => {
       slug: "workspace-one",
       name: "Workspace One",
       myRole: "owner",
-      subscription: { productKey: "tier2" },
     };
     mockUnconfiguredFeedsReturn.mockReturnValue({
       data: undefined,
@@ -727,18 +704,16 @@ describe("UserFeeds - populated workspace personal feed move", () => {
       <QueryClientProvider client={queryClient}>
         <ChakraProvider value={system}>
           <MemoryRouter>
-            <PricingDialogContext.Provider value={{ onOpen: vi.fn() }}>
-              <FeedScopeProvider
-                value={{
-                  workspaceId: "ws-1",
-                  workspaceSlug: "workspace-one",
-                  maxFeeds,
-                  redditConnection: null,
-                }}
-              >
-                <UserFeeds />
-              </FeedScopeProvider>
-            </PricingDialogContext.Provider>
+            <FeedScopeProvider
+              value={{
+                workspaceId: "ws-1",
+                workspaceSlug: "workspace-one",
+                maxFeeds,
+                redditConnection: null,
+              }}
+            >
+              <UserFeeds />
+            </FeedScopeProvider>
           </MemoryRouter>
         </ChakraProvider>
       </QueryClientProvider>,
@@ -819,10 +794,6 @@ describe("UserFeeds - populated workspace personal feed move", () => {
         name: "Move personal feeds — workspace full",
       }),
     ).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByRole("menuitem", { name: "Manage feed capacity" })).toHaveAttribute(
-      "href",
-      "/workspaces/workspace-one/settings/billing",
-    );
   });
 });
 
@@ -1068,9 +1039,7 @@ describe("UserFeeds - Non-discovery mode", () => {
       <QueryClientProvider client={queryClient}>
         <ChakraProvider value={system}>
           <MemoryRouter>
-            <PricingDialogContext.Provider value={{ onOpen: vi.fn() }}>
-              <UserFeeds />
-            </PricingDialogContext.Provider>
+            <UserFeeds />
           </MemoryRouter>
         </ChakraProvider>
       </QueryClientProvider>,
@@ -1096,9 +1065,7 @@ describe("UserFeeds - Non-discovery mode", () => {
       <QueryClientProvider client={queryClient}>
         <ChakraProvider value={system}>
           <MemoryRouter>
-            <PricingDialogContext.Provider value={{ onOpen: vi.fn() }}>
-              <UserFeeds />
-            </PricingDialogContext.Provider>
+            <UserFeeds />
           </MemoryRouter>
         </ChakraProvider>
       </QueryClientProvider>
@@ -1444,185 +1411,12 @@ describe("UserFeeds - feed table or discovery", () => {
   });
 });
 
-describe("UserFeeds - Dormant workspace activation", () => {
-  const tier2 = { productKey: "tier2" } as const;
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockUnconfiguredFeedsReturn.mockReturnValue({
-      data: undefined,
-      refetch: vi.fn(),
-    });
-    mockCurrentWorkspace.current = {
-      id: "ws-1",
-      slug: "ws-1",
-      name: "Workspace One",
-    };
-  });
-
-  afterEach(() => {
-    mockCurrentWorkspace.current = undefined;
-  });
-
-  // Stands in for the convert dialog confirming a move: flips the just-converted
-  // context flag when `marked` is true so the feeds page shows the success banner.
-  const ConversionMarker = ({ marked }: { marked: boolean }) => {
-    const { markConverted } = useJustConvertedWorkspace();
-
-    useEffect(() => {
-      if (marked) {
-        markConverted();
-      }
-    }, [marked, markConverted]);
-
-    return null;
-  };
-
-  const renderDormant = (dormant: boolean, marked = false) => {
-    const queryClient = new QueryClient({
-      defaultOptions: {
-        queries: { retry: false },
-        mutations: { retry: false },
-      },
-    });
-
-    const tree = (isDormant: boolean, isMarked: boolean) => (
-      <QueryClientProvider client={queryClient}>
-        <ChakraProvider value={system}>
-          <MemoryRouter>
-            <PricingDialogContext.Provider value={{ onOpen: vi.fn() }}>
-              <FeedScopeProvider
-                value={{
-                  workspaceId: "ws-1",
-                  workspaceSlug: "ws-1",
-                  workspaceDormant: isDormant,
-                }}
-              >
-                <JustConvertedWorkspaceProvider>
-                  <ConversionMarker marked={isMarked} />
-                  <UserFeeds />
-                </JustConvertedWorkspaceProvider>
-              </FeedScopeProvider>
-            </PricingDialogContext.Provider>
-          </MemoryRouter>
-        </ChakraProvider>
-      </QueryClientProvider>
-    );
-
-    const result = render(tree(dormant, marked));
-
-    return {
-      ...result,
-      rerender: (isDormant: boolean, isMarked = marked) =>
-        result.rerender(tree(isDormant, isMarked)),
-    };
-  };
-
-  it("shows the table (not discovery) once feeds re-home as the workspace activates", () => {
-    // Dormant + empty: the activation pitch shows, NOT discovery. While dormant,
-    // an empty feed list must not start an add-first-feeds session, or it would
-    // outlive activation and suppress the table once converted feeds arrive.
-    mockUseUserFeedsReturn.mockReturnValue({
-      data: { results: [], total: 0, feedsWithoutConnections: 0 },
-    });
-    const { rerender } = renderDormant(true);
-
-    expect(screen.getByTestId("workspace-activation-empty-state")).toBeInTheDocument();
-
-    // Activation lands and the conversion re-homes a feed into the workspace.
-    mockCurrentWorkspace.current = {
-      ...mockCurrentWorkspace.current!,
-      subscription: tier2,
-    };
-    mockUseUserFeedsReturn.mockReturnValue({
-      data: { results: [{ id: "1" }], total: 1, feedsWithoutConnections: 0 },
-    });
-    rerender(false);
-
-    expect(screen.getByTestId("user-feeds-table")).toBeInTheDocument();
-    expect(screen.queryByTestId("workspace-activation-empty-state")).not.toBeInTheDocument();
-  });
-
-  it("shows the table even when dormancy clears a frame before the empty feed count refetches", () => {
-    // Reproduces the activation race: the workspace subscription lands (dormancy
-    // clears) one render BEFORE the feed summary refetches off its stale total: 0.
-    // In that window total === 0 && !dormant, which would start an add-first-feeds
-    // session and latch discovery open over the re-homed feeds. Clearing the session
-    // on activation must win so the table appears once the real count arrives.
-    mockUseUserFeedsReturn.mockReturnValue({
-      data: { results: [], total: 0, feedsWithoutConnections: 0 },
-    });
-    const { rerender } = renderDormant(true);
-
-    expect(screen.getByTestId("workspace-activation-empty-state")).toBeInTheDocument();
-
-    // Frame 1: subscription appears (dormant -> false) but the summary still reads 0.
-    mockCurrentWorkspace.current = {
-      ...mockCurrentWorkspace.current!,
-      subscription: tier2,
-    };
-    rerender(false);
-
-    // Frame 2: the summary refetch lands with the re-homed feed.
-    mockUseUserFeedsReturn.mockReturnValue({
-      data: { results: [{ id: "1" }], total: 1, feedsWithoutConnections: 0 },
-    });
-    rerender(false);
-
-    expect(screen.getByTestId("user-feeds-table")).toBeInTheDocument();
-    expect(screen.queryByTestId("workspace-activation-empty-state")).not.toBeInTheDocument();
-  });
-
-  it("confirms the move with a banner when a conversion just activated the workspace", () => {
-    // The convert dialog marks the workspace before activation; the feeds page then
-    // surfaces a one-time success banner so the owner knows the move worked and which
-    // scope they are viewing, instead of the pitch silently giving way to the table.
-    mockUseUserFeedsReturn.mockReturnValue({
-      data: { results: [], total: 0, feedsWithoutConnections: 0 },
-    });
-    const { rerender } = renderDormant(true, true);
-
-    expect(screen.queryByText(/your plan moved to this workspace/i)).not.toBeInTheDocument();
-
-    mockCurrentWorkspace.current = {
-      ...mockCurrentWorkspace.current!,
-      subscription: tier2,
-    };
-    mockUseUserFeedsReturn.mockReturnValue({
-      data: { results: [{ id: "1" }], total: 1, feedsWithoutConnections: 0 },
-    });
-    rerender(false);
-
-    expect(screen.getByText(/your plan moved to this workspace/i)).toBeInTheDocument();
-  });
-
-  it("does not show the move banner on a plain reload of an active workspace", () => {
-    // No conversion marker set: an already-active workspace rendering its table must
-    // not show the move confirmation.
-    mockCurrentWorkspace.current = {
-      id: "ws-1",
-      slug: "ws-1",
-      name: "Workspace One",
-      subscription: tier2,
-    };
-    mockUseUserFeedsReturn.mockReturnValue({
-      data: { results: [{ id: "1" }], total: 1, feedsWithoutConnections: 0 },
-    });
-    renderDormant(false);
-
-    expect(screen.getByTestId("user-feeds-table")).toBeInTheDocument();
-    expect(screen.queryByText(/your plan moved to this workspace/i)).not.toBeInTheDocument();
-  });
-});
-
 describe("UserFeeds - scope-aware feed limit", () => {
   // Regression: in workspace scope the feed-discovery "at limit" gate must key on
   // the WORKSPACE limit (maxFeeds), not the owner's personal maxUserFeeds. The
   // personal mock is 25; a workspace with maxFeeds 70 and 30 feeds has headroom,
   // but the old code compared 30 >= 25 (personal) and reported at-limit, showing
   // "Limit reached" throughout discovery despite 40 free slots.
-  const tier2 = { productKey: "tier2" } as const;
-
   beforeEach(() => {
     vi.clearAllMocks();
     mockUnconfiguredFeedsReturn.mockReturnValue({
@@ -1640,7 +1434,6 @@ describe("UserFeeds - scope-aware feed limit", () => {
       id: "ws-1",
       slug: "ws-1",
       name: "Workspace One",
-      subscription: tier2,
     };
     const queryClient = new QueryClient({
       defaultOptions: {
@@ -1653,11 +1446,9 @@ describe("UserFeeds - scope-aware feed limit", () => {
       <QueryClientProvider client={queryClient}>
         <ChakraProvider value={system}>
           <MemoryRouter>
-            <PricingDialogContext.Provider value={{ onOpen: vi.fn() }}>
-              <FeedScopeProvider value={{ workspaceId: "ws-1", workspaceSlug: "ws-1", maxFeeds }}>
-                <UserFeeds />
-              </FeedScopeProvider>
-            </PricingDialogContext.Provider>
+            <FeedScopeProvider value={{ workspaceId: "ws-1", workspaceSlug: "ws-1", maxFeeds }}>
+              <UserFeeds />
+            </FeedScopeProvider>
           </MemoryRouter>
         </ChakraProvider>
       </QueryClientProvider>,
@@ -1747,8 +1538,6 @@ describe("UserFeeds - scope-aware feed limit", () => {
 });
 
 describe("UserFeeds - bulk retry recovery presentation", () => {
-  const tier2 = { productKey: "tier2" } as const;
-
   beforeEach(() => {
     vi.clearAllMocks();
     mockUnconfiguredFeedsReturn.mockReturnValue({
@@ -1773,7 +1562,6 @@ describe("UserFeeds - bulk retry recovery presentation", () => {
       id: "ws-1",
       slug: "ws-1",
       name: "Workspace One",
-      subscription: tier2,
     };
     const queryClient = new QueryClient({
       defaultOptions: {
@@ -1786,20 +1574,8 @@ describe("UserFeeds - bulk retry recovery presentation", () => {
       <QueryClientProvider client={queryClient}>
         <ChakraProvider value={system}>
           <MemoryRouter>
-            <PricingDialogContext.Provider value={{ onOpen: vi.fn() }}>
-              {statusFiltersContext ? (
-                <UserFeedStatusFilterContext.Provider value={statusFiltersContext}>
-                  <FeedScopeProvider
-                    value={{
-                      workspaceId: "ws-1",
-                      workspaceSlug: "ws-1",
-                      maxFeeds: 70,
-                    }}
-                  >
-                    <UserFeeds />
-                  </FeedScopeProvider>
-                </UserFeedStatusFilterContext.Provider>
-              ) : (
+            {statusFiltersContext ? (
+              <UserFeedStatusFilterContext.Provider value={statusFiltersContext}>
                 <FeedScopeProvider
                   value={{
                     workspaceId: "ws-1",
@@ -1809,8 +1585,18 @@ describe("UserFeeds - bulk retry recovery presentation", () => {
                 >
                   <UserFeeds />
                 </FeedScopeProvider>
-              )}
-            </PricingDialogContext.Provider>
+              </UserFeedStatusFilterContext.Provider>
+            ) : (
+              <FeedScopeProvider
+                value={{
+                  workspaceId: "ws-1",
+                  workspaceSlug: "ws-1",
+                  maxFeeds: 70,
+                }}
+              >
+                <UserFeeds />
+              </FeedScopeProvider>
+            )}
           </MemoryRouter>
         </ChakraProvider>
       </QueryClientProvider>,
@@ -1871,17 +1657,15 @@ describe("UserFeeds - bulk retry recovery presentation", () => {
       <QueryClientProvider client={new QueryClient()}>
         <ChakraProvider value={system}>
           <MemoryRouter>
-            <PricingDialogContext.Provider value={{ onOpen: vi.fn() }}>
-              <FeedScopeProvider
-                value={{
-                  workspaceId: "ws-1",
-                  workspaceSlug: "ws-1",
-                  maxFeeds: 70,
-                }}
-              >
-                <UserFeeds />
-              </FeedScopeProvider>
-            </PricingDialogContext.Provider>
+            <FeedScopeProvider
+              value={{
+                workspaceId: "ws-1",
+                workspaceSlug: "ws-1",
+                maxFeeds: 70,
+              }}
+            >
+              <UserFeeds />
+            </FeedScopeProvider>
           </MemoryRouter>
         </ChakraProvider>
       </QueryClientProvider>,

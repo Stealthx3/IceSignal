@@ -7,17 +7,12 @@ import { system } from "@/utils/theme";
 import { UserFeedDisabledAlert } from "./index";
 import { UserFeedDisabledCode } from "../../types";
 
-const { mockUserFeed, mockFeedScope } = vi.hoisted(() => ({
+const { mockUserFeed } = vi.hoisted(() => ({
   mockUserFeed: vi.fn(),
-  mockFeedScope: vi.fn(),
 }));
 
 vi.mock("../../contexts/UserFeedContext", () => ({
   useUserFeedContext: () => ({ userFeed: mockUserFeed() }),
-}));
-
-vi.mock("../../contexts/FeedScopeContext", () => ({
-  useFeedScope: () => mockFeedScope(),
 }));
 
 vi.mock("../../hooks", async () => ({
@@ -51,24 +46,8 @@ const renderComponent = () =>
   );
 
 describe("UserFeedDisabledAlert", () => {
-  // A dormant workspace (feed limit 0) rejects every re-enable, so the retry
-  // button would be a guaranteed dead end; the subscription requirement is
-  // explained instead.
-  it("replaces the re-enable button with the subscription explanation in a dormant workspace", () => {
+  it("shows the re-enable button for a workspace feed", () => {
     mockUserFeed.mockReturnValue({ ...baseUserFeed, isWorkspaceFeed: true });
-    mockFeedScope.mockReturnValue({ workspaceDormant: true });
-
-    renderComponent();
-
-    expect(screen.queryByRole("button", { name: /Attempt to re-enable/ })).not.toBeInTheDocument();
-    expect(
-      screen.getByText(/can't be re-enabled because the workspace is not subscribed/),
-    ).toBeInTheDocument();
-  });
-
-  it("shows the re-enable button for a workspace feed when the workspace is subscribed", () => {
-    mockUserFeed.mockReturnValue({ ...baseUserFeed, isWorkspaceFeed: true });
-    mockFeedScope.mockReturnValue({ workspaceDormant: false });
 
     renderComponent();
 
@@ -77,7 +56,6 @@ describe("UserFeedDisabledAlert", () => {
 
   it("shows the re-enable button for a personal feed", () => {
     mockUserFeed.mockReturnValue({ ...baseUserFeed, isWorkspaceFeed: false });
-    mockFeedScope.mockReturnValue({});
 
     renderComponent();
 
@@ -89,7 +67,6 @@ describe("UserFeedDisabledAlert", () => {
       ...baseUserFeed,
       disabledCode: UserFeedDisabledCode.FeedTooLarge,
     });
-    mockFeedScope.mockReturnValue({});
 
     renderComponent();
 
@@ -105,7 +82,6 @@ describe("UserFeedDisabledAlert", () => {
         isWorkspaceFeed,
         disabledCode: UserFeedDisabledCode.ExceededFeedLimit,
       });
-      mockFeedScope.mockReturnValue({ workspaceDormant: false });
 
       renderComponent();
 

@@ -50,10 +50,7 @@ export enum ApiErrorCode {
   INVALID_FILTERS_REGEX = "INVALID_FILTERS_REGEX",
   FEED_INVALID_SSL_CERT = "FEED_INVALID_SSL_CERT",
   ADD_FEED_WITH_SOURCE_FEED_NOT_FOUND = "ADD_FEED_WITH_SOURCE_FEED_NOT_FOUND",
-  TRANSACTION_BALANCE_TOO_LOW = "TRANSACTION_BALANCE_TOO_LOW",
-  SUBSCRIPTION_ABOUT_TO_RENEW = "SUBSCRIPTION_ABOUT_TO_RENEW",
   USER_REFRESH_RATE_NOT_ALLOWED = "USER_REFRESH_RATE_NOT_ALLOWED",
-  ADDRESS_LOCATION_NOT_ALLOWED = "ADDRESS_LOCATION_NOT_ALLOWED",
   EMAIL_VERIFICATION_INVALID_CODE = "EMAIL_VERIFICATION_INVALID_CODE",
   EMAIL_VERIFICATION_EXPIRED = "EMAIL_VERIFICATION_EXPIRED",
   EMAIL_VERIFICATION_TOO_MANY_ATTEMPTS = "EMAIL_VERIFICATION_TOO_MANY_ATTEMPTS",
@@ -66,8 +63,6 @@ export enum ApiErrorCode {
   EMAIL_ALREADY_IN_USE = "EMAIL_ALREADY_IN_USE",
   EMAIL_NOT_VERIFIED = "EMAIL_NOT_VERIFIED",
   WORKSPACE_NOT_FOUND = "WORKSPACE_NOT_FOUND",
-  WORKSPACE_NOT_SUBSCRIBED = "WORKSPACE_NOT_SUBSCRIBED",
-  WORKSPACE_NEVER_ACTIVATED_EXISTS = "WORKSPACE_NEVER_ACTIVATED_EXISTS",
   WORKSPACE_INSUFFICIENT_ROLE = "WORKSPACE_INSUFFICIENT_ROLE",
   WORKSPACE_SLUG_TAKEN = "WORKSPACE_SLUG_TAKEN",
   WORKSPACE_SLUG_RESERVED = "WORKSPACE_SLUG_RESERVED",
@@ -83,9 +78,6 @@ export enum ApiErrorCode {
   CANNOT_REMOVE_LAST_OWNER = "CANNOT_REMOVE_LAST_OWNER",
   BULK_RETRY_TOO_SOON = "BULK_RETRY_TOO_SOON",
   WORKSPACE_TRANSFER_TARGET_INVALID = "WORKSPACE_TRANSFER_TARGET_INVALID",
-  SUBSCRIPTION_ALREADY_CANCELLED = "SUBSCRIPTION_ALREADY_CANCELLED",
-  WORKSPACE_BILLING_NOT_CONFIGURED = "WORKSPACE_BILLING_NOT_CONFIGURED",
-  WORKSPACE_INVALID_TIER = "WORKSPACE_INVALID_TIER",
   WORKSPACE_HAS_ACTIVE_SUBSCRIPTION = "WORKSPACE_HAS_ACTIVE_SUBSCRIPTION",
   WORKSPACE_PERSONAL_FEED_MOVE_CAPACITY_CHANGED = "WORKSPACE_PERSONAL_FEED_MOVE_CAPACITY_CHANGED",
   WORKSPACE_PERSONAL_FEED_MOVE_FEED_MISSING = "WORKSPACE_PERSONAL_FEED_MOVE_FEED_MISSING",
@@ -173,13 +165,7 @@ const ERROR_CODE_MESSAGES: Record<ApiErrorCode, string> = {
   FEED_INVALID_SSL_CERT: t("common.apiErrors.feedInvalidSslCertificate"),
   ADD_FEED_WITH_SOURCE_FEED_NOT_FOUND:
     "Source feed to copy settings from was not found. Ensure the source feed exists and you have permission to view it.",
-  TRANSACTION_BALANCE_TOO_LOW:
-    "A minimum of $0.70 USD is required for a transaction whose total (including prorated credit for time remaining on the current tier) is greater than $0.00. Try again by either increasing your tier or waiting until the end of your billing period.",
-  SUBSCRIPTION_ABOUT_TO_RENEW:
-    "Cannot update subscription when renewal is within the next 30 minutes. Try again later.",
   USER_REFRESH_RATE_NOT_ALLOWED: "Refresh rate is not allowed.",
-  ADDRESS_LOCATION_NOT_ALLOWED:
-    "Your location is not supported for billing. This may be due to regional restrictions. If you believe this is an error, please contact support@monitorss.xyz.",
   EMAIL_VERIFICATION_INVALID_CODE:
     "Invalid or incorrect verification code. Please try again.",
   EMAIL_VERIFICATION_EXPIRED:
@@ -191,7 +177,7 @@ const ERROR_CODE_MESSAGES: Record<ApiErrorCode, string> = {
   EMAIL_VERIFICATION_TOO_MANY_TARGETS:
     "Too many different email addresses have been tried recently. Please wait before trying another address.",
   EMAIL_VERIFICATION_UNAVAILABLE:
-    "Email verification is currently unavailable. Please try again later.",
+    "Email isn't set up on this instance yet. Ask its administrator.",
   EMAIL_VERIFICATION_REVERT_SUPERSEDED:
     "This revert link no longer applies because the verified email has since been changed again. Sign in to review your account, and contact support if you did not make that change.",
   TOO_MANY_REQUESTS: "Too many requests. Please wait a moment and try again.",
@@ -201,10 +187,6 @@ const ERROR_CODE_MESSAGES: Record<ApiErrorCode, string> = {
   EMAIL_NOT_VERIFIED: "A verified email is required to perform this action.",
   WORKSPACE_NOT_FOUND:
     "This workspace no longer exists, or you do not have access to it.",
-  WORKSPACE_NOT_SUBSCRIBED:
-    "This workspace doesn't have an active subscription, so feeds can't be added. Activate the workspace from its Billing page.",
-  WORKSPACE_NEVER_ACTIVATED_EXISTS:
-    "You already have a workspace that hasn't been activated. Activate or delete it before creating another workspace.",
   WORKSPACE_INSUFFICIENT_ROLE: "You do not have permission to do this.",
   WORKSPACE_SLUG_TAKEN: "This URL is already taken by another workspace.",
   WORKSPACE_SLUG_RESERVED: "This URL is reserved. Please choose another.",
@@ -232,14 +214,8 @@ const ERROR_CODE_MESSAGES: Record<ApiErrorCode, string> = {
     "A workspace must have at least one owner. Transfer ownership before removing this member.",
   WORKSPACE_TRANSFER_TARGET_INVALID:
     "Ownership can only be transferred to an existing admin member of this workspace.",
-  SUBSCRIPTION_ALREADY_CANCELLED:
-    "This subscription has already been cancelled. Try refreshing the page to see your current plan.",
-  WORKSPACE_BILLING_NOT_CONFIGURED:
-    "Billing is not available on this instance, so workspace subscriptions cannot be managed here.",
-  WORKSPACE_INVALID_TIER:
-    "This plan is not available for workspaces. Choose one of the workspace plans and try again.",
   WORKSPACE_HAS_ACTIVE_SUBSCRIPTION:
-    "Cancel this workspace's subscription on the billing page before deleting it.",
+    "This workspace still has a subscription record. Ask the administrator of this instance.",
   WORKSPACE_PERSONAL_FEED_MOVE_CAPACITY_CHANGED:
     "The workspace's available capacity changed. No feeds were moved. Review the updated capacity and try again.",
   WORKSPACE_PERSONAL_FEED_MOVE_FEED_MISSING:
@@ -251,7 +227,7 @@ const ERROR_CODE_MESSAGES: Record<ApiErrorCode, string> = {
   ACCOUNT_DELETE_SOLE_WORKSPACE_OWNER:
     "You are the only owner of one or more workspaces. Transfer ownership or delete those workspaces before deleting your account.",
   ACCOUNT_DELETE_ACTIVE_SUBSCRIPTION:
-    "Cancel your subscription before deleting your account. Once it is cancelled, you can delete your account.",
+    "This account still has a subscription record. Ask the administrator of this instance.",
 };
 
 export const getStandardErrorCodeMessage = (code: ApiErrorCode) => {

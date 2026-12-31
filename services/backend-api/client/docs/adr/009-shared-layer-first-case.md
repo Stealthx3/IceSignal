@@ -1,6 +1,6 @@
 # ADR-009 — Introduce `src/shared/` for the first cross-feature non-UI domain concern
 
-**Status:** Accepted
+**Status:** Accepted. The workspace capacity model it describes was removed with the billing screens in December 2026; the rule for `src/shared/` stays.
 **Date:** 2026-06-20
 **Scope:** `services/backend-api/client/src/` only.
 **Amends:** ADR-002 (activates the deferred "Optional Layer 2.5 — `shared/`").

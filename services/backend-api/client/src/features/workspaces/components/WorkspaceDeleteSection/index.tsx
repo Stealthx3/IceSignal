@@ -1,20 +1,12 @@
 import { useState } from "react";
-import { Box, Link as ChakraLink, Text } from "@chakra-ui/react";
-import { Link as RouterLink, useNavigate } from "react-router-dom";
+import { Box } from "@chakra-ui/react";
+import { useNavigate } from "react-router-dom";
 import { ConfirmModal, SettingsSection } from "@/components";
 import { DestructiveActionButton } from "@/components/DestructiveActionButton";
 import { pages } from "@/constants";
 import { ApiErrorCode, getStandardErrorCodeMessage } from "@/utils/getStandardErrorCodeMessage";
 import { useCurrentWorkspace } from "../../contexts";
 import { useDeleteWorkspace } from "../../hooks";
-import { WorkspaceSubscription } from "../../types";
-
-// Mirrors the backend's hasBlockingSubscription: a live subscription (any
-// status other than fully cancelled, and not yet scheduled to cancel) must be
-// cancelled before the workspace can be deleted. A subscription already
-// scheduled to cancel (cancellationDate set) no longer blocks.
-const hasBlockingSubscription = (subscription?: WorkspaceSubscription | null) =>
-  !!subscription && subscription.status !== "CANCELLED" && !subscription.cancellationDate;
 
 // Owner-only; hidden (not disabled) for admins, matching the rest of the app's
 // no-dead-UI posture.
@@ -27,8 +19,6 @@ export const WorkspaceDeleteSection = () => {
   if (!workspace || workspace.myRole !== "owner") {
     return null;
   }
-
-  const isBlockedBySubscription = hasBlockingSubscription(workspace.subscription);
 
   const onConfirm = async () => {
     await deleteWorkspace(workspace.slug);
@@ -48,21 +38,9 @@ export const WorkspaceDeleteSection = () => {
       description="Permanently delete this workspace and all of its feeds for every member. This cannot be undone."
     >
       <Box>
-        <DestructiveActionButton
-          onClick={() => setConfirmOpen(true)}
-          disabled={isBlockedBySubscription}
-        >
+        <DestructiveActionButton onClick={() => setConfirmOpen(true)}>
           Delete workspace
         </DestructiveActionButton>
-        {isBlockedBySubscription && (
-          <Text mt={2} fontSize="sm" color="fg.muted">
-            Cancel this workspace&apos;s subscription on the{" "}
-            <ChakraLink asChild color="text.link" textDecoration="underline">
-              <RouterLink to={pages.workspaceBilling(workspace.slug)}>billing page</RouterLink>
-            </ChakraLink>{" "}
-            before deleting it.
-          </Text>
-        )}
       </Box>
       <ConfirmModal
         open={confirmOpen}

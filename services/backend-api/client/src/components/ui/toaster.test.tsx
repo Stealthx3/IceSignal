@@ -17,7 +17,7 @@ describe("Toaster", () => {
   it("renders a dismissable close button on an error toast and removes it on click", async () => {
     renderToaster();
 
-    notifyError("Something went wrong.", "This subscription has already been cancelled.");
+    notifyError("Something went wrong.", "This feed has already been removed.");
 
     const toast = await screen.findByText("Something went wrong.");
     const toastRoot = toast.closest("[data-scope='toast'][data-part='root']") as HTMLElement;

@@ -13,11 +13,6 @@ const h = vi.hoisted(() => ({
   confirm: vi.fn(),
   navigate: vi.fn(),
   createError: { current: null as null | { message: string; errorCode?: string } },
-  paddleConfigured: { current: true },
-}));
-
-vi.mock("@/features/subscriptionProducts", () => ({
-  usePaddleContext: () => ({ isConfigured: h.paddleConfigured.current }),
 }));
 
 vi.mock("@/features/discordUser", () => ({
@@ -82,32 +77,13 @@ describe("CreateWorkspaceDialog", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     h.createError.current = null;
-    h.paddleConfigured.current = true;
   });
 
-  it("discloses that creating is free but feeds need a plan before email verification", () => {
-    mockUnverified();
-
-    renderDialog();
-
-    expect(screen.getByText(/creating one is free/i)).toBeInTheDocument();
-    expect(screen.getByText(/adding feeds needs a separate workspace plan/i)).toBeInTheDocument();
-  });
-
-  it("keeps the disclosure visible, with the full reassurance, on the create form step", () => {
-    mockVerified();
-
-    renderDialog();
-
-    expect(screen.getByText(/creating one is free/i)).toBeInTheDocument();
-    expect(
-      screen.getByText(/your personal feeds stay free and aren't affected/i),
-    ).toBeInTheDocument();
-  });
-
-  it("shows only the value explainer when billing is not configured", () => {
-    h.paddleConfigured.current = false;
-    mockVerified();
+  it.each([
+    ["before", mockUnverified],
+    ["after", mockVerified],
+  ])("says what a workspace is, without plans, %s email verification", (_when, mockUser) => {
+    mockUser();
 
     renderDialog();
 
@@ -271,20 +247,6 @@ describe("CreateWorkspaceDialog", () => {
 
     expect(screen.getByText("Failed to create workspace")).toBeInTheDocument();
     expect(screen.getByText(/database isn't set up for workspaces yet/i)).toBeInTheDocument();
-  });
-
-  it("explains the never-activated workspace cap when creation is rejected for it", () => {
-    mockVerified();
-    h.createError.current = {
-      message: "raw server detail",
-      errorCode: "WORKSPACE_NEVER_ACTIVATED_EXISTS",
-    };
-
-    renderDialog();
-
-    expect(screen.getByText("Failed to create workspace")).toBeInTheDocument();
-    expect(screen.getByText(/hasn't been activated/i)).toBeInTheDocument();
-    expect(screen.queryByText(/raw server detail/i)).not.toBeInTheDocument();
   });
 
   it("does not duplicate a slug-taken failure as a generic alert (shown on the field instead)", () => {
