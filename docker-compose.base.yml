@@ -248,8 +248,10 @@ services:
       target: build
     restart: on-failure:10
     depends_on:
-      - mongo
-      - rabbitmq-broker
+      mongo:
+        condition: service_started
+      rabbitmq-broker:
+        condition: service_healthy
     environment:
       - BACKEND_API_USER_FEEDS_API_HOST=${BACKEND_API_USER_FEEDS_API_HOST:-----IRRELEVANT----}
       - BACKEND_API_USER_FEEDS_API_KEY=${BACKEND_API_USER_FEEDS_API_KEY:-----IRRELEVANT----}
