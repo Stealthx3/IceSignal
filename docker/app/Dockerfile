@@ -20,10 +20,7 @@ FROM ${NODE_IMAGE} AS services-build
 ENV NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt
 WORKDIR /usr/src/app
 
-# feed-requests' .npmrc points the optional @synzen scope at GitHub Packages;
-# with no NPM_TOKEN that optional package is skipped, as in its own Dockerfile.
-COPY package.json package-lock.json ./
-COPY services/feed-requests/.npmrc ./.npmrc
+COPY package.json package-lock.json .npmrc ./
 COPY packages ./packages
 COPY services/backend-api/package.json ./services/backend-api/
 COPY services/bot-presence/package.json ./services/bot-presence/
@@ -66,7 +63,6 @@ RUN npm prune --omit=dev --ignore-scripts --no-audit --no-fund \
 # --- Control panel: not a workspace, keeps its own lockfile --------------------
 FROM ${NODE_IMAGE} AS client-build
 WORKDIR /usr/src/app
-COPY services/backend-api/.npmrc ./
 COPY services/backend-api/client/package*.json ./client/
 RUN cd client && npm install --no-audit --no-fund
 COPY services/backend-api/client ./client
