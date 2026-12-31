@@ -30,6 +30,7 @@ export enum ApiErrorCode {
   FEED_MISSING_CHANNEL = "FEED_MISSING_CHANNEL",
   FEED_USER_MISSING_MANAGE_GUILD = "FEED_USER_MISSING_MANAGE_GUILD",
   FEED_LIMIT_REACHED = "FEED_LIMIT_REACHED",
+  FEED_CHANGED_HANDS = "FEED_CHANGED_HANDS",
   FEED_NOT_FOUND = "FEED_NOT_FOUND",
   USER_FEED_NOT_FOUND = "USER_FEED_NOT_FOUND",
   USER_FEEDS_NOT_FOUND = "USER_FEEDS_NOT_FOUND",
@@ -153,6 +154,8 @@ export const API_ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   FEED_USER_MISSING_MANAGE_GUILD:
     "You do not have permission to manage this server",
   FEED_LIMIT_REACHED: "Feed limit reached",
+  FEED_CHANGED_HANDS:
+    "This feed was moved or transferred in the meantime. Reload the page and try again.",
   BANNED_FEED: "Feed is banned",
   DISCORD_CHANNEL_NOT_OWNED_BY_GUILD:
     "Channel is not owned by the current guild",

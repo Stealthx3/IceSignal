@@ -53,6 +53,7 @@ import {
   FeedLimitExceededError,
   PersonalFeedMoveCapacityExceededError,
   PersonalFeedMoveFeedMissingError,
+  FeedLimitScopeChangedError,
   PersonalFeedMoveOwnershipChangedError,
   PersonalFeedMoveInvalidSelectionError,
   PersonalFeedMoveWorkspaceNotFoundError,
@@ -83,6 +84,8 @@ import {
   FeedConnectionsSchema,
   type DiscordChannelConnectionDoc,
 } from "./feed-connection.schemas";
+import { supportsTransactions } from "../../infra/mongo-transactions";
+import { KeyedQueue } from "../../shared/utils/keyed-queue";
 import { BaseMongooseRepository } from "./base.mongoose.repository";
 
 // Personal limits have no document of their own to lock the way a workspace
@@ -300,6 +303,8 @@ export class UserFeedMongooseRepository
   implements IUserFeedRepository
 {
   private model: Model<UserFeedDoc>;
+  // Stands in for the locks on a MongoDB without transactions.
+  private readonly feedLimitQueue = new KeyedQueue();
 
   constructor(connection: Connection) {
     super();
@@ -674,24 +679,23 @@ export class UserFeedMongooseRepository
   // withFeedLimitLock, or two adds can both see the last free slot.
   private async assertCanAddFeed(
     limit: FeedLimitScope,
-    session: ClientSession,
+    session?: ClientSession,
   ): Promise<void> {
     const feedCount = await this.model
-      .countDocuments(
-        limit.scope === "workspace"
-          ? { workspaceId: this.stringToObjectId(limit.workspaceId) }
-          : {
-              $and: [
-                this.getOwnershipFilter(limit.discordUserId),
-                { workspaceId: null },
-              ],
-            },
-      )
-      .session(session);
+      .countDocuments(this.getLimitScopeFilter(limit))
+      .session(session ?? null);
 
     if (feedCount >= limit.maxFeeds) {
-      throw new FeedLimitExceededError(limit.maxFeeds, feedCount);
+      throw new FeedLimitExceededError(limit, feedCount);
     }
+  }
+
+  // The feeds that use a place of this limit. A co-managed feed uses its
+  // owner's place, never a co-manager's.
+  private getLimitScopeFilter(limit: FeedLimitLockScope) {
+    return limit.scope === "workspace"
+      ? { workspaceId: this.stringToObjectId(limit.workspaceId) }
+      : { "user.discordUserId": limit.discordUserId, workspaceId: null };
   }
 
   async enableWithLimitEnforcement(
@@ -704,12 +708,16 @@ export class UserFeedMongooseRepository
     return this.withFeedLimitLock([limit], async (session) => {
       const current = await this.model
         .findById(_id)
-        .select("title disabledCode")
-        .session(session)
+        .select("title disabledCode workspaceId user.discordUserId")
+        .session(session ?? null)
         .lean();
 
       if (!current) {
         return null;
+      }
+
+      if (!this.isInLimitScope(current, limit)) {
+        throw new FeedLimitScopeChangedError();
       }
 
       // Another request may have turned the feed on since the caller read it.
@@ -717,19 +725,22 @@ export class UserFeedMongooseRepository
         const feedCount = await this.countFeedsInUse(limit, session);
 
         if (feedCount >= limit.maxFeeds) {
-          throw new FeedLimitExceededError(limit.maxFeeds, feedCount, [
-            current.title,
-          ]);
+          throw new FeedLimitExceededError(limit, feedCount, [current.title]);
         }
       }
 
       const doc = await this.model
-        .findOneAndUpdate({ _id }, update, { new: true, session })
+        .findOneAndUpdate({ _id, ...this.getLimitScopeFilter(limit) }, update, {
+          new: true,
+          session,
+        })
         .lean();
 
-      return doc
-        ? this.toEntity(doc as UserFeedDoc & { _id: Types.ObjectId })
-        : null;
+      if (!doc) {
+        throw new FeedLimitScopeChangedError();
+      }
+
+      return this.toEntity(doc as UserFeedDoc & { _id: Types.ObjectId });
     });
   }
 
@@ -748,18 +759,13 @@ export class UserFeedMongooseRepository
           disabledCode: { $in: DISABLED_CODES_FOR_EXCEEDED_FEED_LIMITS },
         })
         .select("title workspaceId user.discordUserId")
-        .session(session)
+        .session(session ?? null)
         .lean();
       const feedsByLimit = limits.map((limit) => ({
         limit,
         // A feed that moved out of these scopes since the caller read it
         // matches none of them and stays off.
-        feeds: candidates.filter((feed) =>
-          limit.scope === "workspace"
-            ? feed.workspaceId?.toString() === limit.workspaceId
-            : !feed.workspaceId &&
-              feed.user.discordUserId === limit.discordUserId,
-        ),
+        feeds: candidates.filter((feed) => this.isInLimitScope(feed, limit)),
       }));
       const feeds = feedsByLimit.flatMap((group) => group.feeds);
 
@@ -772,7 +778,7 @@ export class UserFeedMongooseRepository
 
         if (feedCount + feedsOfLimit.length > limit.maxFeeds) {
           throw new FeedLimitExceededError(
-            limit.maxFeeds,
+            limit,
             feedCount,
             feeds.map((feed) => feed.title),
           );
@@ -789,6 +795,18 @@ export class UserFeedMongooseRepository
     });
   }
 
+  private isInLimitScope(
+    feed: {
+      workspaceId?: Types.ObjectId | null;
+      user: { discordUserId: string };
+    },
+    limit: FeedLimitScope,
+  ): boolean {
+    return limit.scope === "workspace"
+      ? feed.workspaceId?.toString() === limit.workspaceId
+      : !feed.workspaceId && feed.user.discordUserId === limit.discordUserId;
+  }
+
   private isWithoutFeedSlot(disabledCode?: string | null): boolean {
     return DISABLED_CODES_FOR_EXCEEDED_FEED_LIMITS.some(
       (code) => code === disabledCode,
@@ -797,20 +815,15 @@ export class UserFeedMongooseRepository
 
   private countFeedsInUse(
     limit: FeedLimitScope,
-    session: ClientSession,
+    session?: ClientSession,
   ): Promise<number> {
     return this.model
       .countDocuments({
-        ...(limit.scope === "workspace"
-          ? { workspaceId: this.stringToObjectId(limit.workspaceId) }
-          : {
-              "user.discordUserId": limit.discordUserId,
-              workspaceId: null,
-            }),
+        ...this.getLimitScopeFilter(limit),
         // Also matches feeds with no code.
         disabledCode: { $nin: DISABLED_CODES_FOR_EXCEEDED_FEED_LIMITS },
       })
-      .session(session)
+      .session(session ?? null)
       .exec();
   }
 
@@ -1308,10 +1321,11 @@ export class UserFeedMongooseRepository
 
   async countByOwnership(discordUserId: string): Promise<number> {
     // Personal feed count only — workspace feeds (workspaceId set) count against the
-    // workspace's limit, not the user's.
-    return this.model.countDocuments({
-      $and: [this.getOwnershipFilter(discordUserId), { workspaceId: null }],
-    });
+    // workspace's limit, not the user's, and co-managed feeds against their
+    // owner's.
+    return this.model.countDocuments(
+      this.getLimitScopeFilter({ scope: "personal", discordUserId }),
+    );
   }
 
   async countByWorkspace(workspaceId: string): Promise<number> {
@@ -1343,23 +1357,6 @@ export class UserFeedMongooseRepository
       { "shareManageOptions.invites.discordUserId": discordUserId },
       { $pull: { "shareManageOptions.invites": { discordUserId } } },
     );
-  }
-
-  async countByOwnershipExcludingDisabled(
-    discordUserId: string,
-    excludeDisabledCodes: UserFeedDisabledCode[],
-  ): Promise<number> {
-    return this.model.countDocuments({
-      "user.discordUserId": discordUserId,
-      // Personal count only — workspace feeds count against their workspace's
-      // limit, not the creator's.
-      workspaceId: null,
-      $or: [
-        { disabledCode: { $exists: false } },
-        { disabledCode: null },
-        { disabledCode: { $nin: excludeDisabledCodes } },
-      ],
-    });
   }
 
   async countByWorkspaceExcludingDisabled(
@@ -1647,10 +1644,10 @@ export class UserFeedMongooseRepository
           .countDocuments({
             workspaceId: this.stringToObjectId(input.workspaceId),
           })
-          .session(session);
+          .session(session ?? null);
         const docs = await this.model
           .find({ _id: { $in: objectIds } })
-          .session(session)
+          .session(session ?? null)
           .lean();
 
         if (docs.length !== input.feedIds.length) {
@@ -1772,7 +1769,7 @@ export class UserFeedMongooseRepository
 
   private withWorkspaceCapacityLock<T>(
     workspaceId: string,
-    operation: (session: ClientSession) => Promise<T>,
+    operation: (session?: ClientSession) => Promise<T>,
   ): Promise<T> {
     return this.withFeedLimitLock(
       [{ scope: "workspace", workspaceId }],
@@ -1780,12 +1777,23 @@ export class UserFeedMongooseRepository
     );
   }
 
-  // Runs the operation in a transaction that no other feed-limit transaction
-  // of the same scopes can overlap.
+  // Runs the operation so that no other feed-limit operation of the same scopes
+  // can overlap it: in a transaction, or in turn within this process on a
+  // MongoDB without transactions. There the operation gets no session.
   private async withFeedLimitLock<T>(
     scopes: FeedLimitLockScope[],
-    operation: (session: ClientSession) => Promise<T>,
+    operation: (session?: ClientSession) => Promise<T>,
   ): Promise<T> {
+    if (!(await supportsTransactions(this.model.db))) {
+      const keys = scopes.map((scope) =>
+        scope.scope === "workspace"
+          ? `workspace:${scope.workspaceId}`
+          : `personal:${scope.discordUserId}`,
+      );
+
+      return this.feedLimitQueue.run(keys, () => operation());
+    }
+
     const workspaceIds = new Set<string>();
     const personalLockIds = new Set<number>();
 
@@ -2922,7 +2930,6 @@ export class UserFeedMongooseRepository
     feedId: string,
     inviteIndex: number,
     updates: UpdateInviteRepoInput,
-    limit?: FeedLimitScope,
   ): Promise<void> {
     const setUpdates: Record<string, unknown> = {};
     const unsetUpdates: Record<string, unknown> = {};
@@ -2964,17 +2971,10 @@ export class UserFeedMongooseRepository
       return;
     }
 
-    const filter = { _id: this.stringToObjectId(feedId) };
-
-    if (!limit) {
-      await this.model.updateOne(filter, updateDoc);
-      return;
-    }
-
-    await this.withFeedLimitLock([limit], async (session) => {
-      await this.assertCanAddFeed(limit, session);
-      await this.model.updateOne(filter, updateDoc, { session });
-    });
+    await this.model.updateOne(
+      { _id: this.stringToObjectId(feedId) },
+      updateDoc,
+    );
   }
 
   async transferFeedOwnership(

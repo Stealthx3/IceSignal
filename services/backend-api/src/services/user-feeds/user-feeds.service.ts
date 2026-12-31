@@ -34,6 +34,7 @@ import {
   FeedParseException,
   FeedRequestException,
   FeedInvalidSslCertException,
+  FeedChangedHandsException,
   FeedLimitReachedException,
   WorkspaceNotSubscribedException,
   RefreshRateNotAllowedException,
@@ -67,7 +68,10 @@ import type {
   CreateUserFeedInput as CreateUserFeedRepoInput,
   WorkspaceFeedLimitEnforcementQuery,
 } from "../../repositories/interfaces/user-feed.types";
-import { FeedLimitExceededError } from "../../repositories/interfaces/user-feed.types";
+import {
+  FeedLimitExceededError,
+  FeedLimitScopeChangedError,
+} from "../../repositories/interfaces/user-feed.types";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import timezone from "dayjs/plugin/timezone";
@@ -310,20 +314,33 @@ export class UserFeedsService {
   }
 
   // Translates the repository's limit sentinel into the exception callers handle.
+  // The figures of a personal limit are for the feeds' owner only, not for a
+  // co-manager who acts on them.
   private async withFeedLimitErrors<T>(
     action: "add" | "enable",
+    actorDiscordUserId: string,
     operation: () => Promise<T>,
   ): Promise<T> {
     try {
       return await operation();
     } catch (err) {
       if (err instanceof FeedLimitExceededError) {
+        const { limit, feedCount, feedTitles } = err;
+        const maySeeUsage =
+          limit.scope === "workspace" ||
+          limit.discordUserId === actorDiscordUserId;
+
         throw new FeedLimitReachedException({
           action,
-          maxFeeds: err.maxFeeds,
-          feedCount: err.feedCount,
-          feedTitles: err.feedTitles,
+          usage: maySeeUsage
+            ? { maxFeeds: limit.maxFeeds, feedCount }
+            : undefined,
+          feedTitles,
         });
+      }
+
+      if (err instanceof FeedLimitScopeChangedError) {
+        throw new FeedChangedHandsException(err.message);
       }
 
       throw err;
@@ -333,8 +350,9 @@ export class UserFeedsService {
   private createWithFeedLimit(
     input: CreateUserFeedRepoInput,
     scope: FeedLimitScope,
+    actorDiscordUserId: string,
   ): Promise<IUserFeed> {
-    return this.withFeedLimitErrors("add", () =>
+    return this.withFeedLimitErrors("add", actorDiscordUserId, () =>
       this.deps.userFeedRepository.createWithLimitEnforcement(input, scope),
     );
   }
@@ -342,8 +360,9 @@ export class UserFeedsService {
   private cloneWithFeedLimit(
     input: CloneUserFeedInput,
     scope: FeedLimitScope,
+    actorDiscordUserId: string,
   ): Promise<IUserFeed> {
-    return this.withFeedLimitErrors("add", () =>
+    return this.withFeedLimitErrors("add", actorDiscordUserId, () =>
       this.deps.userFeedRepository.cloneWithLimitEnforcement(input, scope),
     );
   }
@@ -516,6 +535,7 @@ export class UserFeedsService {
         ownerDiscordUserId: discordUserId,
         maxFeeds,
       }),
+      discordUserId,
     );
 
     if (workspaceId) {
@@ -727,6 +747,7 @@ export class UserFeedsService {
         ownerDiscordUserId: sourceFeed.user.discordUserId,
         maxFeeds,
       }),
+      user.discordUserId,
     );
 
     await this.deps.feedCredentialsService.syncLookupKeys({
@@ -1418,7 +1439,7 @@ export class UserFeedsService {
 
     const slotLimit = enableLimit;
     const u = slotLimit
-      ? await this.withFeedLimitErrors("enable", () =>
+      ? await this.withFeedLimitErrors("enable", user.discordUserId, () =>
           this.deps.userFeedRepository.enableWithLimitEnforcement(
             id,
             useUpdateObject,
@@ -1517,54 +1538,22 @@ export class UserFeedsService {
       );
     }
 
-    // A successful request would re-enable the feed, so the scope must be
-    // within its feed limit first. Checked before fetching so a doomed retry
-    // does not consume the rate-limited manual attempt.
+    // No feed limit applies: a failed feed still holds its place. Checked before
+    // fetching so a doomed retry does not consume the rate-limited attempt.
     if (
+      feed.workspaceId &&
       feed.disabledCode &&
       MANUALLY_RETRYABLE_DISABLED_CODES.includes(feed.disabledCode)
     ) {
-      const { maxFeeds, dormant } =
+      const { dormant } =
         await this.deps.supportersService.resolveFeedBenefits(
           getFeedBenefitsScope(feed.workspaceId, feed.user.discordUserId),
         );
 
-      if (feed.workspaceId) {
-        if (dormant) {
-          throw new WorkspaceNotSubscribedException(
-            `Workspace ${feed.workspaceId} has no active subscription`,
-          );
-        }
-
-        const currentFeedCount =
-          await this.deps.userFeedRepository.countByWorkspaceExcludingDisabled(
-            feed.workspaceId,
-            DISABLED_CODES_FOR_EXCEEDED_FEED_LIMITS,
-          );
-
-        // The count includes this feed (failure codes still hold a limit
-        // slot), so only a scope strictly over its limit is blocked.
-        if (currentFeedCount > maxFeeds) {
-          throw new FeedLimitReachedException({
-            action: "enable",
-            maxFeeds,
-            feedCount: currentFeedCount,
-          });
-        }
-      } else {
-        const currentFeedCount =
-          await this.deps.userFeedRepository.countByOwnershipExcludingDisabled(
-            feed.user.discordUserId,
-            DISABLED_CODES_FOR_EXCEEDED_FEED_LIMITS,
-          );
-
-        if (currentFeedCount > maxFeeds) {
-          throw new FeedLimitReachedException({
-            action: "enable",
-            maxFeeds,
-            feedCount: currentFeedCount,
-          });
-        }
+      if (dormant) {
+        throw new WorkspaceNotSubscribedException(
+          `Workspace ${feed.workspaceId} has no active subscription`,
+        );
       }
     }
 
@@ -1627,14 +1616,26 @@ export class UserFeedsService {
       },
     };
 
-    if (canBeEnabled) {
-      updateDoc.$unset = { disabledCode: "" };
-    }
-
     await this.deps.userFeedRepository.findOneAndUpdate(
       { _id: new Types.ObjectId(feed.id) },
       updateDoc,
     );
+
+    if (canBeEnabled && feed.disabledCode) {
+      // Someone may have turned the feed off during the request. It then gave up
+      // its place, and only the feed limit check may give it one again.
+      const enabled = await this.deps.userFeedRepository.findOneAndUpdate(
+        {
+          _id: new Types.ObjectId(feed.id),
+          disabledCode: {
+            $nin: DISABLED_CODES_FOR_EXCEEDED_FEED_LIMITS,
+          },
+        },
+        { $unset: { disabledCode: "" } },
+      );
+
+      canBeEnabled = !!enabled;
+    }
 
     return {
       requestStatus: res.requestStatus,
@@ -1867,6 +1868,7 @@ export class UserFeedsService {
   // not all fit within the feed limit.
   async bulkEnable(
     feedIds: string[],
+    actorDiscordUserId: string,
   ): Promise<Array<{ id: string; enabled: boolean }>> {
     const scopes =
       await this.deps.userFeedRepository.findLimitScopesByFeedIds(feedIds);
@@ -1885,7 +1887,7 @@ export class UserFeedsService {
       }),
     );
     const enabledIds = new Set(
-      await this.withFeedLimitErrors("enable", () =>
+      await this.withFeedLimitErrors("enable", actorDiscordUserId, () =>
         this.deps.userFeedRepository.bulkEnableWithLimitEnforcement(
           feedIds,
           limits,

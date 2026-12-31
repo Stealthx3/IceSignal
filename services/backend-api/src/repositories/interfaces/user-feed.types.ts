@@ -530,12 +530,21 @@ export interface UserFeedForDelivery {
 // fit; the service rethrows it as FeedLimitReachedException.
 export class FeedLimitExceededError extends Error {
   constructor(
-    readonly maxFeeds: number,
+    readonly limit: FeedLimitScope,
     readonly feedCount: number,
     readonly feedTitles: string[] = [],
   ) {
     super("Feed limit exceeded");
     this.name = "FeedLimitExceededError";
+  }
+}
+
+// The feed moved to a workspace or to another owner after the caller read it, so
+// the limit the caller chose is no longer the one that applies.
+export class FeedLimitScopeChangedError extends Error {
+  constructor() {
+    super("Feed no longer belongs to the scope of this limit");
+    this.name = "FeedLimitScopeChangedError";
   }
 }
 
@@ -671,10 +680,6 @@ export interface IUserFeedRepository {
   // Removes the user from every feed's co-manage invites list, across all
   // feeds where they appear as an invitee. Used by account erasure.
   removeInvitesForUser(discordUserId: string): Promise<void>;
-  countByOwnershipExcludingDisabled(
-    discordUserId: string,
-    excludeDisabledCodes: UserFeedDisabledCode[],
-  ): Promise<number>;
   countByWorkspaceExcludingDisabled(
     workspaceId: string,
     excludeDisabledCodes: UserFeedDisabledCode[],
@@ -800,7 +805,6 @@ export interface IUserFeedRepository {
     feedId: string,
     inviteIndex: number,
     updates: UpdateInviteRepoInput,
-    limit?: FeedLimitScope,
   ): Promise<void>;
   transferFeedOwnership(
     feedId: string,

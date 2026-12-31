@@ -7,6 +7,10 @@ export const FEED_EXCEPTION_ERROR_CODES: ExceptionErrorCodes = {
     status: 400,
     code: ApiErrorCode.FEED_LIMIT_REACHED,
   },
+  FeedChangedHandsException: {
+    status: 409,
+    code: ApiErrorCode.FEED_CHANGED_HANDS,
+  },
   WorkspaceNotSubscribedException: {
     status: 400,
     code: ApiErrorCode.WORKSPACE_NOT_SUBSCRIBED,

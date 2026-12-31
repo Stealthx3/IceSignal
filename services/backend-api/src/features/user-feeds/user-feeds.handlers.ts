@@ -417,7 +417,10 @@ export async function updateUserFeedsHandler(
   }
 
   if (op === UpdateUserFeedsOp.BulkEnable) {
-    const results = await userFeedsService.bulkEnable(authorizedFeedIds);
+    const results = await userFeedsService.bulkEnable(
+      authorizedFeedIds,
+      discordUserId,
+    );
     return reply.status(200).send({ results });
   }
 
