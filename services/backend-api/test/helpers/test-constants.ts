@@ -4,8 +4,11 @@ export function getBaseUri(): string {
   return process.env.BACKEND_API_MONGODB_URI || DEFAULT_MONGODB_URI;
 }
 
-export function getTestDbUri(dbName: string): string {
-  const baseUri = getBaseUri();
+// A MongoDB without a replica set. Tests that need one skip when it is not set.
+export const STANDALONE_MONGODB_URI =
+  process.env.BACKEND_API_TEST_STANDALONE_MONGODB_URI;
+
+export function getTestDbUri(dbName: string, baseUri = getBaseUri()): string {
 
   // Handle both standard mongodb:// and mongodb+srv:// URIs
   try {

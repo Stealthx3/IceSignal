@@ -137,7 +137,7 @@ export interface UserFeedsHarness {
   createContext(options?: TestContextOptions): Promise<TestContext>;
 }
 
-export function createUserFeedsHarness(): UserFeedsHarness {
+export function createUserFeedsHarness(mongoUri?: string): UserFeedsHarness {
   let testContext: ServiceTestContext;
   let userFeedRepository: UserFeedMongooseRepository;
   let userRepository: UserMongooseRepository;
@@ -146,7 +146,7 @@ export function createUserFeedsHarness(): UserFeedsHarness {
 
   return {
     async setup() {
-      testContext = await createServiceTestContext();
+      testContext = await createServiceTestContext(mongoUri);
       userFeedRepository = new UserFeedMongooseRepository(
         testContext.connection,
       );

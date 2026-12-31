@@ -897,7 +897,10 @@ describe("UserFeedsService", { concurrency: true }, () => {
       await ctx.setDisabledCode(feed1.id, UserFeedDisabledCode.Manual);
       await ctx.setDisabledCode(feed2.id, UserFeedDisabledCode.Manual);
 
-      const result = await ctx.service.bulkEnable([feed1.id, feed2.id]);
+      const result = await ctx.service.bulkEnable(
+        [feed1.id, feed2.id],
+        ctx.discordUserId,
+      );
 
       assert.strictEqual(result.length, 2);
       assert.ok(result.find((r) => r.id === feed1.id)?.enabled);
@@ -914,7 +917,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
       const feed = await ctx.createFeed({});
       await ctx.setDisabledCode(feed.id, UserFeedDisabledCode.BadFormat);
 
-      const result = await ctx.service.bulkEnable([feed.id]);
+      const result = await ctx.service.bulkEnable([feed.id], ctx.discordUserId);
 
       assert.strictEqual(result.length, 1);
       assert.ok(!result[0]!.enabled);
@@ -1576,7 +1579,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
         const feed2 = await ctx.createFeed({ title: "Feed 2" });
 
         await ctx.service.bulkDisable([feed1.id]);
-        await ctx.service.bulkEnable([feed1.id]);
+        await ctx.service.bulkEnable([feed1.id], ctx.discordUserId);
         await ctx.service.enforceUserFeedLimit(ctx.discordUserId);
 
         const updated1 = await ctx.findById(feed1.id);
@@ -1738,7 +1741,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
         const feed3 = await ctx.createFeed({ title: "Feed 3" });
 
         await ctx.service.bulkDisable([feed3.id]);
-        await ctx.service.bulkEnable([feed3.id]);
+        await ctx.service.bulkEnable([feed3.id], ctx.discordUserId);
         await ctx.service.enforceUserFeedLimit(ctx.discordUserId);
 
         const updated1 = await ctx.findById(feed1.id);

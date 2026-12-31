@@ -325,7 +325,7 @@ describe(
       );
     });
 
-    it("returns FEED_LIMIT_REACHED when invitee is at feed limit", async () => {
+    it("returns FEED_LIMIT_REACHED when the invitee of a transfer is at the feed limit", async () => {
       const ownerDiscordUserId = generateSnowflake();
       const inviteeDiscordUserId = generateSnowflake();
       const user = await ctx.asUser(inviteeDiscordUserId);
@@ -347,7 +347,7 @@ describe(
             {
               discordUserId: inviteeDiscordUserId,
               status: UserFeedManagerStatus.Pending,
-              type: UserFeedManagerInviteType.CoManage,
+              type: UserFeedManagerInviteType.Transfer,
             },
           ],
         },
@@ -368,7 +368,7 @@ describe(
       assert.strictEqual(body.code, "FEED_LIMIT_REACHED");
     });
 
-    it("gives the last slot to one of two invites accepted at once", async () => {
+    it("gives the last slot to one of two transfers accepted at once", async () => {
       const inviteeDiscordUserId = generateSnowflake();
       const user = await ctx.asUser(inviteeDiscordUserId);
 
@@ -381,12 +381,9 @@ describe(
       }
 
       const feeds = await Promise.all(
-        [
-          UserFeedManagerInviteType.CoManage,
-          UserFeedManagerInviteType.Transfer,
-        ].map((type) =>
+        ["first", "second"].map((name) =>
           ctx.container.userFeedRepository.create({
-            title: `Offered by ${type}`,
+            title: `Offered ${name}`,
             url: `https://example.com/offered-${generateSnowflake()}.xml`,
             user: { id: generateTestId(), discordUserId: generateSnowflake() },
             shareManageOptions: {
@@ -394,7 +391,7 @@ describe(
                 {
                   discordUserId: inviteeDiscordUserId,
                   status: UserFeedManagerStatus.Pending,
-                  type,
+                  type: UserFeedManagerInviteType.Transfer,
                 },
               ],
             },

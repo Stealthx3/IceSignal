@@ -17,9 +17,9 @@ export interface AuthenticatedUser {
   fetch(path: string, options?: RequestInit): Promise<Response>;
 }
 
-async function setupDatabase(): Promise<Connection> {
+async function setupDatabase(baseUri?: string): Promise<Connection> {
   const databaseName = `test_${randomUUID().replace(/-/g, "")}`;
-  const uri = getTestDbUri(databaseName);
+  const uri = getTestDbUri(databaseName, baseUri);
 
   const connection = mongoose.createConnection(uri);
   await connection.asPromise();
@@ -41,8 +41,10 @@ export async function buildIndexes(connection: Connection): Promise<void> {
   );
 }
 
-export async function createServiceTestContext(): Promise<ServiceTestContext> {
-  const connection = await setupDatabase();
+export async function createServiceTestContext(
+  baseUri?: string,
+): Promise<ServiceTestContext> {
+  const connection = await setupDatabase(baseUri);
 
   return {
     connection,

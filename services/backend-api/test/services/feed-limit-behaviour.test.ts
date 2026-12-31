@@ -3,6 +3,7 @@ import assert from "node:assert";
 import {
   FeedConnectionDisabledCode,
   UserFeedDisabledCode,
+  UserFeedManagerStatus,
 } from "../../src/repositories/shared/enums";
 import { FeedLimitReachedException } from "../../src/shared/exceptions/user-feeds.exceptions";
 import { createMockDiscordChannelConnection } from "../helpers/mock-factories";
@@ -134,7 +135,10 @@ describe("Feed limit behaviour", () => {
         );
 
         await assert.rejects(
-          ctx.service.bulkEnable([on.id, first.id, second.id]),
+          ctx.service.bulkEnable(
+            [on.id, first.id, second.id],
+            ctx.discordUserId,
+          ),
           (err: Error) => {
             assert.ok(err instanceof FeedLimitReachedException);
             assert.match(err.message, /limit is 2 feeds/);
@@ -172,7 +176,10 @@ describe("Feed limit behaviour", () => {
           UserFeedDisabledCode.ExceededFeedLimit,
         );
 
-        const results = await ctx.service.bulkEnable([manual.id, limited.id]);
+        const results = await ctx.service.bulkEnable(
+          [manual.id, limited.id],
+          ctx.discordUserId,
+        );
 
         assert.deepStrictEqual(results, [
           { id: manual.id, enabled: true },
@@ -208,8 +215,8 @@ describe("Feed limit behaviour", () => {
             { id: feeds[1]!.id },
             { disabledCode: null },
           ),
-          ctx.service.bulkEnable([feeds[2]!.id]),
-          ctx.service.bulkEnable([feeds[3]!.id]),
+          ctx.service.bulkEnable([feeds[2]!.id], ctx.discordUserId),
+          ctx.service.bulkEnable([feeds[3]!.id], ctx.discordUserId),
         ]);
 
         const codes = await Promise.all(feeds.map((f) => codeOf(ctx, f.id)));
@@ -254,6 +261,221 @@ describe("Feed limit behaviour", () => {
       });
     });
   }
+
+  it("lets a bulk enable or a single enable through, never both, when only one fits", async () => {
+    const ctx = await harness.createContext({
+      maxUserFeeds: 3,
+      defaultMaxUserFeeds: 3,
+    });
+    await ctx.createFeed({ title: "Already on" });
+    const [single, first, second] = await ctx.createMany(3);
+    for (const feed of [single!, first!, second!]) {
+      await ctx.setDisabledCode(feed.id, UserFeedDisabledCode.Manual);
+    }
+
+    const [bulkResult, singleResult] = await Promise.allSettled([
+      ctx.service.bulkEnable([first!.id, second!.id], ctx.discordUserId),
+      ctx.service.updateFeedById({ id: single!.id }, { disabledCode: null }),
+    ]);
+
+    assert.notStrictEqual(bulkResult.status, singleResult.status);
+    const bulkIsOn = bulkResult.status === "fulfilled";
+    assert.strictEqual(!(await codeOf(ctx, first!.id)), bulkIsOn);
+    assert.strictEqual(!(await codeOf(ctx, second!.id)), bulkIsOn);
+    assert.strictEqual(!(await codeOf(ctx, single!.id)), !bulkIsOn);
+  });
+
+  it("does not count a feed someone else owns when adding", async () => {
+    const ctx = await harness.createContext({
+      maxUserFeeds: 1,
+      defaultMaxUserFeeds: 1,
+      feedHandler: { url: "https://example.com/own.xml" },
+    });
+    await ctx.createSharedFeed(ctx.generateId());
+
+    await ctx.service.addFeed(
+      { discordUserId: ctx.discordUserId, userAccessToken: "token" },
+      { url: "https://example.com/own.xml" },
+    );
+
+    assert.strictEqual(
+      await ctx.userFeedRepository.countByOwnership(ctx.discordUserId),
+      1,
+    );
+  });
+
+  describe("transfers", () => {
+    const transfer = (ctx: TestContext, feedId: string, maxFeeds: number) =>
+      ctx.userFeedRepository.transferFeedOwnership(feedId, ctx.discordUserId, {
+        scope: "personal",
+        discordUserId: ctx.discordUserId,
+        maxFeeds,
+      });
+
+    it("refuses a transfer to a person at their limit", async () => {
+      const ctx = await harness.createContext();
+      const ownerId = ctx.generateId();
+      await ctx.createFeed();
+      const offered = await ctx.createFeedForUser(ownerId);
+
+      await assert.rejects(transfer(ctx, offered.id, 1));
+
+      assert.strictEqual(
+        (await ctx.findById(offered.id))?.user.discordUserId,
+        ownerId,
+      );
+    });
+
+    it("gives the last slot to one of two simultaneous transfers", async () => {
+      const ctx = await harness.createContext();
+      const offered = [
+        await ctx.createFeedForUser(ctx.generateId()),
+        await ctx.createFeedForUser(ctx.generateId()),
+      ];
+
+      const results = await Promise.allSettled(
+        offered.map((feed) => transfer(ctx, feed.id, 1)),
+      );
+
+      assert.deepStrictEqual(results.map((r) => r.status).sort(), [
+        "fulfilled",
+        "rejected",
+      ]);
+    });
+
+    it("lets a person take over a feed they already co-manage", async () => {
+      const ctx = await harness.createContext();
+      const shared = await ctx.createSharedFeed(ctx.generateId());
+
+      await transfer(ctx, shared.id, 1);
+
+      assert.strictEqual(
+        (await ctx.findById(shared.id))?.user.discordUserId,
+        ctx.discordUserId,
+      );
+    });
+  });
+
+  describe("a feed that changes hands while it is being turned on", () => {
+    const changes = [
+      {
+        name: "moved to a workspace",
+        fields: async (ctx: TestContext) => ({
+          workspaceId: (await ctx.createWorkspace()).id,
+        }),
+      },
+      {
+        name: "transferred to someone else",
+        fields: async (ctx: TestContext) => ({
+          "user.discordUserId": ctx.generateId(),
+        }),
+      },
+    ];
+
+    for (const { name, fields } of changes) {
+      it(`stays off when ${name}`, async (t) => {
+        const ctx = await harness.createContext();
+        const feed = await ctx.createDisabled(UserFeedDisabledCode.Manual);
+        const stale = await ctx.findById(feed.id);
+        await ctx.setFields(feed.id, await fields(ctx));
+        // The service still sees the feed as it was before the change.
+        const findById = t.mock.method(
+          ctx.userFeedRepository,
+          "findById",
+          async () => stale,
+        );
+
+        await assert.rejects(
+          ctx.service.updateFeedById({ id: feed.id }, { disabledCode: null }),
+          (err: Error) => {
+            assert.strictEqual(
+              err.constructor.name,
+              "FeedChangedHandsException",
+            );
+            return true;
+          },
+        );
+
+        findById.mock.restore();
+        assert.strictEqual(
+          await codeOf(ctx, feed.id),
+          UserFeedDisabledCode.Manual,
+        );
+      });
+    }
+  });
+
+  describe("a failed feed", () => {
+    it("can be retried while the person is over their limit", async () => {
+      const ctx = await harness.createContext({
+        maxUserFeeds: 1,
+        defaultMaxUserFeeds: 1,
+        feedFetcherApiService: { requestStatus: "SUCCESS" },
+      });
+      await ctx.createMany(2);
+      const failed = await ctx.createDisabled(
+        UserFeedDisabledCode.FailedRequests,
+      );
+
+      const result = await ctx.service.manuallyRequest(failed);
+
+      assert.strictEqual(result.hasEnabledFeed, true);
+      assert.strictEqual(await codeOf(ctx, failed.id), undefined);
+    });
+
+    it("stays off when a person turns it off during the retry", async () => {
+      const ctx = await harness.createContext({
+        feedFetcherApiService: { requestStatus: "SUCCESS" },
+      });
+      const failed = await ctx.createDisabled(
+        UserFeedDisabledCode.FailedRequests,
+      );
+      await ctx.setDisabledCode(failed.id, UserFeedDisabledCode.Manual);
+
+      const result = await ctx.service.manuallyRequest(failed);
+
+      assert.strictEqual(result.hasEnabledFeed, false);
+      assert.strictEqual(
+        await codeOf(ctx, failed.id),
+        UserFeedDisabledCode.Manual,
+      );
+    });
+  });
+
+  it("keeps the owner's figures from a co-manager", async () => {
+    const ctx = await harness.createContext({
+      maxUserFeeds: 2,
+      defaultMaxUserFeeds: 2,
+    });
+    await ctx.createMany(2);
+    const feed = await ctx.createDisabled(UserFeedDisabledCode.Manual);
+    const managerId = ctx.generateId();
+    await ctx.setFields(feed.id, {
+      shareManageOptions: {
+        invites: [
+          { discordUserId: managerId, status: UserFeedManagerStatus.Accepted },
+        ],
+      },
+    });
+    const withoutFigures = (err: Error) => {
+      assert.ok(err instanceof FeedLimitReachedException);
+      assert.match(err.message, /owner/);
+      assert.doesNotMatch(err.message, /\d/);
+      return true;
+    };
+
+    await assert.rejects(
+      ctx.service.updateFeedById(
+        { id: feed.id, user: { discordUserId: managerId } as never },
+        { disabledCode: null },
+      ),
+      withoutFigures,
+    );
+    await assert.rejects(
+      ctx.service.bulkEnable([feed.id], managerId),
+      withoutFigures,
+    );
+  });
 
   it("gives the last slot to one of several simultaneous personal adds", async () => {
     const ctx = await harness.createContext({
