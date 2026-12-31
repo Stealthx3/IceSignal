@@ -40,7 +40,7 @@ describe("createEmailRenderer", () => {
   it("turns an email address in the footer line into a mailto link", () => {
     const renderEmail = createEmailRenderer(
       makeConfig({
-        BACKEND_API_EMAIL_FOOTER_ADDRESS: "MonitoRSS · support@monitorss.xyz",
+        BACKEND_API_EMAIL_FOOTER_ADDRESS: "IceSignal · support@example.com",
       }),
     );
 
@@ -48,10 +48,10 @@ describe("createEmailRenderer", () => {
 
     assert.match(
       html,
-      /<a [^>]*href="mailto:support@monitorss\.xyz"[^>]*>support@monitorss\.xyz<\/a>/,
+      /<a [^>]*href="mailto:support@example\.com"[^>]*>support@example\.com<\/a>/,
     );
     // Non-email text around it is preserved as plain text.
-    assert.match(html, /MonitoRSS ·/);
+    assert.match(html, /IceSignal ·/);
   });
 
   it("renders only the address when the privacy url is unset", () => {
@@ -65,7 +65,18 @@ describe("createEmailRenderer", () => {
     assert.doesNotMatch(html, /Privacy Policy/);
   });
 
-  it("renders no footer block at all when neither value is set", () => {
+  it("renders the operator's terms link when set", () => {
+    const renderEmail = createEmailRenderer(
+      makeConfig({ BACKEND_API_TERMS_URL: "https://example.com/terms" }),
+    );
+
+    const html = renderEmail(template, { name: "Ada" });
+
+    assert.match(html, /href="https:\/\/example\.com\/terms"/);
+    assert.doesNotMatch(html, /Privacy Policy/);
+  });
+
+  it("renders no footer block at all when no value is set", () => {
     const renderEmail = createEmailRenderer(makeConfig());
 
     const html = renderEmail(template, { name: "Ada" });

@@ -10,6 +10,7 @@ import { Loading, LoadingFallback } from "../components";
 import { UserFeedStatusFilterProvider, MultiSelectUserFeedProvider } from "@/features/feed";
 import { WorkspaceScopeLayout, InvitePage } from "@/features/workspaces";
 import { NotFound } from "./NotFound";
+import { SignedOut } from "./SignedOut";
 import { RevertVerifiedEmail } from "./RevertVerifiedEmail";
 import { ScopeAwareLanding } from "./ScopeAwareLanding";
 import { SuspenseErrorBoundary } from "../components/SuspenseErrorBoundary";
@@ -55,6 +56,7 @@ const WorkspaceBillingPage = lazyWithRetries(() =>
 const Pages: React.FC = () => (
   <Routes>
     <Route path={pages.notFound()} element={<NotFound />} />
+    <Route path={pages.signedOut()} element={<SignedOut />} />
     <Route
       path="/"
       element={

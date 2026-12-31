@@ -1,11 +1,13 @@
 import { DiscordPresenceStatus } from "./constants/discord-presence-status.constants";
 import { DiscordPresenceActivityType } from "./constants/discord-presence-activity-type.constants";
+import { HelpLinks, toHttpUrl } from "./help-message";
 
 export interface AppConfig {
   botToken: string;
   botClientId?: string;
   supporterGuildId?: string;
   rabbitMqUrl: string;
+  helpLinks: HelpLinks;
   presenceStatus: {
     status: DiscordPresenceStatus;
     activity?: {
@@ -83,6 +85,17 @@ export function loadConfig(): AppConfig {
     botClientId: process.env.BOT_PRESENCE_DISCORD_BOT_CLIENT_ID,
     supporterGuildId: process.env.BOT_PRESENCE_SUPPORTER_GUILD_ID,
     rabbitMqUrl: encodeURI(rabbitMqUrlRaw),
+    // The services share one .env, so the backend's settings are the default.
+    helpLinks: {
+      controlPanelUrl: toHttpUrl(
+        process.env.BOT_PRESENCE_CONTROL_PANEL_URL ||
+          process.env.BACKEND_API_LOGIN_REDIRECT_URI,
+      ),
+      supportUrl: toHttpUrl(
+        process.env.BOT_PRESENCE_SUPPORT_URL ||
+          process.env.BACKEND_API_SUPPORT_URL,
+      ),
+    },
     presenceStatus,
   };
 }

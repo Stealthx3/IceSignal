@@ -1,6 +1,5 @@
-import { Alert, Box, Button, Stack, Text } from "@chakra-ui/react";
+import { Alert, Box, Stack, Text } from "@chakra-ui/react";
 import { useContext } from "react";
-import { FaUpRightFromSquare } from "react-icons/fa6";
 import { PrimaryActionButton } from "@/components/PrimaryActionButton";
 import { ProductKey, SupporterTier } from "@/constants";
 import { BlockableFeature } from "@/features/subscriptionProducts";
@@ -109,21 +108,6 @@ export const SubscriberBlockText = ({ alternateText, onClick, feature, supporter
                 <PrimaryActionButton mt={4} onClick={onClickBecomeSupporter}>
                   {buttonText}
                 </PrimaryActionButton>
-              )}
-              {/* Raw Button (not PrimaryActionButton) below: asChild merges into the <a>, but
-                  PrimaryActionButton wraps children via SafeLoadingButton's Loader + click guard,
-                  which doesn't compose with asChild. Keep the explicit solid+brand pair here. */}
-              {!userMeData?.result.enableBilling && (
-                <Button asChild variant="solid" colorPalette="brand" mt={4}>
-                  <a
-                    href="https://www.patreon.com/monitorss"
-                    target="_blank"
-                    rel="noreferrer noopener"
-                  >
-                    Become a supporter
-                    <FaUpRightFromSquare />
-                  </a>
-                </Button>
               )}
             </Box>
           </Alert.Description>

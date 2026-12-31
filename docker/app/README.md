@@ -49,6 +49,8 @@ derived one.
 | `ICESIGNAL_POSTGRES_URI` | `postgres://postgres:<generated>@postgres:5432`, with no database name; the services add `/feedrequests` and `/userfeeds` before any query string, so `…:5432?sslmode=require` works |
 | `ICESIGNAL_REDIS_URI` | `redis://redis:6379` |
 | `ICESIGNAL_RABBITMQ_URI` | `amqp://guest:guest@rabbitmq:5672` |
+| `ICESIGNAL_PRIVACY_URL`, `ICESIGNAL_TERMS_URL` | not set. Your own privacy policy and terms, shown in the control panel's footer and in emails |
+| `ICESIGNAL_SUPPORT_URL` | not set. Your own support page or Discord invite, shown in the footer, the account menu and the bot's `/help` reply |
 | `ICESIGNAL_PORT` | `8000`, the published host port (compose only) |
 | `ICESIGNAL_BIND` | `127.0.0.1`, the host address the port is published on (compose only) |
 

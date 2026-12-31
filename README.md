@@ -4,7 +4,6 @@ Delivers highly-customized news feeds to Discord!
 
 - [MonitoRSS (formerly Discord.RSS)](#monitorss-formerly-discordrss)
   - [Get Started](#get-started)
-    - [Use Public Instance](#use-public-instance)
     - [Self Host](#self-host)
       - [Configure Feed Network Access](#configure-feed-network-access)
       - [Customize Site Domain](#customize-site-domain)
@@ -16,10 +15,6 @@ Delivers highly-customized news feeds to Discord!
     - [Converting Legacy Feeds](#converting-legacy-feeds)
 
 ## Get Started
-
-### Use Public Instance
-
-To use the publicly hosted instance for free, visit https://monitorss.xyz!
 
 ### Self Host
 

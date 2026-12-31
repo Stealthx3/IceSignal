@@ -43,6 +43,8 @@ export const pages = {
   revertVerifiedEmail: () => "/email-verification/revert",
   userFeeds: (scope?: RouteScope) => `${scopePrefix(scope)}/feeds`,
   notFound: () => "/not-found",
+  signedOut: (options?: { accountDeleted?: boolean }) =>
+    `/signed-out${options?.accountDeleted ? "?accountDeleted=true" : ""}`,
   testPaddle: () => "/test-paddle",
   userFeed: (
     feedId: string,

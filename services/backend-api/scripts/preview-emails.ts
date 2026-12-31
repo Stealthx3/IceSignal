@@ -18,10 +18,11 @@ import DISABLED_FEED_TEMPLATE from "../src/services/notifications/disabled-feed.
 import WORKSPACE_FEEDS_DISABLED_DIGEST_TEMPLATE from "../src/services/notifications/workspace-feeds-disabled-digest.template";
 import LEGAL_POLICY_UPDATE_TEMPLATE from "../src/features/legal-notices/legal-policy-update.template";
 
-// Configure the footer so the preview shows the compliant (hosted) variant.
+// Configure the footer so the preview shows every optional line.
 const config = {
-  BACKEND_API_EMAIL_PRIVACY_POLICY_URL: "https://monitorss.xyz/privacy-policy",
-  BACKEND_API_EMAIL_FOOTER_ADDRESS: "MonitoRSS · support@monitorss.xyz",
+  BACKEND_API_PRIVACY_POLICY_URL: "https://example.com/privacy",
+  BACKEND_API_TERMS_URL: "https://example.com/terms",
+  BACKEND_API_EMAIL_FOOTER_ADDRESS: "Example Operator · support@example.com",
 } as Config;
 
 const renderEmail = createEmailRenderer(config);
@@ -50,7 +51,7 @@ const emails: Array<{ name: string; html: string }> = [
       oldEmail: "old@example.com",
       newEmail: "new@example.com",
       revertUrl:
-        "https://my.monitorss.xyz/email-verification/revert?token=eyJ1IjoiYWJjIn0.deadbeef",
+        "https://signal.example.com/email-verification/revert?token=eyJ1IjoiYWJjIn0.deadbeef",
     }),
   },
   {
@@ -63,14 +64,14 @@ const emails: Array<{ name: string; html: string }> = [
     name: "03-workspace-invite",
     html: renderEmail(compile(WORKSPACE_INVITE_TEMPLATE), {
       workspaceName: "Acme News Team",
-      inviteUrl: "https://my.monitorss.xyz/invites/abc123",
+      inviteUrl: "https://signal.example.com/invites/abc123",
     }),
   },
   {
     name: "04-ownership-transferred",
     html: renderEmail(compile(WORKSPACE_OWNERSHIP_TRANSFERRED_TEMPLATE), {
       workspaceName: "Acme News Team",
-      settingsUrl: "https://my.monitorss.xyz/workspaces/acme/settings",
+      settingsUrl: "https://signal.example.com/workspaces/acme/settings",
       hasSubscription: true,
     }),
   },
@@ -78,7 +79,7 @@ const emails: Array<{ name: string; html: string }> = [
     name: "05-reddit-connection-lost",
     html: renderEmail(compile(WORKSPACE_REDDIT_CONNECTION_LOST_TEMPLATE), {
       workspaceName: "Acme News Team",
-      settingsUrl: "https://my.monitorss.xyz/workspaces/acme/settings",
+      settingsUrl: "https://signal.example.com/workspaces/acme/settings",
     }),
   },
   {
@@ -89,8 +90,8 @@ const emails: Array<{ name: string; html: string }> = [
       feedUrlLink: "https://techcrunch.com/feed/",
       reason: "The feed returned too many errors when we tried to fetch it.",
       actionRequired: "Check that the feed URL is reachable, then re-enable the feed.",
-      controlPanelUrl: "https://my.monitorss.xyz",
-      manageNotificationsUrl: "https://my.monitorss.xyz/settings",
+      controlPanelUrl: "https://signal.example.com",
+      manageNotificationsUrl: "https://signal.example.com/settings",
     }),
   },
   {
@@ -107,8 +108,8 @@ const emails: Array<{ name: string; html: string }> = [
       rejectedMessage:
         "400 Bad Request: embeds.0.description must be 4096 or fewer characters",
       actionRequired: "Shorten the message content, then re-enable the connection.",
-      controlPanelUrl: "https://my.monitorss.xyz",
-      manageNotificationsUrl: "https://my.monitorss.xyz/settings",
+      controlPanelUrl: "https://signal.example.com",
+      manageNotificationsUrl: "https://signal.example.com/settings",
     }),
   },
   {
@@ -117,8 +118,8 @@ const emails: Array<{ name: string; html: string }> = [
       workspaceName: "Acme News Team",
       feedCount: 3,
       multipleFeeds: true,
-      controlPanelUrl: "https://my.monitorss.xyz",
-      manageNotificationsUrl: "https://my.monitorss.xyz/settings",
+      controlPanelUrl: "https://signal.example.com",
+      manageNotificationsUrl: "https://signal.example.com/settings",
       feeds: [
         { name: "TechCrunch", urlDisplay: "techcrunch.com/feed", urlLink: "https://techcrunch.com/feed/" },
         { name: "The Verge", urlDisplay: "theverge.com/rss", urlLink: "https://www.theverge.com/rss/index.xml" },

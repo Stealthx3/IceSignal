@@ -615,23 +615,6 @@ export const UserFeedDetail: React.FC = () => {
                         <Text color={isAtLimit ? "text.error" : ""} display="block">
                           {dailyLimit && `${dailyLimit.current}/${dailyLimit.max}`}
                         </Text>
-                        {dailyLimit && !userMe?.result.enableBilling && (
-                          <IconButton
-                            asChild
-                            aria-label="Increase article daily limit"
-                            variant="ghost"
-                            size="xs"
-                            transform="rotate(90deg)"
-                          >
-                            <a
-                              href="https://www.patreon.com/monitorss"
-                              target="_blank"
-                              rel="noreferrer noopener"
-                            >
-                              <FaArrowLeft />
-                            </a>
-                          </IconButton>
-                        )}
                         {dailyLimit && userMe?.result.enableBilling && (
                           <IconButton
                             aria-label="Increase article daily limit"

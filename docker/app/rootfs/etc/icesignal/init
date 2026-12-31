@@ -29,6 +29,11 @@ esac
 if ! [[ "$ICESIGNAL_PUBLIC_URL" =~ ^https?://[^/[:space:]]+(/[^[:space:]]*)?$ ]]; then
   invalid+=("ICESIGNAL_PUBLIC_URL must start with http:// or https:// (got '$ICESIGNAL_PUBLIC_URL')")
 fi
+for name in ICESIGNAL_PRIVACY_URL ICESIGNAL_TERMS_URL ICESIGNAL_SUPPORT_URL; do
+  if [ -n "${!name:-}" ] && ! [[ "${!name}" =~ ^https?://[^/[:space:]]+(/[^[:space:]]*)?$ ]]; then
+    invalid+=("$name must start with http:// or https:// (got '${!name}')")
+  fi
+done
 if ! [[ "$ICESIGNAL_CONTACT_EMAIL" =~ ^[^@[:space:]]+@[^@[:space:]]+$ ]]; then
   invalid+=("ICESIGNAL_CONTACT_EMAIL must be an email address (got '$ICESIGNAL_CONTACT_EMAIL')")
 fi

@@ -33,6 +33,7 @@ import { redditAuthRoutes } from "./features/reddit-auth/reddit-auth.routes";
 import { errorReportsRoutes } from "./features/error-reports/error-reports.routes";
 import { curatedFeedsRoutes } from "./features/curated-feeds/curated-feeds.routes";
 import { discoverySearchEventsRoutes } from "./features/discovery-search-events/discovery-search-events.routes";
+import { instanceRoutes } from "./features/instance/instance.routes";
 import { legalNoticesRoutes } from "./features/legal-notices/legal-notices.routes";
 
 declare module "fastify" {
@@ -112,6 +113,9 @@ export async function createApp(
 
       // Health check endpoint
       instance.get("/health", async () => ({ ok: 1 }));
+
+      // The operator's own support, terms and privacy links
+      await instance.register(instanceRoutes, { prefix: "/instance" });
 
       // Discord auth routes
       await instance.register(discordAuthRoutes, { prefix: "/discord" });

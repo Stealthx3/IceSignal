@@ -1,4 +1,5 @@
 import Handlebars from "handlebars";
+import { getInstanceLinks } from "../shared/utils/instance-links";
 import type { Config } from "../config";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -147,6 +148,7 @@ const EMAIL_FOOTER_PARTIAL = `
 <hr class="email-rule" style="border:none;border-top:1px solid ${L.rule};margin:0 0 14px;" />
 {{#if footerAddress}}<p class="email-subtle" style="color:${L.fgSubtle};font-size:12px;margin:4px 0;">{{emailLinkify footerAddress}}</p>{{/if}}
 {{#if footerPrivacyPolicyUrl}}<p style="font-size:12px;margin:4px 0;"><a class="email-link" href="{{footerPrivacyPolicyUrl}}" style="color:${L.link};text-decoration:underline;">Privacy Policy</a></p>{{/if}}
+{{#if footerTermsUrl}}<p style="font-size:12px;margin:4px 0;"><a class="email-link" href="{{footerTermsUrl}}" style="color:${L.link};text-decoration:underline;">Terms</a></p>{{/if}}
 {{/if}}
 `;
 
@@ -248,12 +250,18 @@ export type RenderEmail = (
 export function createEmailRenderer(config: Config): RenderEmail {
   registerEmailAssets();
 
-  const footerPrivacyPolicyUrl = config.BACKEND_API_EMAIL_PRIVACY_POLICY_URL;
+  const { privacyPolicyUrl: footerPrivacyPolicyUrl, termsUrl: footerTermsUrl } =
+    getInstanceLinks(config);
   const footerAddress = config.BACKEND_API_EMAIL_FOOTER_ADDRESS;
   const footerContext = {
     footerPrivacyPolicyUrl,
+    footerTermsUrl,
     footerAddress,
-    hasFooterDisclosures: !!(footerPrivacyPolicyUrl || footerAddress),
+    hasFooterDisclosures: !!(
+      footerPrivacyPolicyUrl ||
+      footerTermsUrl ||
+      footerAddress
+    ),
   };
 
   // Footer context is spread last so a template's own data can never shadow

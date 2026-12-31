@@ -58,7 +58,7 @@ import {
 } from "@/features/feed";
 import { LogoutButton } from "@/features/auth";
 import { useDiscordBot, useDiscordUserMe } from "@/features/discordUser";
-import { LegalNoticeBanner } from "@/features/legalNotices";
+import { useInstanceLinks } from "@/features/instance";
 import { FeedConnectionType, FeedDiscordChannelConnection } from "@/types";
 import {
   useUpdateDiscordChannelConnection,
@@ -305,6 +305,7 @@ const MessageBuilderContent: React.FC = () => {
   // Header hooks
   const { data: discordBotData, status: botStatus, error: botError } = useDiscordBot();
   const { data: discordUserMe } = useDiscordUserMe();
+  const { supportUrl } = useInstanceLinks();
   const { t } = useTranslation();
   const navigate = useNavigate();
 
@@ -513,17 +514,19 @@ const MessageBuilderContent: React.FC = () => {
                           </Icon>
                           Account Settings
                         </MenuItem>
-                        <MenuItem
-                          value="discord-support"
-                          onClick={() => {
-                            window.open("https://discord.gg/pudv7Rx", "_blank");
-                          }}
-                        >
-                          <Icon>
-                            <FaCircleInfo />
-                          </Icon>
-                          Discord Support Server
-                        </MenuItem>
+                        {supportUrl && (
+                          <MenuItem
+                            value="support"
+                            onClick={() => {
+                              window.open(supportUrl, "_blank", "noopener,noreferrer");
+                            }}
+                          >
+                            <Icon>
+                              <FaCircleInfo />
+                            </Icon>
+                            Support
+                          </MenuItem>
+                        )}
                         <LogoutButton
                           trigger={
                             <MenuItem value="logout">
@@ -537,7 +540,6 @@ const MessageBuilderContent: React.FC = () => {
                   </Flex>
                 </Flex>
               </Box>
-              <LegalNoticeBanner />
               {/* Navigation */}
               <Box bg="bg" px={4} py={3}>
                 <BreadcrumbRoot>

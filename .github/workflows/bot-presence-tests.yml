@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 IceSignal contributors
+name: Bot Presence Tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/bot-presence/**"
+      - ".github/workflows/bot-presence-tests.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "services/bot-presence/**"
+      - ".github/workflows/bot-presence-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # The tests import only dependency-free modules, so nothing is installed.
+      - name: Run bot-presence tests
+        working-directory: services/bot-presence
+        run: npm test

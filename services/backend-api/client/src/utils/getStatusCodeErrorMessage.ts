@@ -1,12 +1,12 @@
 const messages = {
   BAD_REQUEST:
-    "An unexpected issue occurred. If the error persists, please contact support@monitorss.xyz.",
+    "An unexpected issue occurred. If the error persists, please contact the administrator of this instance.",
   UNAUTHORIZED:
-    "Unauthorized. Refresh the page, or log out and log in again. If the error persists, contact support@monitorss.xyz.",
+    "Unauthorized. Refresh the page, or log out and log in again. If the error persists, contact the administrator of this instance.",
   FORBIDDEN:
-    "Access forbidden. Refresh the page, or log out and log in again. If the error persists, contact support@monitorss.xyz.",
+    "Access forbidden. Refresh the page, or log out and log in again. If the error persists, contact the administrator of this instance.",
   INTERNAL_SERVER_ERROR:
-    "An unexpected issue occurred. Try refreshing the page. If the error persists, please contact support@monitorss.xyz.",
+    "An unexpected issue occurred. Try refreshing the page. If the error persists, please contact the administrator of this instance.",
 } as const;
 
 const getStatusCodeErrorMessage = (statusCode: number) => {
@@ -28,7 +28,7 @@ const getStatusCodeErrorMessage = (statusCode: number) => {
     return messages.BAD_REQUEST;
   }
 
-  return `An unexpected issue occurred (status ${statusCode}). You may try refreshing the page. If the error persists, please contact support@monitorss.xyz.`;
+  return `An unexpected issue occurred (status ${statusCode}). You may try refreshing the page. If the error persists, please contact the administrator of this instance.`;
 };
 
 export default getStatusCodeErrorMessage;
