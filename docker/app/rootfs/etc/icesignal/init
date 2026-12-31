@@ -20,7 +20,29 @@ if [ "${#missing[@]}" -gt 0 ]; then
   exit 1
 fi
 
+# Catch malformed values here: the services would start and fail later, at
+# sign-in or delivery, with less to go on.
+invalid=()
+case "$ICESIGNAL_DOMAIN" in
+  *://* | */* | *" "*) invalid+=("ICESIGNAL_DOMAIN is a host name, without a scheme or path (got '$ICESIGNAL_DOMAIN')") ;;
+esac
+if ! [[ "$ICESIGNAL_PUBLIC_URL" =~ ^https?://[^/[:space:]]+(/[^[:space:]]*)?$ ]]; then
+  invalid+=("ICESIGNAL_PUBLIC_URL must start with http:// or https:// (got '$ICESIGNAL_PUBLIC_URL')")
+fi
+if ! [[ "$ICESIGNAL_CONTACT_EMAIL" =~ ^[^@[:space:]]+@[^@[:space:]]+$ ]]; then
+  invalid+=("ICESIGNAL_CONTACT_EMAIL must be an email address (got '$ICESIGNAL_CONTACT_EMAIL')")
+fi
+if ! [[ "$ICESIGNAL_DISCORD_CLIENT_ID" =~ ^[0-9]{15,22}$ ]]; then
+  invalid+=("ICESIGNAL_DISCORD_CLIENT_ID is the application ID from Discord's developer portal, digits only")
+fi
+if [ "${#invalid[@]}" -gt 0 ]; then
+  printf 'icesignal: %s\n' "${invalid[@]}" >&2
+  echo "icesignal: see docker/app/README.md" >&2
+  exit 1
+fi
+
 node /etc/icesignal/mongo-replica-set.cjs
+node /etc/icesignal/postgres-check.cjs
 
 # Retry each migration while Postgres is still starting.
 migrate() {

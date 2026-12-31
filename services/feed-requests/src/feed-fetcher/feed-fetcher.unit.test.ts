@@ -618,6 +618,35 @@ describe('FeedFetcherService', () => {
       assert.partialDeepStrictEqual(insert.response?.headers, { etag: '"v2"' });
     });
 
+    it("hands adapters every provider response header", async () => {
+      let seen: string | undefined;
+      agent
+        .get(providerOrigin)
+        .intercept({ path: '/limits' })
+        .reply(200, 'ok', {
+          headers: { 'x-ratelimit-remaining': '0', 'content-type': 'text/plain' },
+        });
+      const registry = registryWithProvider();
+      registry.adapters.reddit = {
+        headers: ({ httpGet: adapterHttpGet }) => ({
+          async fetchFeedDocument() {
+            const res = await adapterHttpGet(`${providerOrigin}/limits`);
+            seen = res.headers.get('x-ratelimit-remaining');
+
+            return { document: providerRss };
+          },
+        }),
+      };
+      registry.defaults.reddit = 'headers';
+
+      await createServiceWithRegistry(registry).fetchAndSaveResponse(redditUrl, {
+        lookupDetails: undefined,
+        source: undefined,
+      });
+
+      assert.strictEqual(seen, '0');
+    });
+
     it('uses the freshness reported by the provider response over the fallback', async () => {
       interceptProvider();
 
