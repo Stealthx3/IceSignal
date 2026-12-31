@@ -53,7 +53,6 @@ const mockUserFeeds: UserFeed[] = [
     refreshRateLimits: {
       minimumSeconds: 600,
       maximumSeconds: 86400,
-      canUpgrade: false,
       limitedBy: "plan",
     },
     blockingComparisons: [],
@@ -128,7 +127,6 @@ const mockUserFeeds: UserFeed[] = [
     refreshRateLimits: {
       minimumSeconds: 600,
       maximumSeconds: 86400,
-      canUpgrade: true,
       limitedBy: "plan",
     },
     blockingComparisons: ["title", "description"],
@@ -600,7 +598,6 @@ const mockUserFeeds: UserFeed[] = [
     refreshRateLimits: {
       minimumSeconds: 60,
       maximumSeconds: 86400,
-      canUpgrade: false,
       limitedBy: "plan",
     },
     healthStatus: UserFeedHealthStatus.Failed,
@@ -622,7 +619,6 @@ const mockUserFeeds: UserFeed[] = [
     refreshRateLimits: {
       minimumSeconds: 60,
       maximumSeconds: 86400,
-      canUpgrade: false,
       limitedBy: "plan",
     },
     createdAt: new Date().toISOString(),
@@ -656,7 +652,6 @@ const mockUserFeeds: UserFeed[] = [
 //     refreshRateLimits: {
 //       minimumSeconds: 60,
 //       maximumSeconds: 86400,
-//       canUpgrade: false,
 //       limitedBy: "plan",
 //     },
 //   });

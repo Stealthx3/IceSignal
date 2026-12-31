@@ -40,7 +40,6 @@ import {
 import { TemplateGalleryModal } from "../../../templates/components/TemplateGalleryModal";
 import convertMessageBuilderStateToConnectionUpdate from "../../../messageBuilder/utils/convertMessageBuilderStateToConnectionUpdate";
 import { ConnectionDialogErrorDisplay } from "./ConnectionDialogErrorDisplay";
-import { useIsFeatureAllowed, BlockableFeature } from "@/features/subscriptionProducts";
 import {
   DialogRoot,
   DialogContent,
@@ -214,9 +213,6 @@ export const DiscordTextChannelConnectionDialogContent: React.FC<Props> = ({
   } = useUpdateDiscordChannelConnection();
   const initialFocusRef = useRef<any>(null);
   const { createSuccessAlert } = usePageAlertContext();
-  const { allowed: brandingAllowed } = useIsFeatureAllowed({
-    feature: BlockableFeature.DiscordWebhooks,
-  });
 
   // Shared callbacks from hook
   const { onSaveSuccess } = useConnectionDialogCallbacks();
@@ -331,7 +327,7 @@ export const DiscordTextChannelConnectionDialogContent: React.FC<Props> = ({
     if (connection) {
       try {
         const brandingPayload =
-          brandingAllowed && brandingDisplayName?.trim()
+          brandingDisplayName?.trim()
             ? {
                 applicationWebhook: {
                   name: brandingDisplayName.trim(),
@@ -866,13 +862,8 @@ export const DiscordTextChannelConnectionDialogContent: React.FC<Props> = ({
                     <chakra.legend fontWeight="semibold" fontSize="md" mb={2}>
                       Branding
                     </chakra.legend>
-                    {!brandingAllowed && (
-                      <Text fontSize="sm" color="text.warning" mb={2}>
-                        Upgrade to a paid plan to use custom branding on this connection.
-                      </Text>
-                    )}
-                    <Stack gap={4} opacity={!brandingAllowed ? 0.5 : 1}>
-                      <ChakraField.Root disabled={!brandingAllowed || !!brandingDisabledReason}>
+                    <Stack gap={4}>
+                      <ChakraField.Root disabled={!!brandingDisabledReason}>
                         <ChakraField.Label>Display Name</ChakraField.Label>
                         <Controller
                           name="brandingDisplayName"
@@ -882,7 +873,7 @@ export const DiscordTextChannelConnectionDialogContent: React.FC<Props> = ({
                               {...field}
                               value={field.value || ""}
                               placeholder="Optional"
-                              disabled={!brandingAllowed || !!brandingDisabledReason}
+                              disabled={!!brandingDisabledReason}
                             />
                           )}
                         />
@@ -890,7 +881,7 @@ export const DiscordTextChannelConnectionDialogContent: React.FC<Props> = ({
                           The display name that will appear on delivered messages.
                         </ChakraField.HelperText>
                       </ChakraField.Root>
-                      <ChakraField.Root disabled={!brandingAllowed || !!brandingDisabledReason}>
+                      <ChakraField.Root disabled={!!brandingDisabledReason}>
                         <ChakraField.Label>Avatar URL</ChakraField.Label>
                         <Controller
                           name="brandingAvatarUrl"
@@ -901,7 +892,7 @@ export const DiscordTextChannelConnectionDialogContent: React.FC<Props> = ({
                               value={field.value || ""}
                               placeholder="Optional"
                               type="url"
-                              disabled={!brandingAllowed || !!brandingDisabledReason}
+                              disabled={!!brandingDisabledReason}
                             />
                           )}
                         />

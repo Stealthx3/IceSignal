@@ -68,8 +68,21 @@ async function navigateToTemplateModal(
   return modal;
 }
 
+// This stack still runs with supporters on, where the backend accepts branding
+// from supporters only.
+async function withBrandingAllowed(page: Page, run: () => Promise<void>) {
+  const discordUserId = await getDiscordUserIdFromPage(page);
+  await setSupporterStatusInDb(discordUserId);
+
+  try {
+    await run();
+  } finally {
+    await clearSupporterStatusInDb(discordUserId);
+  }
+}
+
 test.describe("Branding Fields - Template Gallery Modal", () => {
-  test("shows branding fields with preview-only framing and updates preview live", async ({
+  test("shows branding fields and updates the preview live", async ({
     page,
     testFeed,
   }) => {
@@ -94,11 +107,6 @@ test.describe("Branding Fields - Template Gallery Modal", () => {
     await expect(displayNameInput).toBeVisible();
     await expect(avatarUrlInput).toBeVisible();
 
-    // Verify free user framing is shown
-    await expect(
-      modal.getByText(/Upgrade to customize your branding/),
-    ).toBeVisible();
-
     // Verify branding fields are interactive (not disabled)
     await expect(displayNameInput).toBeEnabled();
     await expect(avatarUrlInput).toBeEnabled();
@@ -110,10 +118,7 @@ test.describe("Branding Fields - Template Gallery Modal", () => {
     });
   });
 
-  test("shows two-button save when free user fills branding fields", async ({
-    page,
-    testFeed,
-  }) => {
+  test("saves a connection with a custom name", async ({ page, testFeed }) => {
     const serverName = getTestServerName();
     const channelName = getTestChannelName();
 
@@ -122,99 +127,26 @@ test.describe("Branding Fields - Template Gallery Modal", () => {
       "serverName and channelName must be configured in e2econfig.json",
     );
 
-    const modal = await navigateToTemplateModal(
-      page,
-      testFeed.id,
-      serverName!,
-      channelName!,
-    );
+    await withBrandingAllowed(page, async () => {
+      const modal = await navigateToTemplateModal(
+        page,
+        testFeed.id,
+        serverName!,
+        channelName!,
+      );
 
-    // Fill in branding display name
-    await modal.getByLabel("Display Name").fill("My Custom Bot");
+      await modal.getByLabel("Display Name").fill("My Custom Bot");
+      await modal.getByRole("button", { name: "Save", exact: true }).click();
 
-    // Verify two-button save appears
-    await expect(
-      modal.getByRole("button", { name: "Save without branding" }),
-    ).toBeVisible();
-    await expect(
-      modal.getByRole("button", { name: "Upgrade to save with branding" }),
-    ).toBeVisible();
-  });
-
-  test("saves without branding from upgrade prompt screen", async ({
-    page,
-    testFeed,
-  }) => {
-    const serverName = getTestServerName();
-    const channelName = getTestChannelName();
-
-    test.skip(
-      !serverName || !channelName,
-      "serverName and channelName must be configured in e2econfig.json",
-    );
-
-    const modal = await navigateToTemplateModal(
-      page,
-      testFeed.id,
-      serverName!,
-      channelName!,
-    );
-
-    // Fill branding then go to upgrade prompt
-    await modal.getByLabel("Display Name").fill("My Custom Bot");
-    await modal
-      .getByRole("button", { name: "Upgrade to save with branding" })
-      .click();
-
-    const upgradeRegion = modal.getByRole("region", {
-      name: "Upgrade to save custom branding",
-    });
-    await expect(upgradeRegion).toBeVisible();
-
-    // Click "Save without branding" on the upgrade prompt
-    await upgradeRegion
-      .getByRole("button", { name: "Save without branding" })
-      .click();
-
-    // Connection should save successfully
-    await expect(page.getByRole("alert").getByText("You're all set")).toBeVisible({
-      timeout: 10000,
-    });
-  });
-
-  test("saves without branding when clicking save without branding", async ({
-    page,
-    testFeed,
-  }) => {
-    const serverName = getTestServerName();
-    const channelName = getTestChannelName();
-
-    test.skip(
-      !serverName || !channelName,
-      "serverName and channelName must be configured in e2econfig.json",
-    );
-
-    const modal = await navigateToTemplateModal(
-      page,
-      testFeed.id,
-      serverName!,
-      channelName!,
-    );
-
-    // Fill branding then save without it
-    await modal.getByLabel("Display Name").fill("My Custom Bot");
-
-    await modal.getByRole("button", { name: "Save without branding" }).click();
-
-    // Connection should save successfully
-    await expect(page.getByRole("alert").getByText("You're all set")).toBeVisible({
-      timeout: 10000,
+      await expect(
+        page.getByRole("alert").getByText("You're all set"),
+      ).toBeVisible({ timeout: 10000 });
     });
   });
 });
 
 test.describe("Branding Fields - Connection Settings", () => {
-  test("shows interactive branding fields with preview-only framing and live preview updates", async ({
+  test("shows interactive branding fields that update the preview live", async ({
     page,
     testFeedWithConnection,
   }) => {
@@ -229,11 +161,6 @@ test.describe("Branding Fields - Connection Settings", () => {
     const brandingHeading = page.getByText("Branding", { exact: true });
     await brandingHeading.scrollIntoViewIfNeeded({ timeout: 15000 });
     await expect(brandingHeading).toBeVisible();
-
-    // Verify free user framing is shown
-    await expect(
-      page.getByText(/Upgrade to customize your branding/),
-    ).toBeVisible();
 
     // Verify fields are interactive (not disabled)
     const displayNameInput = page.getByRole("textbox", {
@@ -252,44 +179,37 @@ test.describe("Branding Fields - Connection Settings", () => {
     });
   });
 
-  test("shows two-button save bar and opens pricing dialog on upgrade click", async ({
+  test("saves a custom name with the message", async ({
     page,
     testFeedWithConnection,
   }) => {
     const { feed, connection } = testFeedWithConnection;
 
-    await page.goto(
-      `/feeds/${feed.id}/discord-channel-connections/${connection.id}?view=message`,
-    );
+    await withBrandingAllowed(page, async () => {
+      await page.goto(
+        `/feeds/${feed.id}/discord-channel-connections/${connection.id}?view=message`,
+      );
 
-    // Make the form dirty by modifying an existing form field (text content)
-    const textContent = page.getByRole("textbox", { name: "Text Content" });
-    await textContent.scrollIntoViewIfNeeded({ timeout: 15000 });
-    await textContent.fill("{{title}} modified");
+      // Make the form dirty by modifying an existing form field (text content)
+      const textContent = page.getByRole("textbox", { name: "Text Content" });
+      await textContent.scrollIntoViewIfNeeded({ timeout: 15000 });
+      await textContent.fill("{{title}} modified");
 
-    // Scroll to and fill in branding display name
-    const displayNameInput = page.getByRole("textbox", {
-      name: /Display Name/i,
-    });
-    await displayNameInput.scrollIntoViewIfNeeded();
-    await displayNameInput.fill("My Custom Bot");
+      const displayNameInput = page.getByRole("textbox", {
+        name: /Display Name/i,
+      });
+      await displayNameInput.scrollIntoViewIfNeeded();
+      await displayNameInput.fill("My Custom Bot");
 
-    // The unsaved changes bar should appear with two buttons (form is dirty + branding filled)
-    await expect(
-      page.getByRole("button", { name: "Save without branding" }),
-    ).toBeVisible({ timeout: 5000 });
-    await expect(
-      page.getByRole("button", { name: "Upgrade to save with branding" }),
-    ).toBeVisible();
+      await page.getByRole("button", { name: "Save all changes" }).click();
+      await expect(
+        page.getByText("You have unsaved changes on this page!"),
+      ).toBeHidden({ timeout: 15000 });
 
-    // Click "Upgrade to save with branding" — should open PricingDialog
-    await page
-      .getByRole("button", { name: "Upgrade to save with branding" })
-      .click();
-
-    // Verify the pricing dialog opens
-    await expect(page.getByRole("dialog").getByText("Pricing")).toBeVisible({
-      timeout: 10000,
+      await page.reload();
+      await expect(
+        page.getByRole("textbox", { name: /Display Name/i }),
+      ).toHaveValue("My Custom Bot", { timeout: 15000 });
     });
   });
 });
@@ -322,23 +242,17 @@ test.describe("Branding Fields - Message Builder", () => {
       page.getByText("Previewing Article", { exact: true }),
     ).toBeVisible({ timeout: 15000 });
 
-    // Verify the branding section is open by default for free users
     const brandingSummary = page.locator("summary").filter({
       hasText: "Branding:",
     });
     await expect(brandingSummary).toBeVisible();
     await expect(brandingSummary).toContainText("Default");
 
-    // Verify branding fields are already visible (open by default)
+    await brandingSummary.click();
     const displayNameInput = page.getByLabel("Display Name");
     const avatarUrlInput = page.getByLabel("Avatar URL");
     await expect(displayNameInput).toBeVisible();
     await expect(avatarUrlInput).toBeVisible();
-
-    // Verify free user framing is shown
-    await expect(
-      page.getByText(/Upgrade to customize your branding/),
-    ).toBeVisible();
 
     // Verify chevron icon is present in the summary
     await expect(brandingSummary.locator("svg").first()).toBeVisible();
@@ -387,6 +301,7 @@ test.describe("Branding Fields - Message Builder", () => {
     ).toBeVisible({ timeout: 15000 });
 
     // Fill branding display name
+    await page.locator("summary").filter({ hasText: "Branding:" }).click();
     await page.getByLabel("Display Name").fill("Test Branding Bot");
 
     // Click "Send to Discord"
@@ -395,54 +310,6 @@ test.describe("Branding Fields - Message Builder", () => {
     // Verify the send succeeds or shows an expected result (success/info alert)
     const alert = page.locator('[role="alert"]');
     await expect(alert.first()).toBeVisible({ timeout: 15000 });
-  });
-
-  test("shows split save buttons when free user fills branding and opens pricing dialog on upgrade click", async ({
-    page,
-    testFeedWithConnection,
-  }) => {
-    const { feed, connection } = testFeedWithConnection;
-
-    await page.goto(
-      `/feeds/${feed.id}/discord-channel-connections/${connection.id}/message-builder`,
-    );
-
-    // Dismiss the welcome dialog
-    const welcomeDialog = page.getByRole("dialog", {
-      name: "Welcome to your Message Builder!",
-    });
-    await expect(welcomeDialog).toBeVisible({ timeout: 10000 });
-    await welcomeDialog
-      .getByRole("button", {
-        name: "Skip the message builder tour and start using the feature",
-      })
-      .click();
-    await expect(welcomeDialog).not.toBeVisible({ timeout: 5000 });
-
-    // Wait for article to load
-    await expect(
-      page.getByText("Previewing Article", { exact: true }),
-    ).toBeVisible({ timeout: 15000 });
-
-    // Branding section is open by default for free users — fill display name
-    await page.getByLabel("Display Name").fill("My Builder Bot");
-
-    // Verify the split save buttons appear
-    await expect(
-      page.getByRole("button", { name: "Save without branding" }),
-    ).toBeVisible({ timeout: 5000 });
-    await expect(
-      page.getByRole("button", { name: "Upgrade to save with branding" }),
-    ).toBeVisible();
-
-    // Click "Upgrade to save with branding" — should open PricingDialog
-    await page
-      .getByRole("button", { name: "Upgrade to save with branding" })
-      .click();
-
-    await expect(page.getByRole("dialog").getByText("Pricing")).toBeVisible({
-      timeout: 10000,
-    });
   });
 
   test("can clear branding display name and save successfully", async ({
@@ -487,7 +354,7 @@ test.describe("Branding Fields - Message Builder", () => {
         page.getByText("Previewing Article", { exact: true }),
       ).toBeVisible({ timeout: 15000 });
 
-      // Expand the branding section (collapsed by default for paid users)
+      // Expand the branding section (collapsed by default)
       const brandingSummary = page.locator("summary").filter({
         hasText: "Branding:",
       });

@@ -6,12 +6,9 @@ import { Button, HStack } from "@chakra-ui/react";
 import { DialogFooter } from "@/components/ui/dialog";
 import { PrimaryActionButton } from "@/components/PrimaryActionButton";
 import { Alert } from "@/components/ui/alert";
-import { useBrandingContext } from "./BrandingContext";
 
 interface ModalFooterBaseProps {
   showTemplateError: boolean;
-  saveButtonRef: React.RefObject<HTMLButtonElement | null>;
-  onUpgrade: () => void;
   tertiaryActionLabel?: string;
   onTertiaryAction?: () => void;
 }
@@ -19,7 +16,6 @@ interface ModalFooterBaseProps {
 interface ModalFooterEditorProps extends ModalFooterBaseProps {
   mode: "editor";
   onCancel: () => void;
-  onSaveWithoutBranding: () => void;
   isSaveLoading?: boolean;
   onSave: () => void;
 }
@@ -28,7 +24,6 @@ interface ModalFooterPickerProps extends ModalFooterBaseProps {
   mode: "picker";
   secondaryActionLabel: string;
   onSecondaryAction: () => void;
-  onPrimaryActionWithoutBranding: () => void;
   onPrimaryAction: () => void;
   isPrimaryActionLoading?: boolean;
   primaryActionLabel: string;
@@ -37,9 +32,7 @@ interface ModalFooterPickerProps extends ModalFooterBaseProps {
 export type ModalFooterActionsProps = ModalFooterEditorProps | ModalFooterPickerProps;
 
 export const ModalFooterActions = (props: ModalFooterActionsProps) => {
-  const { showTemplateError, saveButtonRef, onUpgrade, tertiaryActionLabel, onTertiaryAction } =
-    props;
-  const { webhooksAllowed, hasBrandingValues } = useBrandingContext();
+  const { showTemplateError, tertiaryActionLabel, onTertiaryAction } = props;
 
   return (
     <DialogFooter flexDirection="column" gap={3} alignItems="stretch">
@@ -58,36 +51,20 @@ export const ModalFooterActions = (props: ModalFooterActionsProps) => {
             <Button variant="ghost" onClick={props.onCancel}>
               Cancel
             </Button>
-            {!webhooksAllowed && hasBrandingValues ? (
-              <>
-                <Button
-                  variant="ghost"
-                  onClick={props.onSaveWithoutBranding}
-                  disabled={props.isSaveLoading}
-                >
-                  Save without branding
-                </Button>
-                <PrimaryActionButton onClick={onUpgrade}>
-                  Upgrade to save with branding
-                </PrimaryActionButton>
-              </>
-            ) : (
-              <PrimaryActionButton
-                ref={saveButtonRef}
-                aria-disabled={props.isSaveLoading}
-                onClick={(e) => {
-                  e.preventDefault();
+            <PrimaryActionButton
+              aria-disabled={props.isSaveLoading}
+              onClick={(e) => {
+                e.preventDefault();
 
-                  if (props.isSaveLoading) {
-                    return;
-                  }
+                if (props.isSaveLoading) {
+                  return;
+                }
 
-                  props.onSave();
-                }}
-              >
-                {props.isSaveLoading ? "Saving..." : "Save"}
-              </PrimaryActionButton>
-            )}
+                props.onSave();
+              }}
+            >
+              {props.isSaveLoading ? "Saving..." : "Save"}
+            </PrimaryActionButton>
           </HStack>
         </HStack>
       ) : (
@@ -106,24 +83,12 @@ export const ModalFooterActions = (props: ModalFooterActionsProps) => {
           <Button variant="outline" onClick={props.onSecondaryAction}>
             {props.secondaryActionLabel}
           </Button>
-          {!webhooksAllowed && hasBrandingValues ? (
-            <>
-              <Button variant="outline" onClick={props.onPrimaryActionWithoutBranding}>
-                Save without branding
-              </Button>
-              <PrimaryActionButton onClick={onUpgrade}>
-                Upgrade to save with branding
-              </PrimaryActionButton>
-            </>
-          ) : (
-            <PrimaryActionButton
-              ref={saveButtonRef}
-              loading={props.isPrimaryActionLoading}
-              onClick={props.onPrimaryAction}
-            >
-              {props.primaryActionLabel}
-            </PrimaryActionButton>
-          )}
+          <PrimaryActionButton
+            loading={props.isPrimaryActionLoading}
+            onClick={props.onPrimaryAction}
+          >
+            {props.primaryActionLabel}
+          </PrimaryActionButton>
         </HStack>
       )}
     </DialogFooter>

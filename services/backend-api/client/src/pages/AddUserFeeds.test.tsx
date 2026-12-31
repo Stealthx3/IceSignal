@@ -1,13 +1,11 @@
 import { ChakraProvider } from "@chakra-ui/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
-import { ProductKey } from "../constants";
-import { useDiscordUserMe, useUserMe } from "../features/discordUser";
+import { useDiscordUserMe } from "../features/discordUser";
 import { FeedScopeProvider, useUserFeeds } from "../features/feed";
 import type { FeedScope } from "../features/feed/contexts/FeedScopeContext";
-import { PricingDialogContext } from "../features/subscriptionProducts";
 import { system } from "../utils/theme";
 import AddUserFeeds from "./AddUserFeeds";
 
@@ -22,35 +20,26 @@ vi.mock("../features/feed", async (importOriginal) => ({
 }));
 
 const renderPage = (scope: FeedScope = {}) => {
-  const onOpenPricing = vi.fn();
-
   render(
     <QueryClientProvider client={new QueryClient()}>
       <ChakraProvider value={system}>
         <MemoryRouter>
           <FeedScopeProvider value={scope}>
-            <PricingDialogContext.Provider value={{ onOpen: onOpenPricing }}>
-              <AddUserFeeds />
-            </PricingDialogContext.Provider>
+            <AddUserFeeds />
           </FeedScopeProvider>
         </MemoryRouter>
       </ChakraProvider>
     </QueryClientProvider>,
   );
-
-  return onOpenPricing;
 };
 
 beforeEach(() => {
   vi.mocked(useDiscordUserMe).mockReturnValue({
     data: { maxUserFeeds: 3 },
   } as never);
-  vi.mocked(useUserMe).mockReturnValue({
-    data: { result: { subscription: { product: { key: ProductKey.Free } } } },
-  } as never);
 });
 
-it("shows the workspace allowances when the owner has a free personal plan", () => {
+it("shows the workspace's limits in workspace scope", () => {
   vi.mocked(useUserFeeds).mockReturnValue({ data: { total: 16 } } as never);
 
   renderPage({
@@ -62,16 +51,13 @@ it("shows the workspace allowances when the owner has a free personal plan", () 
 
   expect(screen.getByText("16/70")).toBeVisible();
   expect(screen.getByText("1000", { exact: true })).toBeVisible();
-  expect(screen.queryByRole("button", { name: "Increase Limits" })).toBeNull();
 });
 
-it("shows the personal allowances and opens pricing in personal scope", () => {
+it("shows the personal feed limit and doesn't guess the daily article limit", () => {
   vi.mocked(useUserFeeds).mockReturnValue({ data: { total: 1 } } as never);
 
-  const onOpenPricing = renderPage();
+  renderPage();
 
   expect(screen.getByText("1/3")).toBeVisible();
-  expect(screen.getByText("50", { exact: true })).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "Increase Limits" }));
-  expect(onOpenPricing).toHaveBeenCalledOnce();
+  expect(screen.getByText("Shown on each feed's page")).toBeVisible();
 });

@@ -6,13 +6,11 @@ import { describe, it, expect, vi } from "vitest";
 import { system } from "@/utils/theme";
 import ApiAdapterError from "@/utils/ApiAdapterError";
 import { ApiErrorCode } from "@/utils/getStandardErrorCodeMessage";
-import { PricingDialogContext } from "@/features/subscriptionProducts";
 import { UserFeed } from "../../types";
 import { EditDeliveryScheduleDialog, FormSchema } from "./index";
 
 // The refresh-rate error must explain the limit the backend enforces for THIS
-// feed (plan floor or platform-provider floor) and only offer the upgrade CTA
-// when an upgrade can actually lower it.
+// feed (the instance's fastest rate or a platform-provider floor).
 
 const baseFeed = {
   id: "feed-1",
@@ -29,7 +27,6 @@ const planLimitedFeed = {
   refreshRateLimits: {
     minimumSeconds: 600,
     maximumSeconds: 86400,
-    canUpgrade: true,
     limitedBy: "plan",
   },
 } as unknown as UserFeed;
@@ -39,7 +36,6 @@ const platformLimitedFeed = {
   refreshRateLimits: {
     minimumSeconds: 3600,
     maximumSeconds: 86400,
-    canUpgrade: false,
     limitedBy: "platform",
   },
 } as unknown as UserFeed;
@@ -52,18 +48,14 @@ const rateNotAllowedError = new ApiAdapterError("Refresh rate is not allowed.", 
 const renderDialog = ({
   feed = planLimitedFeed,
   onUpdate,
-  onOpenPricingDialog,
 }: {
   feed?: UserFeed;
   onUpdate: (data: unknown) => Promise<void>;
-  onOpenPricingDialog?: () => void;
 }) => {
   const user = userEvent.setup();
   const result = render(
     <ChakraProvider value={system}>
-      <PricingDialogContext.Provider value={{ onOpen: onOpenPricingDialog ?? vi.fn() }}>
-        <EditDeliveryScheduleDialog isOpen onClose={vi.fn()} feed={feed} onUpdate={onUpdate} />
-      </PricingDialogContext.Provider>
+      <EditDeliveryScheduleDialog isOpen onClose={vi.fn()} feed={feed} onUpdate={onUpdate} />
     </ChakraProvider>,
   );
 
@@ -77,32 +69,23 @@ const typeRefreshRate = async (user: ReturnType<typeof userEvent.setup>, minutes
 };
 
 describe("EditDeliveryScheduleDialog - refresh rate limits", () => {
-  it("explains the resolved plan minimum and shows the upgrade CTA when an upgrade helps", async () => {
+  it("names the fastest rate allowed when the requested one is faster", async () => {
     const onUpdate = vi.fn().mockRejectedValueOnce(rateNotAllowedError);
-    const onOpenPricingDialog = vi.fn();
-    const { user } = renderDialog({ onUpdate, onOpenPricingDialog });
+    const { user } = renderDialog({ onUpdate });
 
     await typeRefreshRate(user, "5");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(
-      await screen.findByText(
-        "Your current plan only allows checking this feed once every 10.0 minutes or more.",
-      ),
+      await screen.findByText("The fastest refresh rate available is every 10.0 minutes."),
     ).toBeInTheDocument();
-
-    const upgradeButton = screen.getByRole("button", { name: "Upgrade for faster refresh rates" });
-    await user.click(upgradeButton);
-    expect(onOpenPricingDialog).toHaveBeenCalledTimes(1);
   });
 
-  it("explains a platform-provider minimum without offering an upgrade", async () => {
+  it("explains a platform-provider minimum", async () => {
     const onUpdate = vi.fn().mockRejectedValueOnce(rateNotAllowedError);
-    const onOpenPricingDialog = vi.fn();
     const { user } = renderDialog({
       feed: platformLimitedFeed,
       onUpdate,
-      onOpenPricingDialog,
     });
 
     await typeRefreshRate(user, "20");
@@ -113,34 +96,6 @@ describe("EditDeliveryScheduleDialog - refresh rate limits", () => {
         "This premium feed can only be checked once every 60.0 minutes or more.",
       ),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Upgrade for faster refresh rates" }),
-    ).not.toBeInTheDocument();
-    expect(onOpenPricingDialog).not.toHaveBeenCalled();
-  });
-
-  it("reports the fastest available rate when no plan upgrade can lower the minimum", async () => {
-    const noUpgradeFeed = {
-      ...baseFeed,
-      refreshRateLimits: {
-        minimumSeconds: 300,
-        maximumSeconds: 86400,
-        canUpgrade: false,
-        limitedBy: "plan",
-      },
-    } as unknown as UserFeed;
-    const onUpdate = vi.fn().mockRejectedValueOnce(rateNotAllowedError);
-    const { user } = renderDialog({ feed: noUpgradeFeed, onUpdate });
-
-    await typeRefreshRate(user, "1");
-    await user.click(screen.getByRole("button", { name: "Save" }));
-
-    expect(
-      await screen.findByText("The fastest refresh rate available is every 5.0 minutes."),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Upgrade for faster refresh rates" }),
-    ).not.toBeInTheDocument();
   });
 
   it("explains the backend maximum for an over-long rate", async () => {
@@ -164,7 +119,7 @@ describe("EditDeliveryScheduleDialog - refresh rate limits", () => {
     expect(await screen.findByText("Refresh rate is not allowed.")).toBeInTheDocument();
   });
 
-  it("does not show the upgrade CTA for unrelated errors", async () => {
+  it("shows the server's message for unrelated errors", async () => {
     const onUpdate = vi
       .fn()
       .mockRejectedValueOnce(new ApiAdapterError("Something went wrong", { statusCode: 500 }));
@@ -173,18 +128,13 @@ describe("EditDeliveryScheduleDialog - refresh rate limits", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(await screen.findByText("Something went wrong")).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Upgrade for faster refresh rates" }),
-    ).not.toBeInTheDocument();
   });
 
-  it("hints at the plan minimum before submitting", () => {
+  it("hints at the fastest rate before submitting", () => {
     renderDialog({ onUpdate: vi.fn() });
 
     expect(
-      screen.getByText(
-        "Your plan allows checking as often as every 10.0 minutes. Lower rates are available on paid plans.",
-      ),
+      screen.getByText("This feed can be checked as often as every 10.0 minutes."),
     ).toBeInTheDocument();
   });
 
@@ -226,22 +176,20 @@ describe("EditDeliveryScheduleDialog - refresh rate limits", () => {
 
     await typeRefreshRate(user, "5");
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText(/Your current plan only allows checking/)).toBeInTheDocument();
+    expect(await screen.findByText(/The fastest refresh rate available/)).toBeInTheDocument();
 
     rerender(
       <ChakraProvider value={system}>
-        <PricingDialogContext.Provider value={{ onOpen: vi.fn() }}>
-          <EditDeliveryScheduleDialog
-            isOpen={false}
-            onClose={vi.fn()}
-            feed={planLimitedFeed}
-            onUpdate={onUpdate}
-          />
-        </PricingDialogContext.Provider>
+        <EditDeliveryScheduleDialog
+          isOpen={false}
+          onClose={vi.fn()}
+          feed={planLimitedFeed}
+          onUpdate={onUpdate}
+        />
       </ChakraProvider>,
     );
     await waitFor(() =>
-      expect(screen.queryByText(/Your current plan only allows checking/)).not.toBeInTheDocument(),
+      expect(screen.queryByText(/The fastest refresh rate available/)).not.toBeInTheDocument(),
     );
   });
 });

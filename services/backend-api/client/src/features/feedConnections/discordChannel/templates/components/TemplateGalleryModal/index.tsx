@@ -24,9 +24,6 @@ import { UserFeed } from "@/features/feed";
 import { FeedDiscordChannelConnection } from "@/types";
 import { TemplateGalleryLayout } from "./TemplateGalleryLayout";
 import { MessageComponentRoot } from "../../../messageBuilder/types";
-import { PRICE_IDS, ProductKey } from "@/constants";
-import { usePaddleContext } from "@/features/subscriptionProducts";
-import { UpgradePrompt } from "./UpgradePrompt";
 import { PreviewColumn } from "./PreviewColumn";
 import { ModalFooterActions } from "./ModalFooterActions";
 import { BrandingProvider, useBrandingContext } from "./BrandingContext";
@@ -109,81 +106,7 @@ const TemplateGalleryModalInner = (props: TemplateGalleryModalProps) => {
     finalFocusRef,
   } = props;
 
-  const { webhooksAllowed, hasBrandingValues, getBranding, clearBranding } = useBrandingContext();
-
-  const { openCheckout, isLoaded: isPaddleLoaded, getPricePreview } = usePaddleContext();
-
-  const [billingInterval, setBillingInterval] = useState<"month" | "year">("month");
-  const [tier1Prices, setTier1Prices] = useState<{
-    month?: string;
-    year?: string;
-  }>({});
-  const [isPriceLoading, setIsPriceLoading] = useState(false);
-  const [isPaddleCheckoutOpen, setIsPaddleCheckoutOpen] = useState(false);
-
-  const [modalView, setModalView] = useState<"editor" | "upgrade">("editor");
-  const upgradeHeadingRef = useRef<HTMLParagraphElement>(null);
-  const saveButtonRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!isOpen) {
-      setModalView("editor");
-      setBillingInterval("month");
-      setIsPaddleCheckoutOpen(false);
-    }
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (modalView !== "upgrade" || !isPaddleLoaded) return undefined;
-
-    let cancelled = false;
-    setIsPriceLoading(true);
-
-    getPricePreview([
-      { priceId: PRICE_IDS[ProductKey.Tier1].month, quantity: 1 },
-      { priceId: PRICE_IDS[ProductKey.Tier1].year, quantity: 1 },
-    ])
-      .then((previews) => {
-        if (cancelled) return;
-        const tier1 = previews.find((p) => p.id === ProductKey.Tier1);
-
-        if (tier1) {
-          const monthPrice = tier1.prices.find((p) => p.interval === "month");
-          const yearPrice = tier1.prices.find((p) => p.interval === "year");
-
-          setTier1Prices({
-            month: monthPrice?.formattedPrice,
-            year: yearPrice?.formattedPrice,
-          });
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (!cancelled) setIsPriceLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [modalView, isPaddleLoaded]);
-
-  useEffect(() => {
-    if (modalView === "upgrade") {
-      setTimeout(() => upgradeHeadingRef.current?.focus(), 0);
-    } else if (modalView === "editor") {
-      setTimeout(() => saveButtonRef.current?.focus(), 0);
-    }
-  }, [modalView]);
-
-  const prevWebhooksAllowedRef = useRef(webhooksAllowed);
-  useEffect(() => {
-    if (!prevWebhooksAllowedRef.current && webhooksAllowed && modalView !== "editor") {
-      setModalView("editor");
-      setIsPaddleCheckoutOpen(false);
-    }
-
-    prevWebhooksAllowedRef.current = webhooksAllowed;
-  }, [webhooksAllowed, modalView]);
+  const { getBranding } = useBrandingContext();
 
   const hasArticles = articles.length > 0;
   const canTestSend = hasArticles && !!selectedTemplateId && !!selectedArticleId;
@@ -295,12 +218,6 @@ const TemplateGalleryModalInner = (props: TemplateGalleryModalProps) => {
       return;
     }
 
-    if (!webhooksAllowed && hasBrandingValues) {
-      setModalView("upgrade");
-
-      return;
-    }
-
     callback(getBranding());
   };
 
@@ -319,39 +236,6 @@ const TemplateGalleryModalInner = (props: TemplateGalleryModalProps) => {
       props.onSave(branding);
     });
   };
-
-  const upgradePromptElement = (
-    <UpgradePrompt
-      upgradeHeadingRef={upgradeHeadingRef}
-      billingInterval={billingInterval}
-      onBillingIntervalChange={setBillingInterval}
-      isPriceLoading={isPriceLoading}
-      tier1Prices={tier1Prices}
-      isPaddleLoaded={isPaddleLoaded}
-      onCheckout={(priceId) => {
-        // Hide this dialog while Paddle's overlay checkout is open so the overlay is the only modal
-        // layer (a modal dialog makes everything outside it inert, including a body-level Paddle
-        // overlay). The dialog's in-progress state is preserved; it reappears on completion or if
-        // the user closes checkout without paying.
-        setIsPaddleCheckoutOpen(true);
-        openCheckout({
-          prices: [{ priceId, quantity: 1 }],
-          displayMode: "overlay",
-          onClose: () => setIsPaddleCheckoutOpen(false),
-        });
-      }}
-      onBackToEditor={() => setModalView("editor")}
-      onSaveWithoutBranding={() => {
-        clearBranding();
-
-        if (props.mode === "editor") {
-          props.onSave();
-        } else if (selectedTemplateId) {
-          props.onPrimaryAction(selectedTemplateId);
-        }
-      }}
-    />
-  );
 
   const previewColumnElement = (
     <PreviewColumn
@@ -375,18 +259,6 @@ const TemplateGalleryModalInner = (props: TemplateGalleryModalProps) => {
   );
 
   const renderModalBodyContent = () => {
-    if (modalView === "upgrade") {
-      const hasPreview = isActuallyLoading || previewMessages.length > 0;
-
-      if (!hasPreview) {
-        return upgradePromptElement;
-      }
-
-      return (
-        <TemplateGalleryLayout templateList={upgradePromptElement} preview={previewColumnElement} />
-      );
-    }
-
     if (showErrorPanel) {
       return (
         <TestSendErrorPanel
@@ -473,7 +345,7 @@ const TemplateGalleryModalInner = (props: TemplateGalleryModalProps) => {
   };
 
   const renderFooter = () => {
-    if (showErrorPanel || modalView !== "editor") return null;
+    if (showErrorPanel) return null;
 
     if (props.mode === "editor") {
       return (
@@ -483,15 +355,8 @@ const TemplateGalleryModalInner = (props: TemplateGalleryModalProps) => {
           tertiaryActionLabel={tertiaryActionLabel}
           onTertiaryAction={onTertiaryAction}
           onCancel={props.onCancel || onClose}
-          onSaveWithoutBranding={() => {
-            if (props.isSaveLoading) return;
-            clearBranding();
-            props.onSave();
-          }}
-          onUpgrade={() => setModalView("upgrade")}
           isSaveLoading={props.isSaveLoading}
           onSave={handleSave}
-          saveButtonRef={saveButtonRef}
         />
       );
     }
@@ -502,34 +367,24 @@ const TemplateGalleryModalInner = (props: TemplateGalleryModalProps) => {
         showTemplateError={showTemplateError}
         tertiaryActionLabel={tertiaryActionLabel}
         onTertiaryAction={onTertiaryAction}
-        onUpgrade={() => setModalView("upgrade")}
         secondaryActionLabel={props.secondaryActionLabel}
         onSecondaryAction={props.onSecondaryAction}
-        onPrimaryActionWithoutBranding={() => {
-          clearBranding();
-          if (selectedTemplateId) props.onPrimaryAction(selectedTemplateId);
-        }}
         onPrimaryAction={handlePrimaryAction}
         isPrimaryActionLoading={props.isPrimaryActionLoading}
         primaryActionLabel={props.primaryActionLabel}
-        saveButtonRef={saveButtonRef}
       />
     );
   };
 
   return (
     <DialogRoot
-      // Visually hidden while Paddle checkout is open, but the flow is still active (state is kept).
-      open={isOpen && !isPaddleCheckoutOpen}
+      open={isOpen}
       onOpenChange={(e) => {
-        // Ignore the close that comes from hiding the dialog for checkout; only a genuine user
-        // dismissal (while checkout is not open) should tear down the flow.
-        if (!e.open && !isPaddleCheckoutOpen) onClose();
+        if (!e.open) onClose();
       }}
       size={{ base: "full", md: "xl" }}
       scrollBehavior="inside"
       closeOnInteractOutside
-      closeOnEscape={modalView === "editor"}
       finalFocusEl={finalFocusRef ? () => finalFocusRef.current : undefined}
     >
       <DialogContent
@@ -540,12 +395,6 @@ const TemplateGalleryModalInner = (props: TemplateGalleryModalProps) => {
         minH={{ base: "100dvh", md: "0" }}
         my={{ base: "0", md: 16 }}
         data-testid={testId}
-        onKeyDown={(e) => {
-          if (e.key === "Escape" && modalView === "upgrade") {
-            e.stopPropagation();
-            setModalView("editor");
-          }
-        }}
       >
         <DialogHeader>
           <DialogTitle id="template-gallery-modal-header">

@@ -25,7 +25,6 @@ import {
   Flex,
 } from "@chakra-ui/react";
 import {
-  FaArrowUp,
   FaCheck,
   FaXmark,
   FaUpRightFromSquare,
@@ -38,7 +37,7 @@ import { BoxConstrained } from "../components";
 import { Panel } from "@/components/Panel";
 import { PrimaryActionButton } from "@/components/PrimaryActionButton";
 import { AutoResizeTextarea } from "../components/AutoResizeTextarea";
-import { pages, ProductKey } from "../constants";
+import { pages } from "../constants";
 import {
   ensureUrlScheme,
   useCreateUserFeed,
@@ -49,8 +48,7 @@ import {
 import { useScopeCrumbLabel } from "../contexts/ScopeLabelContext";
 import { feedLimitCountInput } from "../features/feed/utils/feedLimitCountInput";
 import { useCreateUserFeedUrlValidation } from "../features/feed/hooks/useCreateUserFeedUrlValidation";
-import { useDiscordUserMe, useUserMe } from "../features/discordUser";
-import { PricingDialogContext } from "@/features/subscriptionProducts";
+import { useDiscordUserMe } from "../features/discordUser";
 import { SourceFeedContext, SourceFeedProvider, SourceFeedSelector } from "@/features/feed";
 import { useCreateUserFeedDeduplicatedUrls } from "../features/feed/hooks/useCreateUserFeedDeduplicatedUrls";
 import { notifyInfo } from "../utils/notifyInfo";
@@ -479,8 +477,6 @@ const UploadProgressView = ({
 
 const AddFormView = ({ onSubmitted }: { onSubmitted: (urls: string[]) => void }) => {
   const { data: discordUserMe } = useDiscordUserMe();
-  const { data: userMe } = useUserMe();
-  const { onOpen: onOpenPricingDialog } = useContext(PricingDialogContext);
   const [urls, setUrls] = useState<string[]>();
   const [ignoreExisting, setIgnoreExisting] = useState(false);
   const [error, setError] = useState<"EMPTY" | "FAILED_TO_DEDUPLICATE">();
@@ -500,9 +496,6 @@ const AddFormView = ({ onSubmitted }: { onSubmitted: (urls: string[]) => void })
     feedCount,
     personalMaxFeeds: discordUserMe?.maxUserFeeds,
   });
-  const dailyArticleLimit = workspaceId
-    ? maxDailyArticles
-    : userMe && (userMe.result.subscription.product.key === ProductKey.Free ? 50 : 1000);
 
   const onChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setError(undefined);
@@ -584,23 +577,9 @@ const AddFormView = ({ onSubmitted }: { onSubmitted: (urls: string[]) => void })
               borderColor="border"
               as="aside"
             >
-              <HStack
-                justifyContent="space-between"
-                alignItems="flex-start"
-                flexWrap="wrap"
-                gap={4}
-                aria-labelledby="limits"
-              >
-                <Heading as="h2" size="md" id="limits">
-                  Limits
-                </Heading>
-                {!workspaceId && (
-                  <Button variant="outline" onClick={() => onOpenPricingDialog()}>
-                    <FaArrowUp />
-                    Increase Limits
-                  </Button>
-                )}
-              </HStack>
+              <Heading as="h2" size="md" id="limits">
+                Limits
+              </Heading>
               <HStack separator={<Separator orientation="vertical" />}>
                 <Stack flex={1}>
                   <Heading as="h3" size="sm" fontWeight="semibold">
@@ -618,7 +597,11 @@ const AddFormView = ({ onSubmitted }: { onSubmitted: (urls: string[]) => void })
                   <Heading as="h3" size="sm" fontWeight="semibold">
                     Daily Article Limit Per Feed
                   </Heading>
-                  {dailyArticleLimit === undefined ? <Spinner /> : <Text>{dailyArticleLimit}</Text>}
+                  {/* The API gives the number for workspaces only; a personal feed's own page
+                      shows it once the feed exists. */}
+                  {!workspaceId && <Text>Shown on each feed&apos;s page</Text>}
+                  {workspaceId && maxDailyArticles === undefined && <Spinner />}
+                  {workspaceId && maxDailyArticles !== undefined && <Text>{maxDailyArticles}</Text>}
                 </Stack>
               </HStack>
             </Stack>

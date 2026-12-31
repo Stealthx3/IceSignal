@@ -36,10 +36,6 @@ vi.mock("@/features/feed/contexts/UserFeedConnectionContext", () => ({
   UserFeedConnectionProvider: ({ children }: { children: ReactNode }) => children,
 }));
 
-vi.mock("../../hooks/useSendTestArticleDirect", () => ({
-  useSendTestArticleDirect: () => ({ isPending: false, mutateAsync: vi.fn() }),
-}));
-
 vi.mock("../../hooks/useConnection", () => ({
   useConnection: () => ({ connection: undefined }),
 }));
@@ -47,15 +43,6 @@ vi.mock("../../hooks/useConnection", () => ({
 vi.mock("./DiscordChannelConnectionPreview", () => ({
   DiscordChannelConnectionPreview: () => null,
 }));
-
-vi.mock("@/features/subscriptionProducts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/features/subscriptionProducts")>();
-
-  return {
-    ...actual,
-    useIsFeatureAllowed: () => ({ loaded: true, allowed: true }),
-  };
-});
 
 const renderForm = () => {
   const user = userEvent.setup();

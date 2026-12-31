@@ -274,7 +274,7 @@ test.describe("Feed Settings", () => {
       await expect(refreshRateInput).toHaveValue("30", { timeout: 10000 });
     });
 
-    test("saving a refresh rate below the plan minimum explains why", async ({
+    test("saving a refresh rate below the minimum explains why", async ({
       page,
       testFeed,
     }) => {
@@ -289,14 +289,14 @@ test.describe("Feed Settings", () => {
       await expect(refreshRateInput).toBeVisible({ timeout: 10000 });
 
       // The e2e stack sets the default refresh rate to 1 minute (the retry
-      // backoff spec needs fast ticks), so 0.5 is below the plan's fastest
+      // backoff spec needs fast ticks), so 0.5 is below the fastest
       // allowed rate and the server rejects it.
       await refreshRateInput.fill("0.5");
       await page.getByRole("button", { name: "Save" }).click();
 
       // The dialog stays open and the error alert (rendered at the bottom of
       // the form) states the fastest available rate instead of a generic
-      // message. No upgrade CTA: no paid tier unlocks anything faster.
+      // message.
       const alert = page.getByRole("alert");
       await expect(alert).toBeVisible({ timeout: 10000 });
       await expect(
@@ -305,9 +305,6 @@ test.describe("Feed Settings", () => {
       await expect(
         alert.getByText(/fastest refresh rate available is every 1\.0 minutes/),
       ).toBeVisible();
-      await expect(
-        alert.getByRole("button", { name: "Upgrade for faster refresh rates" }),
-      ).not.toBeVisible();
     });
 
     test("can update article date checks", async ({ page, testFeed }) => {

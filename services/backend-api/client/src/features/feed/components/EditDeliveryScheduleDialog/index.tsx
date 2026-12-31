@@ -1,10 +1,9 @@
 import { yupResolver } from "@hookform/resolvers/yup";
 import { Box, Button, HStack, RadioGroup as ChakraRadioGroup, Stack, Text } from "@chakra-ui/react";
 import { Controller, useForm } from "react-hook-form";
-import React, { useContext, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { InferType, array, number, object, string } from "yup";
 import { InlineErrorAlert, PrimaryActionButton } from "@/components";
-import { PricingDialogContext } from "@/features/subscriptionProducts";
 import ApiAdapterError from "@/utils/ApiAdapterError";
 import {
   DialogBody,
@@ -107,7 +106,6 @@ const buildRateNotAllowedError = (
       message: `Refresh rates cannot be slower than every ${(limits.maximumSeconds / 3600).toFixed(
         1,
       )} hours.`,
-      canUpgrade: false,
     };
   }
 
@@ -120,24 +118,13 @@ const buildRateNotAllowedError = (
       message: `This premium feed can only be checked once every ${formatRefreshInterval(
         limits.minimumSeconds,
       )} or more.`,
-      canUpgrade: false,
-    };
-  }
-
-  if (!limits.canUpgrade) {
-    return {
-      message: `The fastest refresh rate available is every ${formatRefreshInterval(
-        limits.minimumSeconds,
-      )}.`,
-      canUpgrade: false,
     };
   }
 
   return {
-    message: `Your current plan only allows checking this feed once every ${formatRefreshInterval(
+    message: `The fastest refresh rate available is every ${formatRefreshInterval(
       limits.minimumSeconds,
-    )} or more.`,
-    canUpgrade: true,
+    )}.`,
   };
 };
 
@@ -209,11 +196,6 @@ interface Props {
 
 interface SubmitError {
   message: string;
-  /**
-   * True when the requested rate is faster than the user's plan allows and a
-   * paid tier exists that unlocks lower rates.
-   */
-  canUpgrade: boolean;
 }
 
 export const EditDeliveryScheduleDialog: React.FC<Props> = ({
@@ -235,7 +217,6 @@ export const EditDeliveryScheduleDialog: React.FC<Props> = ({
     defaultValues: defaultValues(feed),
   });
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
-  const { onOpen: onOpenPricingDialog } = useContext(PricingDialogContext);
 
   useEffect(() => {
     if (isOpen) {
@@ -280,7 +261,6 @@ export const EditDeliveryScheduleDialog: React.FC<Props> = ({
         if (!times.length) {
           setSubmitError({
             message: "Add at least one valid delivery time.",
-            canUpgrade: false,
           });
 
           return;
@@ -290,7 +270,6 @@ export const EditDeliveryScheduleDialog: React.FC<Props> = ({
           setSubmitError({
             message:
               "This premium feed can be scheduled at most once per day.",
-            canUpgrade: feed.refreshRateLimits.canUpgrade,
           });
 
           return;
@@ -324,13 +303,11 @@ export const EditDeliveryScheduleDialog: React.FC<Props> = ({
         setSubmitError(
           buildRateNotAllowedError(feed, attemptedRateSeconds) ?? {
             message: err.message,
-            canUpgrade: false,
           },
         );
       } else {
         setSubmitError({
           message: err instanceof Error ? err.message : "Something went wrong. Please try again.",
-          canUpgrade: false,
         });
       }
     }
@@ -405,19 +382,11 @@ export const EditDeliveryScheduleDialog: React.FC<Props> = ({
                         </HStack>
                         {!errors.userRefreshRateMinutes && (
                           <Text fontSize="sm" color="fg.muted">
-                            {feed.refreshRateLimits.limitedBy === "platform" ? (
-                              <>
-                                This premium feed can be checked as often as every{" "}
-                                {formatRefreshInterval(feed.refreshRateLimits.minimumSeconds)}.
-                              </>
-                            ) : (
-                              <>
-                                Your plan allows checking as often as every{" "}
-                                {formatRefreshInterval(feed.refreshRateLimits.minimumSeconds)}.
-                                {feed.refreshRateLimits.canUpgrade &&
-                                  " Lower rates are available on paid plans."}
-                              </>
-                            )}
+                            {feed.refreshRateLimits.limitedBy === "platform"
+                              ? "This premium feed"
+                              : "This feed"}{" "}
+                            can be checked as often as every{" "}
+                            {formatRefreshInterval(feed.refreshRateLimits.minimumSeconds)}.
                           </Text>
                         )}
                       </Field>
@@ -465,16 +434,7 @@ export const EditDeliveryScheduleDialog: React.FC<Props> = ({
             {submitError && (
               <InlineErrorAlert
                 title="Failed to update the delivery schedule"
-                description={
-                  <Stack gap={3} alignItems="flex-start">
-                    <Text>{submitError.message}</Text>
-                    {submitError.canUpgrade && (
-                      <Button size="sm" onClick={() => onOpenPricingDialog()}>
-                        Upgrade for faster refresh rates
-                      </Button>
-                    )}
-                  </Stack>
-                }
+                description={submitError.message}
               />
             )}
           </Stack>
