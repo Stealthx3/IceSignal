@@ -3,6 +3,7 @@ import { Schema, ValidationError } from "yup";
 import ApiAdapterError from "./ApiAdapterError";
 import { getStandardErrorCodeMessage } from "./getStandardErrorCodeMessage";
 import getStatusCodeErrorMessage from "./getStatusCodeErrorMessage";
+import { isServerWordedErrorCode } from "./serverWordedErrorCodes";
 
 interface StandardApiError {
   /**
@@ -143,10 +144,9 @@ const handleStatusCode = async (res: Response) => {
     } else if (json.isStandardized) {
       // console.log("is standard", getStandardErrorCodeMessage(json.code));
       const retrySeconds = (json as { retryAfterSeconds?: unknown }).retryAfterSeconds;
-      // The server names the limit, the count and any feeds that stayed off.
-      const limitMessage = json.code === "FEED_LIMIT_REACHED" && json.message;
+      const serverMessage = isServerWordedErrorCode(json.code) && json.message;
       const errorMessage =
-        limitMessage ||
+        serverMessage ||
         (json.code === "PREMIUM_LOOKUP_LIMIT_REACHED" &&
         typeof retrySeconds === "number" &&
         retrySeconds > 0

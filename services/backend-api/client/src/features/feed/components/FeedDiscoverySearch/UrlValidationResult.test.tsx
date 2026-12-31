@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ChakraProvider } from "@chakra-ui/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -320,7 +320,7 @@ describe("UrlValidationResult", () => {
       expect(screen.getByRole("button", { name: /add example feed/i })).toBeInTheDocument();
     });
 
-    it("shows favicon using resolved URL domain", () => {
+    it("shows the first letter of the resolved URL's domain", () => {
       renderComponent({
         url: "https://example.com",
         validationStatus: "success",
@@ -332,30 +332,8 @@ describe("UrlValidationResult", () => {
         },
       });
 
-      const icon = document.querySelector("img");
-      expect(icon).toHaveAttribute(
-        "src",
-        "https://www.google.com/s2/favicons?sz=32&domain=blog.example.com",
-      );
-    });
-
-    it("shows letter avatar fallback on image error", () => {
-      renderComponent({
-        url: "https://example.com",
-        validationStatus: "success",
-        validationData: {
-          result: {
-            resolvedToUrl: "https://example.com/rss.xml",
-            feedTitle: "Example Feed",
-          },
-        },
-      });
-
-      const icon = document.querySelector("img");
-      expect(icon).not.toBeNull();
-      fireEvent.error(icon!);
-
-      expect(screen.getByText("E")).toBeInTheDocument();
+      expect(screen.getByText("B")).toBeInTheDocument();
+      expect(document.querySelector("img")).toBeNull();
     });
   });
 

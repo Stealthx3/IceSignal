@@ -1,8 +1,7 @@
-import { useState } from "react";
 import { Box, HStack, Stack, Text, Button } from "@chakra-ui/react";
 import { FaPlus, FaCheck, FaTriangleExclamation } from "react-icons/fa6";
-import { getAvatarColor } from "@/utils/getAvatarColor";
 import { Panel } from "@/components/Panel";
+import { FeedAvatar } from "../FeedAvatar";
 
 interface SetupChecklistCardProps {
   feed: {
@@ -15,8 +14,6 @@ interface SetupChecklistCardProps {
 }
 
 export const SetupChecklistCard = ({ feed, onAddConnection }: SetupChecklistCardProps) => {
-  const [imgError, setImgError] = useState(false);
-
   let domain: string;
 
   try {
@@ -71,40 +68,7 @@ export const SetupChecklistCard = ({ feed, onAddConnection }: SetupChecklistCard
       <Stack gap={3}>
         <HStack gap={3}>
           <Box flexShrink={0}>
-            {imgError ? (
-              <Box
-                w="32px"
-                h="32px"
-                borderRadius="full"
-                bg={getAvatarColor(feed.title)}
-                display="flex"
-                alignItems="center"
-                justifyContent="center"
-              >
-                <Text color="fg" fontSize="sm" fontWeight="bold" lineHeight="1" aria-hidden="true">
-                  {feed.title.charAt(0).toUpperCase()}
-                </Text>
-              </Box>
-            ) : (
-              <Box
-                w="32px"
-                h="32px"
-                borderRadius="l3"
-                bg="white"
-                display="flex"
-                alignItems="center"
-                justifyContent="center"
-                flexShrink={0}
-              >
-                <img
-                  src={`https://www.google.com/s2/favicons?sz=32&domain=${domain}`}
-                  alt=""
-                  width={28}
-                  height={28}
-                  onError={() => setImgError(true)}
-                />
-              </Box>
-            )}
+            <FeedAvatar domain={domain} />
           </Box>
           <Box flex={1} minW={0}>
             <Text fontWeight="bold" lineClamp={1} title={feed.title}>
