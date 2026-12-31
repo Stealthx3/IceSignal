@@ -112,7 +112,7 @@ Both sizes count what is downloaded and what it unpacks to. The `feed-requests` 
 
 #### Limit How Many Requests Run at Once
 
-- `FEED_REQUESTS_MAX_CONCURRENT_FEEDS` (default `25`): feeds requested at the same time. The others wait before their connection is opened, and the wait doesn't count towards their time limit. Lookups, for example when somebody adds a feed, go to the front of the line, but hold at most a fifth of the places (5 by default, always at least one). A lookup that waits longer than a minute ends with a request to try again.
+- `FEED_REQUESTS_MAX_CONCURRENT_FEEDS` (default `25`): feeds requested at the same time. The others wait before their connection is opened, and the wait doesn't count towards their time limit. Lookups, for example when somebody adds a feed, go to the front of the line, but hold at most a fifth of the places (5 by default, always at least one). A lookup that waits longer than 40 seconds ends with a request to try again.
 - `FEED_REQUESTS_MAX_CONCURRENT_ARTICLE_PAGES` (default `20`): article pages requested at the same time. They have places of their own, so they never take a feed's.
 
 A place is free again when the answer is stored, or when storing it has taken 10 seconds. Both limits count inside one `feed-requests` process.

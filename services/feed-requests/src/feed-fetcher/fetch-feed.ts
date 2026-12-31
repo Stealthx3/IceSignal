@@ -23,6 +23,10 @@ import type { PartitionedRequestsStore } from '../stores/postgres/partitioned-re
 
 const HTTP_STATUS_NOT_MODIFIED = 304;
 
+// With the 15 seconds of the request itself, a lookup still answers before a
+// common reverse proxy gives up (after 60 seconds).
+const DEFAULT_MAX_LOOKUP_WAIT_MS = 40_000;
+
 const DEFAULT_STALENESS_THRESHOLD_SECONDS = 1800;
 
 const isStaleSince = (createdAt: Date, thresholdSeconds: number) =>
@@ -168,7 +172,7 @@ export function createFetchFeedFlow({
   cacheNamespaceSecret,
   feedPlaces = createFeedPlaces(),
   pagePlaces = createPagePlaces(),
-  maxLookupWaitMs = 60_000,
+  maxLookupWaitMs = DEFAULT_MAX_LOOKUP_WAIT_MS,
 }: {
   /** Shared with the scheduled fetches of the same process. */
   feedPlaces?: Places;
