@@ -3,7 +3,6 @@
 # SPDX-FileCopyrightText: 2026 IceSignal contributors
 # shellcheck source=/dev/null
 . /etc/icesignal/env.sh
-/usr/local/bin/icesignal-backoff wait backend-api
 export OTEL_SERVICE_NAME="${OTEL_SERVICE_NAME:-icesignal-backend-api}"
 cd /usr/src/app/services/backend-api || exit 1
-exec node dist/main.js
+exec /usr/local/bin/icesignal-backoff run backend-api node dist/main.js

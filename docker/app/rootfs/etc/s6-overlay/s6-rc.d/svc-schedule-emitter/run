@@ -3,7 +3,6 @@
 # SPDX-FileCopyrightText: 2026 IceSignal contributors
 # shellcheck source=/dev/null
 . /etc/icesignal/env.sh
-/usr/local/bin/icesignal-backoff wait schedule-emitter
 export OTEL_SERVICE_NAME="${OTEL_SERVICE_NAME:-icesignal-schedule-emitter}"
 cd /usr/src/app/services/backend-api || exit 1
-exec node dist/scripts/schedule-emitter.js
+exec /usr/local/bin/icesignal-backoff run schedule-emitter node dist/scripts/schedule-emitter.js
