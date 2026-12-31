@@ -138,8 +138,10 @@ export class ScheduleHandlerService {
 
       // Reddit fetches through the owner's grant only; a reddit feed that
       // lost its lookup key (dead credential) must idle here, not fetch its
-      // raw URL — reddit serves nothing anonymously anymore.
-      if (isRedditFeedUrl(url)) {
+      // raw URL — reddit serves nothing anonymously anymore. With Reddit
+      // connections off (BACKEND_API_ENABLE_REDDIT_ACCOUNTS), Reddit feeds
+      // are plain .rss feeds and fetch like any other.
+      if (this.redditAccountsEnabled() && isRedditFeedUrl(url)) {
         continue;
       }
 
@@ -279,8 +281,9 @@ export class ScheduleHandlerService {
       const mapKey = `${feed.url}|${scheduledAt}`;
 
       // Same credential rule as the interval path: a keyless reddit feed has
-      // no usable grant, so it must idle instead of fetching its raw URL.
-      if (isRedditFeedUrl(feed.url)) {
+      // no usable grant, so it must idle instead of fetching its raw URL
+      // (unless Reddit connections are off).
+      if (this.redditAccountsEnabled() && isRedditFeedUrl(feed.url)) {
         continue;
       }
 
@@ -312,6 +315,10 @@ export class ScheduleHandlerService {
   // plain URL. A reddit feed without a usable credential emits nothing — the
   // feed idles until its owner connects. Non-reddit lookup-key feeds keep
   // fetching their raw URL with the stored key for request-row identity.
+  private redditAccountsEnabled(): boolean {
+    return this.deps.config.BACKEND_API_ENABLE_REDDIT_ACCOUNTS === true;
+  }
+
   private resolveLookupKeyBatchItem(input: {
     url: string;
     usePlatformProvider?: boolean;
@@ -330,7 +337,11 @@ export class ScheduleHandlerService {
   }): UrlBatchItem | null {
     let headers: Record<string, string> | undefined;
 
-    if (isRedditFeedUrl(input.url)) {
+    // With Reddit connections off, a Reddit feed is a plain .rss feed: no
+    // stored grant is decrypted or sent, and it keeps fetching (with its
+    // lookup key, so its request history carries on). Turned back on, it
+    // fetches with the grant again.
+    if (this.redditAccountsEnabled() && isRedditFeedUrl(input.url)) {
       const credentials = pickFeedCredentialSource({
         feed: { workspaceId: input.workspaceId },
         user: { externalCredentials: input.users?.[0]?.externalCredentials },

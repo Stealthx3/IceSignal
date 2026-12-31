@@ -245,3 +245,58 @@ describe("switching a Reddit .rss feed to the Reddit source adapter", () => {
     );
   });
 });
+
+describe("filtering on a source extension (_reddit.over_18)", () => {
+  it("leaves NSFW posts out with \"_reddit__over_18 does not contain true\"", async () => {
+    const {
+      getArticleFilterResults,
+      ExpressionType,
+      LogicalExpressionOperator,
+      RelationalExpressionLeft,
+      RelationalExpressionOperator,
+      RelationalExpressionRight,
+    } = await import("../filters");
+    const feed = JSON.stringify({
+      version: "https://jsonfeed.org/version/1.1",
+      title: "r/example",
+      items: [
+        {
+          id: "t3_nsfw",
+          url: "https://www.reddit.com/r/example/comments/nsfw/",
+          title: "NSFW post",
+          _reddit: { over_18: true },
+        },
+        {
+          id: "t3_sfw",
+          url: "https://www.reddit.com/r/example/comments/sfw/",
+          title: "Other post",
+          _reddit: { over_18: false },
+        },
+      ],
+    });
+    const { articles } = await parseArticlesFromXml(feed);
+    const byId = Object.fromEntries(articles.map((a) => [a.flattened.id, a]));
+
+    // The parser flattens the extension with the field delimiter and drops
+    // false values: the field is "true" on NSFW posts and missing otherwise.
+    assert.strictEqual(byId.t3_nsfw!.flattened[`_reddit${DL}over_18`], "true");
+    assert.strictEqual(byId.t3_sfw!.flattened[`_reddit${DL}over_18`], undefined);
+
+    const expression = {
+      type: ExpressionType.Logical,
+      op: LogicalExpressionOperator.And,
+      children: [
+        {
+          type: ExpressionType.Relational,
+          op: RelationalExpressionOperator.Contains,
+          not: true,
+          left: { type: RelationalExpressionLeft.Article, value: `_reddit${DL}over_18` },
+          right: { type: RelationalExpressionRight.String, value: "true" },
+        },
+      ],
+    } as const;
+
+    assert.strictEqual(getArticleFilterResults(expression as never, byId.t3_nsfw!).result, false);
+    assert.strictEqual(getArticleFilterResults(expression as never, byId.t3_sfw!).result, true);
+  });
+});
