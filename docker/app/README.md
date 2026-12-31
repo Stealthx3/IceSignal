@@ -28,6 +28,8 @@ MongoDB, Postgres, Redis and RabbitMQ run in their own containers.
 3. In the Discord developer portal, add
    `https://<domain>/api/v1/discord/callback-v2` as an OAuth2 redirect.
 4. Run `docker compose up -d`. Serve port 8000 through your HTTPS proxy.
+   Compose publishes it on `127.0.0.1` only; set `ICESIGNAL_BIND=0.0.0.0` if
+   the proxy runs on another machine.
 
 Each release attaches this compose file and env file with that release's
 version already written in (`app-compose.yml` and `app-example.env`).
@@ -48,6 +50,7 @@ derived one.
 | `ICESIGNAL_REDIS_URI` | `redis://redis:6379` |
 | `ICESIGNAL_RABBITMQ_URI` | `amqp://guest:guest@rabbitmq:5672` |
 | `ICESIGNAL_PORT` | `8000`, the published host port (compose only) |
+| `ICESIGNAL_BIND` | `127.0.0.1`, the host address the port is published on (compose only) |
 
 Feed requests go out with the user-agent
 `IceSignal/<version> (+<public URL>; <contact email>)`.
@@ -65,13 +68,23 @@ generates the following and keeps them in the `icesignal-data` volume under
 - the Postgres password.
 
 Later starts reuse them. Compose runs it as the `secrets` service before
-Postgres starts, because Postgres reads its password from that volume
-(`POSTGRES_PASSWORD_FILE`). Back the volume up with the databases: losing it
-signs everyone out, and you'd have to reset the Postgres password by hand.
+Postgres starts, and it also writes a copy of the Postgres password into the
+`postgres-secret` volume. That volume is the only one Postgres mounts
+(`POSTGRES_PASSWORD_FILE`), so Postgres can't read the other secrets.
+
+Back the `icesignal-data` volume up with the databases. Losing it loses the
+encryption key, and with it anything stored encrypted with that key (such as
+connected Reddit accounts' tokens), which then has to be connected again. It
+also signs everyone out, and you'd have to reset the Postgres password by
+hand.
 
 The datastores have no published ports and are reachable only on the compose
 network. MongoDB, Redis and RabbitMQ run without passwords there, as in the
 separate-service setup.
+
+The services inside the app container run as root, as upstream's images do.
+The container holds only IceSignal's own processes and publishes one port;
+running each service as its own user is a later hardening step.
 
 ## Health and logs
 
@@ -93,7 +106,9 @@ no data migration:
 - **Point at the existing datastores.** Set `ICESIGNAL_MONGODB_URI` and
   `ICESIGNAL_POSTGRES_URI`, or reuse their volumes in `compose.yml`.
 - **Make MongoDB a replica set.** It has to run as one (`--replSet dbrs`); the
-  app initiates the set on first start if it isn't one yet.
+  app initiates a single-node set on first start if it isn't one yet. A URI
+  that names several hosts, or a `mongodb+srv://` URI, is taken to be a set
+  you already run, and is left alone.
 
 For IceRSS, rehearse in a lab guest against a copy of its databases first. The
 production cutover is the owner's step.

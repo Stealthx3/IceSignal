@@ -11,14 +11,18 @@ x-image: &app-image ${ICESIGNAL_IMAGE:-ghcr.io/stealthx3/icesignal}:${ICESIGNAL_
 
 services:
   # Generates internal secrets into the data volume on first run, before the
-  # datastores start, so Postgres can read its password from there.
+  # datastores start. The Postgres password also goes into its own volume,
+  # the only one Postgres mounts, so Postgres never sees the other secrets.
   secrets:
     image: *app-image
     entrypoint: ["/usr/local/bin/icesignal-init-secrets"]
     restart: "no"
     network_mode: none
+    environment:
+      - ICESIGNAL_POSTGRES_SECRET_DIR=/postgres-secret
     volumes:
       - icesignal-data:/data
+      - postgres-secret:/postgres-secret
 
   app:
     image: *app-image
@@ -27,7 +31,9 @@ services:
       - path: ./.env
         required: false
     ports:
-      - "${ICESIGNAL_PORT:-8000}:8000"
+      # Loopback only: put an HTTPS proxy in front (see README.md). To
+      # publish on every interface, set ICESIGNAL_BIND=0.0.0.0.
+      - "${ICESIGNAL_BIND:-127.0.0.1}:${ICESIGNAL_PORT:-8000}:8000"
     volumes:
       - icesignal-data:/data
     depends_on:
@@ -45,7 +51,7 @@ services:
       - icesignal
 
   mongo:
-    image: mongo:8.0
+    image: mongo:8.0@sha256:409c6c0c62512e19f2b24460e17d5114ed147d555ef4b782d72c902cb816c81c
     restart: unless-stopped
     # A single-node replica set: the backend uses transactions. The app
     # initiates the set on first start.
@@ -62,14 +68,14 @@ services:
       - icesignal
 
   postgres:
-    image: postgres:17-alpine
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     restart: unless-stopped
     depends_on:
       secrets:
         condition: service_completed_successfully
     environment:
       - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD_FILE=/icesignal/secrets/postgres-password
+      - POSTGRES_PASSWORD_FILE=/icesignal-secret/postgres-password
     healthcheck:
       test: ["CMD", "pg_isready", "-q", "-d", "postgres", "-U", "postgres"]
       interval: 10s
@@ -78,12 +84,12 @@ services:
       start_period: 20s
     volumes:
       - postgres-data:/var/lib/postgresql/data
-      - icesignal-data:/icesignal:ro
+      - postgres-secret:/icesignal-secret:ro
     networks:
       - icesignal
 
   redis:
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     restart: unless-stopped
     command: ["redis-server", "--save", "60", "1"]
     healthcheck:
@@ -97,7 +103,7 @@ services:
       - icesignal
 
   rabbitmq:
-    image: rabbitmq:3-alpine
+    image: rabbitmq:3-alpine@sha256:d7af1c87c5f1eda13fcfca06db452bf3aeab6619fc3358b68535c0c02c4e52bc
     restart: unless-stopped
     # RabbitMQ keeps its data under the node name, which comes from the hostname.
     hostname: rabbitmq
@@ -119,6 +125,7 @@ networks:
 
 volumes:
   icesignal-data:
+  postgres-secret:
   mongodb-data:
   postgres-data:
   redis-data:

@@ -34,6 +34,47 @@ const exampleAdapter: SourceAdapterDefinition = {
 };
 
 describe('createSourceAdapterRegistry', () => {
+  it('treats an adapter whose match() throws as no match', () => {
+    const throwing: SourceAdapterDefinition = {
+      ...exampleAdapter,
+      kind: 'throwing',
+      match() {
+        throw new Error('bad URL');
+      },
+      canonicalUrl() {
+        throw new Error('bad URL');
+      },
+    };
+    const { matchUrl, canonicalUrl } = createSourceAdapterRegistry([
+      throwing,
+      exampleAdapter,
+    ]);
+
+    assert.deepStrictEqual(matchUrl('https://feeds.example.com/news'), {
+      platform: 'example',
+      kind: 'channel',
+      value: 'news',
+    });
+    assert.strictEqual(matchUrl('https://other.example.org/'), null);
+    assert.strictEqual(
+      canonicalUrl('https://feeds.example.com/news/'),
+      'https://feeds.example.com/news',
+    );
+  });
+
+  it('returns null when canonicalUrl() throws', () => {
+    const { canonicalUrl } = createSourceAdapterRegistry([
+      {
+        ...exampleAdapter,
+        canonicalUrl() {
+          throw new Error('bad URL');
+        },
+      },
+    ]);
+
+    assert.strictEqual(canonicalUrl('https://feeds.example.com/news'), null);
+  });
+
   it('matches URLs, with the source kind as the platform', () => {
     const { matchUrl, kinds } = createSourceAdapterRegistry([exampleAdapter]);
 

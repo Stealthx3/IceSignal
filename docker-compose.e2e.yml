@@ -82,10 +82,6 @@ services:
       context: .
       dockerfile: services/feed-requests/Dockerfile
       target: build
-      # Set NPM_TOKEN (GitHub read:packages) in the root .env to build the
-      # private adapters package in; empty keeps the OSS build (silent skip).
-      args:
-        NPM_TOKEN: ${NPM_TOKEN:-}
     restart: "no"
     command: "npm run migration:up"
     depends_on:
@@ -127,8 +123,6 @@ services:
     build:
       context: .
       dockerfile: services/feed-requests/Dockerfile
-      args:
-        NPM_TOKEN: ${NPM_TOKEN:-}
     restart: "no"
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -182,8 +176,6 @@ services:
     build:
       context: .
       dockerfile: services/feed-requests/Dockerfile
-      args:
-        NPM_TOKEN: ${NPM_TOKEN:-}
     restart: "no"
     extra_hosts:
       - "host.docker.internal:host-gateway"

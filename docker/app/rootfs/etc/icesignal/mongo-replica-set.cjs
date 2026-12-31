@@ -17,18 +17,42 @@ if (!uri) {
   process.exit(1);
 }
 
-const parsed = new URL(uri);
-const setName = parsed.searchParams.get("replicaSet");
-const host = parsed.host;
+// WHATWG URL rejects MongoDB's multi-host form (mongodb://a:1,b:2/db), so
+// split the URI by hand: scheme, credentials, hosts, path, query.
+const match = /^(mongodb(?:\+srv)?:\/\/)(?:([^@/]*)@)?([^/?]*)(\/[^?]*)?(?:\?(.*))?$/.exec(uri);
+if (!match) {
+  console.error("mongo-replica-set: BACKEND_API_MONGODB_URI is not a MongoDB URI");
+  process.exit(1);
+}
+const [, scheme, credentials, hostList, path, query] = match;
+const params = new URLSearchParams(query || "");
+const setName = params.get("replicaSet");
+const hosts = hostList.split(",");
+const host = hosts[0];
+const isSrv = scheme === "mongodb+srv://";
 const deadline = Date.now() + Number(process.env.ICESIGNAL_MONGO_WAIT_MS || 180000);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function attempt() {
+  // A set given by several hosts or by SRV already exists: managing it is
+  // the operator's job, so only check that it answers.
+  if (isSrv || hosts.length > 1) {
+    const client = new MongoClient(uri, { serverSelectionTimeoutMS: 5000 });
+    try {
+      await client.connect();
+      await client.db("admin").command({ ping: 1 });
+      console.log("mongo-replica-set: a multi-host or SRV URI, leaving the set alone");
+    } finally {
+      await client.close();
+    }
+    return;
+  }
   // Connect to the one host directly: the set may not exist yet.
-  const direct = new URL(uri);
-  direct.searchParams.delete("replicaSet");
-  direct.searchParams.set("directConnection", "true");
-  const client = new MongoClient(direct.toString(), { serverSelectionTimeoutMS: 5000 });
+  const directParams = new URLSearchParams(params);
+  directParams.delete("replicaSet");
+  directParams.set("directConnection", "true");
+  const direct = `${scheme}${credentials ? `${credentials}@` : ""}${host}${path || "/"}?${directParams}`;
+  const client = new MongoClient(direct, { serverSelectionTimeoutMS: 5000 });
   try {
     await client.connect();
     const admin = client.db("admin");
