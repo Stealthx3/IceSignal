@@ -91,7 +91,7 @@ describe("getExplanationText", () => {
         3_600_000,
       );
 
-      expect(text).toContain("MonitoRSS has already seen this article");
+      expect(text).toContain("IceSignal has already seen this article");
       expect(text).not.toContain("feed host limits how often new responses");
       expect(text).not.toContain("Your feed checks for new content every");
     });

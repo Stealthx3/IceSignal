@@ -60,7 +60,7 @@ export const NewHeader = ({
             <HStack gap={2} minW={0}>
               <Flex alignItems="center" overflow="hidden">
                 {bot && (
-                  <Link to={logoHref ?? pages.userFeeds()} aria-label="MonitoRSS Home">
+                  <Link to={logoHref ?? pages.userFeeds()} aria-label="IceSignal Home">
                     <Flex alignItems="center" paddingBottom="1" overflow="hidden">
                       <Avatar
                         src={bot.avatar || undefined}
@@ -75,9 +75,9 @@ export const NewHeader = ({
                         overflow="hidden"
                         textOverflow="ellipsis"
                         fontWeight="bold"
-                        title="MonitoRSS"
+                        title="IceSignal"
                       >
-                        MonitoRSS
+                        IceSignal
                       </chakra.span>
                     </Flex>
                   </Link>

@@ -131,7 +131,7 @@ const mockV2WithSpoiler = {
 };
 
 const mockV1Message = {
-  content: "Hello from MonitoRSS!",
+  content: "Hello from IceSignal!",
   embeds: [
     {
       title: "Test Embed Title",
@@ -172,10 +172,10 @@ describe("DiscordMessageDisplay", () => {
       expect(screen.getByText("Custom empty message")).toBeInTheDocument();
     });
 
-    it("renders MonitoRSS header in empty state", () => {
+    it("renders IceSignal header in empty state", () => {
       renderWithChakra(<DiscordMessageDisplay messages={[]} />);
 
-      expect(screen.getByText("MonitoRSS")).toBeInTheDocument();
+      expect(screen.getByText("IceSignal")).toBeInTheDocument();
       expect(screen.getByText("✓ APP")).toBeInTheDocument();
     });
   });
@@ -280,8 +280,8 @@ describe("DiscordMessageDisplay", () => {
     it("renders V1 message content through DiscordView", () => {
       renderWithChakra(<DiscordMessageDisplay messages={[mockV1Message]} />);
 
-      // Verify MonitoRSS header renders
-      expect(screen.getByText("MonitoRSS")).toBeInTheDocument();
+      // Verify IceSignal header renders
+      expect(screen.getByText("IceSignal")).toBeInTheDocument();
 
       // Verify DiscordView is rendered with correct props
       const discordView = screen.getByTestId("discord-view");
@@ -294,7 +294,7 @@ describe("DiscordMessageDisplay", () => {
       renderWithChakra(<DiscordMessageDisplay messages={[mockV1Message]} />);
 
       // Verify message content is passed through
-      expect(screen.getByTestId("message-content")).toHaveTextContent("Hello from MonitoRSS!");
+      expect(screen.getByTestId("message-content")).toHaveTextContent("Hello from IceSignal!");
     });
 
     it("passes V1 embed title and description to DiscordView", () => {
@@ -314,12 +314,12 @@ describe("DiscordMessageDisplay", () => {
   });
 
   describe("Discord Header", () => {
-    it("renders MonitoRSS avatar", () => {
+    it("renders IceSignal avatar", () => {
       renderWithChakra(<DiscordMessageDisplay messages={[mockV2Message]} />);
 
       // The avatar image stays hidden until it loads (it never loads in JSDOM), which makes
       // its computed accessible name empty, so assert on the alt text screen readers announce.
-      const avatar = screen.getByAltText("MonitoRSS");
+      const avatar = screen.getByAltText("IceSignal");
 
       expect(avatar).toBeInTheDocument();
     });

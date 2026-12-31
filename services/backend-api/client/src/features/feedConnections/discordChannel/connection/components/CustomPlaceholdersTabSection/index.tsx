@@ -126,7 +126,7 @@ export const CustomPlaceholdersTabSection = () => {
         feature={BlockableFeature.CustomPlaceholders}
         supporterTier={SupporterTier.T1}
         alternateText={`While you can use this feature, you must be a supporter at a sufficient tier to
-          have this feature applied during delivery. Consider supporting MonitoRSS's free services and open-source development!`}
+          have this feature applied during delivery. Consider supporting IceSignal's free services and open-source development!`}
       />
       <FormProvider {...formMethods}>
         <form

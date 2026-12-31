@@ -103,9 +103,9 @@ export const getExplanationText = (
     case ArticleDeliveryOutcome.WouldDeliver:
       return `This article would be delivered to Discord when the feed is next processed. ${timingText}`;
     case ArticleDeliveryOutcome.FirstRunBaseline:
-      return "This feed is in its learning phase. MonitoRSS skips pre-existing articles to avoid flooding your channel with old content.";
+      return "This feed is in its learning phase. IceSignal skips pre-existing articles to avoid flooding your channel with old content.";
     case ArticleDeliveryOutcome.DuplicateId:
-      return "MonitoRSS has already seen this article. It may have been delivered previously, or recorded when the feed was first added. Either way, it won't be sent again to avoid duplicates.";
+      return "IceSignal has already seen this article. It may have been delivered previously, or recorded when the feed was first added. Either way, it won't be sent again to avoid duplicates.";
     case ArticleDeliveryOutcome.BlockedByComparison:
       return "The fields in your Blocking Comparisons haven't changed since this article was last checked.";
     case ArticleDeliveryOutcome.FilteredByDateCheck:
@@ -119,9 +119,9 @@ export const getExplanationText = (
     case ArticleDeliveryOutcome.WouldDeliverPassingComparison:
       return `This article was seen before, but one of your Passing Comparison fields changed, so it will be re-delivered as an update. ${timingText}`;
     case ArticleDeliveryOutcome.FeedUnchanged:
-      return "The feed's content hasn't changed since it was last checked. MonitoRSS skips unchanged feeds to save resources. New articles will be detected automatically once the publisher has indicated that there are new changes.";
+      return "The feed's content hasn't changed since it was last checked. IceSignal skips unchanged feeds to save resources. New articles will be detected automatically once the publisher has indicated that there are new changes.";
     case ArticleDeliveryOutcome.FeedError:
-      return "MonitoRSS couldn't fetch or parse this feed. This may be temporary (server issues) or indicate a problem with the feed URL.";
+      return "IceSignal couldn't fetch or parse this feed. This may be temporary (server issues) or indicate a problem with the feed URL.";
     default:
       return "";
   }
@@ -202,7 +202,7 @@ export const ArticleDeliveryDetails = ({
       const nextCheckText = getNextCheckText(nextRetryAtIso);
       const nextCheckSuffix = nextCheckText ? ` ${nextCheckText}` : "";
 
-      return `Skipped (Learning Phase): This article existed before the feed was added. MonitoRSS skips pre-existing articles to avoid flooding your channel with old content. New articles will be delivered to all ${connectionCount} connection${plural} once learning completes (within ${formattedTime}).${nextCheckSuffix}`;
+      return `Skipped (Learning Phase): This article existed before the feed was added. IceSignal skips pre-existing articles to avoid flooding your channel with old content. New articles will be delivered to all ${connectionCount} connection${plural} once learning completes (within ${formattedTime}).${nextCheckSuffix}`;
     }
 
     if (hasPartialDelivery()) {

@@ -125,7 +125,7 @@ ${EMAIL_STYLES}
   <tr><td class="email-card" style="background:${L.card};border:1px solid ${L.cardBorder};border-radius:12px;overflow:hidden;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
       <tr><td class="email-band" style="padding:18px 36px;background:${L.band};border-bottom:1px solid ${L.bandRule};">
-        <span class="email-wordmark" style="font-size:18px;font-weight:700;letter-spacing:-0.2px;color:${L.wordmark};">MonitoRSS</span>
+        <span class="email-wordmark" style="font-size:18px;font-weight:700;letter-spacing:-0.2px;color:${L.wordmark};">IceSignal</span>
       </td></tr>
       <tr><td style="height:3px;background:{{#if railWarn}}${L.warnRail}{{else}}${L.accent}{{/if}};font-size:0;line-height:0;">&nbsp;</td></tr>
       <tr><td style="padding:34px 36px 32px;">{{> @partial-block}}</td></tr>

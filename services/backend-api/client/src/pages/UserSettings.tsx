@@ -497,7 +497,7 @@ const UserSettingsInner = () => {
                                     both disallowed yearly plans, prevented subscriptions from
                                     starting on any day of the month, and made tax compliance
                                     difficult. While it has worked well enough in the past, it is
-                                    not viable for sustaining the public service that MonitoRSS
+                                    not viable for sustaining the public service that IceSignal
                                     provides in the long run.
                                   </Text>
                                 </AccordionItemContent>
@@ -524,7 +524,7 @@ const UserSettingsInner = () => {
                                     In a way, yes. Unfortunately, the original Patreon tiers 1 and 2
                                     are no longer available due to the disproportionate load they
                                     place on the bot when compared to the revenue they generate. As
-                                    a result, they have been discontinued to ensure that MonitoRSS
+                                    a result, they have been discontinued to ensure that IceSignal
                                     can continue to be hosted for free.
                                     <br />
                                     <br /> On the upside, yearly plans are now available at a 15%

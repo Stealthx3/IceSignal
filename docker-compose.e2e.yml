@@ -102,7 +102,7 @@ services:
       - FEED_REQUESTS_START_TARGET=service
       - FEED_REQUESTS_REDIS_URI=redis://feed-requests-redis-cache:6379
       - FEED_REQUESTS_REDIS_DISABLE_CLUSTER=true
-      - FEED_REQUESTS_FEED_REQUEST_DEFAULT_USER_AGENT=MonitoRSS
+      - FEED_REQUESTS_FEED_REQUEST_DEFAULT_USER_AGENT=IceSignal
     networks:
       - e2e-default
 
@@ -154,7 +154,7 @@ services:
       - FEED_REQUESTS_REDIS_URI=redis://feed-requests-redis-cache:6379
       - FEED_REQUESTS_REDIS_DISABLE_CLUSTER=true
       - FEED_REQUESTS_FEEDS_MONGODB_URI=mongodb://mongo:27017/rss?replicaSet=dbrs&directConnection=true
-      - FEED_REQUESTS_FEED_REQUEST_DEFAULT_USER_AGENT=MonitoRSS
+      - FEED_REQUESTS_FEED_REQUEST_DEFAULT_USER_AGENT=IceSignal
       # Platform-response freshness must stay <= the backend's premium-refresh
       # floor (60s here): a higher value makes the host cache hold re-fetches
       # of the same platform URL past the feed's whole delivery window, so the
@@ -210,7 +210,7 @@ services:
       - FEED_REQUESTS_REDIS_URI=redis://feed-requests-redis-cache:6379
       - FEED_REQUESTS_REDIS_DISABLE_CLUSTER=true
       - FEED_REQUESTS_FEEDS_MONGODB_URI=mongodb://mongo:27017/rss?replicaSet=dbrs&directConnection=true
-      - FEED_REQUESTS_FEED_REQUEST_DEFAULT_USER_AGENT=MonitoRSS
+      - FEED_REQUESTS_FEED_REQUEST_DEFAULT_USER_AGENT=IceSignal
       # Same as feed-requests-service.
       - FEED_REQUESTS_PLATFORM_RESPONSE_FRESHNESS_SECONDS=60
       - PLATFORM_SOURCE_PROVIDER_BASE_URL=http://host.docker.internal:${E2E_VENDOR_MOCK_PORT:-3007}
@@ -374,7 +374,7 @@ services:
       - BACKEND_API_USER_FEEDS_API_KEY=user-feeds-api-key
       - BACKEND_API_FEED_REQUESTS_API_HOST=http://feed-requests-api:5000
       - BACKEND_API_FEED_REQUESTS_API_KEY=feed-requests-api-key
-      - BACKEND_API_FEED_USER_AGENT=MonitoRSS
+      - BACKEND_API_FEED_USER_AGENT=IceSignal
       - BACKEND_API_MONGODB_URI=mongodb://mongo:27017/rss?replicaSet=dbrs&directConnection=true
       - BACKEND_API_RABBITMQ_BROKER_URL=amqp://guest:guest@rabbitmq-broker:5672/
       - BACKEND_API_LOGIN_REDIRECT_URI=http://localhost:${E2E_FRONTEND_PORT:-3100}
@@ -450,7 +450,7 @@ services:
       - BACKEND_API_USER_FEEDS_API_KEY=user-feeds-api-key
       - BACKEND_API_FEED_REQUESTS_API_HOST=http://feed-requests-api:5000
       - BACKEND_API_FEED_REQUESTS_API_KEY=feed-requests-api-key
-      - BACKEND_API_FEED_USER_AGENT=MonitoRSS
+      - BACKEND_API_FEED_USER_AGENT=IceSignal
       - BACKEND_API_DISCORD_API_BASE_URL=http://host.docker.internal:${E2E_MOCK_DISCORD_PORT:-3002}/api/v9
       - BACKEND_API_DISCORD_BOT_TOKEN=fake-bot-token
       - BACKEND_API_DISCORD_CLIENT_ID=000000000000000001

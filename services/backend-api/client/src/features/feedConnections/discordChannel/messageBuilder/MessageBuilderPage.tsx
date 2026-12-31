@@ -441,7 +441,7 @@ const MessageBuilderContent: React.FC = () => {
                   <HStack gap={8}>
                     <Flex alignItems="center" overflow="hidden">
                       {discordBotData && (
-                        <RouterLink to={pages.userFeeds()} aria-label="MonitoRSS Home">
+                        <RouterLink to={pages.userFeeds()} aria-label="IceSignal Home">
                           <Flex alignItems="center" paddingBottom="1" overflow="hidden">
                             <Avatar
                               src={discordBotData.result.avatar || undefined}
@@ -456,10 +456,10 @@ const MessageBuilderContent: React.FC = () => {
                               overflow="hidden"
                               textOverflow="ellipsis"
                               fontWeight="bold"
-                              title="MonitoRSS"
+                              title="IceSignal"
                               color="fg"
                             >
-                              MonitoRSS
+                              IceSignal
                             </chakra.span>
                           </Flex>
                         </RouterLink>

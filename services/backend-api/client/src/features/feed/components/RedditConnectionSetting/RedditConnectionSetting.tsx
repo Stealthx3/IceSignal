@@ -49,7 +49,7 @@ export const RedditConnectionSetting = ({ onRemoveSuccess, onRemoveError }: Prop
           <Text color="fg.muted" fontSize="sm">
             {isRevoked
               ? "Your Reddit connection is no longer active. Reconnect your account so Reddit feeds keep using your higher rate limit quotas."
-              : "Allows MonitoRSS to use rate limits specific to your Reddit account, which has much higher rate limit quotas than the global rate limits. All Reddit feeds will automatically use your Reddit account if connected."}
+              : "Allows IceSignal to use rate limits specific to your Reddit account, which has much higher rate limit quotas than the global rate limits. All Reddit feeds will automatically use your Reddit account if connected."}
           </Text>
         </Stack>
       </Stack>

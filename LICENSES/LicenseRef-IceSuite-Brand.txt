@@ -1,0 +1,8 @@
+IceSuite brand assets
+
+Copyright (c) 2026 IceSignal contributors. All rights reserved.
+
+The logos, marks and icons covered by this notice are the IceSuite brand
+assets. No licence to copy, modify or distribute them is granted yet: the
+owner has not chosen one. They are included so the IceSignal control panel
+shows its own mark. A fork of IceSignal should replace them with its own.

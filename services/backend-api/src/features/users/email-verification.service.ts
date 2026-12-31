@@ -40,11 +40,11 @@ const PURPOSE_EMAILS: Record<
   { subject: string; template: Handlebars.TemplateDelegate }
 > = {
   "verify-email": {
-    subject: "Verify your email for MonitoRSS",
+    subject: "Verify your email for IceSignal",
     template: verificationTemplate,
   },
   "account-deletion": {
-    subject: "Confirm your MonitoRSS account deletion",
+    subject: "Confirm your IceSignal account deletion",
     template: accountDeletionTemplate,
   },
 };
@@ -59,7 +59,7 @@ const MAX_ATTEMPTS = 5;
 const RESEND_COOLDOWN_MS = 60 * 1000;
 // Cap on how many DISTINCT addresses a single user can have codes sent to within
 // the window. Independent of the per-(user,email) cooldown and the IP-based
-// route limit: bounds the "make MonitoRSS email arbitrary addresses" primitive
+// route limit: bounds the "make IceSignal email arbitrary addresses" primitive
 // regardless of IP. Re-sending to an already-targeted address is not counted.
 const DISTINCT_TARGET_WINDOW_MS = 60 * 60 * 1000;
 const MAX_DISTINCT_TARGETS = 5;
@@ -195,7 +195,7 @@ export class EmailVerificationService {
     const { subject, template } = PURPOSE_EMAILS[purpose];
 
     await this.deps.smtpTransport.sendMail({
-      from: createFromFormatter(this.deps.config)("MonitoRSS", "noreply"),
+      from: createFromFormatter(this.deps.config)("IceSignal", "noreply"),
       to: email,
       subject,
       html: this.renderEmail(template, { code }),
@@ -430,9 +430,9 @@ export class EmailVerificationService {
   ): Promise<void> {
     try {
       await this.deps.smtpTransport!.sendMail({
-        from: createFromFormatter(this.deps.config)("MonitoRSS", "noreply"),
+        from: createFromFormatter(this.deps.config)("IceSignal", "noreply"),
         to: restoredEmail,
-        subject: "Your MonitoRSS verified email change was reverted",
+        subject: "Your IceSignal verified email change was reverted",
         html: this.renderEmail(verifiedEmailRevertedTemplate, {
           restoredEmail,
         }),
@@ -466,9 +466,9 @@ export class EmailVerificationService {
 
     try {
       await this.deps.smtpTransport!.sendMail({
-        from: createFromFormatter(this.deps.config)("MonitoRSS", "noreply"),
+        from: createFromFormatter(this.deps.config)("IceSignal", "noreply"),
         to: oldEmail,
-        subject: "Your MonitoRSS verified email was changed",
+        subject: "Your IceSignal verified email was changed",
         html: this.renderEmail(verifiedEmailChangedTemplate, {
           oldEmail,
           newEmail,

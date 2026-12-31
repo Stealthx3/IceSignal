@@ -689,7 +689,7 @@ const AddFormView = ({ onSubmitted }: { onSubmitted: (urls: string[]) => void })
                       .
                       <br />
                       <br />
-                      You may also try submitting links to regular webpages and MonitoRSS will
+                      You may also try submitting links to regular webpages and IceSignal will
                       attempt to find RSS feeds related to the webpage.
                     </Text>
                   </AccordionItemContent>

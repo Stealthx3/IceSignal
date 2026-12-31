@@ -26,7 +26,7 @@ exports[`DiscordMessageDisplay > Snapshot Tests > matches snapshot for MediaGall
           M
         </span>
         <img
-          alt="MonitoRSS"
+          alt="IceSignal"
           class="chakra-avatar__image css-1odw0y2"
           data-categories="essential"
           data-part="image"
@@ -49,7 +49,7 @@ exports[`DiscordMessageDisplay > Snapshot Tests > matches snapshot for MediaGall
           <p
             class="css-fkgboc"
           >
-            MonitoRSS
+            IceSignal
           </p>
           <div
             class="css-ikklon"
@@ -140,7 +140,7 @@ exports[`DiscordMessageDisplay > Snapshot Tests > matches snapshot for V2 messag
           M
         </span>
         <img
-          alt="MonitoRSS"
+          alt="IceSignal"
           class="chakra-avatar__image css-1odw0y2"
           data-categories="essential"
           data-part="image"
@@ -163,7 +163,7 @@ exports[`DiscordMessageDisplay > Snapshot Tests > matches snapshot for V2 messag
           <p
             class="css-fkgboc"
           >
-            MonitoRSS
+            IceSignal
           </p>
           <div
             class="css-ikklon"
@@ -314,7 +314,7 @@ exports[`DiscordMessageDisplay > Snapshot Tests > matches snapshot for empty sta
           M
         </span>
         <img
-          alt="MonitoRSS"
+          alt="IceSignal"
           class="chakra-avatar__image css-1odw0y2"
           data-categories="essential"
           data-part="image"
@@ -337,7 +337,7 @@ exports[`DiscordMessageDisplay > Snapshot Tests > matches snapshot for empty sta
           <p
             class="css-fkgboc"
           >
-            MonitoRSS
+            IceSignal
           </p>
           <div
             class="css-ikklon"
@@ -387,7 +387,7 @@ exports[`DiscordMessageDisplay > Snapshot Tests > matches snapshot for loading s
           M
         </span>
         <img
-          alt="MonitoRSS"
+          alt="IceSignal"
           class="chakra-avatar__image css-1odw0y2"
           data-categories="essential"
           data-part="image"
@@ -410,7 +410,7 @@ exports[`DiscordMessageDisplay > Snapshot Tests > matches snapshot for loading s
           <p
             class="css-fkgboc"
           >
-            MonitoRSS
+            IceSignal
           </p>
           <div
             class="css-ikklon"

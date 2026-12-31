@@ -733,7 +733,7 @@ export const DiscordTextChannelConnectionDialogContent: React.FC<Props> = ({
                                   >
                                     <Alert.Indicator />
                                     <Alert.Description>
-                                      Messages in new threads will appear under the MonitoRSS name.
+                                      Messages in new threads will appear under the IceSignal name.
                                       The display name and avatar can&apos;t be customized with this
                                       option.
                                     </Alert.Description>

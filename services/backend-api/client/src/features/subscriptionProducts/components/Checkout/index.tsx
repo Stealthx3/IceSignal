@@ -229,7 +229,7 @@ export const Checkout = ({ cancelUrl }: Props) => {
                     <Heading ref={headingRef} fontWeight={600} fontSize="lg" as="h1" tabIndex={-1}>
                       Your benefits have been provisioned.
                     </Heading>
-                    <Text>Thank you for supporting MonitoRSS!</Text>
+                    <Text>Thank you for supporting IceSignal!</Text>
                     <PrimaryActionButton asChild size="sm">
                       <RouterLink to={cancelUrl || pages.userFeeds()}>
                         {cancelUrl ? "Back to previous page" : "Back to Home"}

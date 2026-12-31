@@ -143,7 +143,7 @@ for (const { name, html } of emails) {
 
 writeFileSync(
   join(outDir, "index.html"),
-  `<!DOCTYPE html><html><body style="font-family: sans-serif; padding: 24px;"><h1>MonitoRSS email previews</h1><p>Rendered through the real renderEmail helper (shared shell + footer). Toggle your OS light/dark mode to see the prefers-color-scheme adaptation.</p><ul>${indexLinks.join("")}</ul></body></html>`,
+  `<!DOCTYPE html><html><body style="font-family: sans-serif; padding: 24px;"><h1>IceSignal email previews</h1><p>Rendered through the real renderEmail helper (shared shell + footer). Toggle your OS light/dark mode to see the prefers-color-scheme adaptation.</p><ul>${indexLinks.join("")}</ul></body></html>`,
   "utf8",
 );
 
