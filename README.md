@@ -108,17 +108,20 @@ These settings accept comma-separated CIDR ranges. If your network uses public I
 - `FEED_REQUESTS_MAX_ARTICLE_PAGE_SIZE_MB` (default `5`): for pages that articles link to, which external properties read. The article is sent without the properties of a larger page.
 - `FEED_REQUESTS_REQUEST_TIMEOUT_MS` (default `15000`): the total time for one request, the download included.
 
-Both sizes count what is downloaded and what it unpacks to. The `feed-requests` service logs a warning for each refused feed or page, and for each article page it skips because a site's request limit is reached. Feeds and article pages share that limit, but today only two sites have one: `data.sec.gov` and `nasdaq.com`.
+Both sizes count what is downloaded and what it unpacks to. The `feed-requests` service logs a warning for each refused feed or page, and for each article page it skips because a site's request limit is reached. Feeds and article pages share that limit, but today only two sites have one: `data.sec.gov` and `nasdaq.com`. For all other sites, only article pages are limited, as described below.
 
-Article pages of every site are requested at most two at a time, across all feeds, with a pause of half a second after each one. A page that waits longer than 20 seconds is skipped with a warning, and its article is sent without the external properties. The site is the exact host name in the article's link; redirects aren't counted. Feeds don't wait for this.
+#### Limit How Many Requests Run at Once
 
-##### Memory
+- `FEED_REQUESTS_MAX_CONCURRENT_FEEDS` (default `25`): feeds requested at the same time. The others wait before their connection is opened, and the wait doesn't count towards their time limit.
+- `FEED_REQUESTS_MAX_CONCURRENT_ARTICLE_PAGES` (default `20`): article pages requested at the same time. They have places of their own, so they never take a feed's.
 
-Many requests run at the same time: with the default settings up to 75 scheduled feeds (3 batches of 25) and 500 article pages (100 deliveries of 5). If all of them had the largest size, their downloads alone would take about 3.2 GB, and several times that while they are processed. No compose file here sets a memory limit.
+A place is free again when the answer is stored, or when storing it has taken 10 seconds. Both limits count inside one `feed-requests` process.
 
-`FEED_REQUESTS_MAX_LARGE_BODIES_MB` (default `100`) therefore limits all feeds and pages over 256 KB together, while `feed-requests` downloads and stores them. Each counts with the largest size allowed for its kind, so by default 10 large feeds or 20 large pages run at once. The others wait, and the wait doesn't count towards their time limit. Expect up to about four times this value in memory at the worst moment, because a text exists in several forms while it is stored. Smaller feeds and pages don't wait; at the default settings they add at most about 150 MB, again up to four times. Lower the value on a small server.
+**Memory:** at the largest sizes, the defaults allow about 250 MB of feeds (25 × 10 MB) and 100 MB of article pages (20 × 5 MB) at once, and several times that while they are processed. These figures are calculated, not measured. They cover requests to other sites, not feeds read back from the database for delivery, and not the memory of `user-feeds`. No compose file here sets a memory limit. Lower the values on a small server.
 
-The limit doesn't cover feeds that are read back from the cache for delivery, nor the memory `user-feeds` needs to read feeds and pages.
+**Time:** the service handles 3 batches of 25 feeds at once. If every one of these 75 servers takes the full 15 seconds, all are done after 45 seconds. That is about 1,000 such feeds in 10 minutes, the default refresh time. With many slow feeds, raise the number of places.
+
+**Article pages of one site:** at most two are requested at a time, across all feeds, with half a second of pause after each one. `www.example.com` and `example.com` count as one site; other subdomains count on their own. A page that waits longer than 20 seconds is skipped with a warning, and its article is sent without the external properties. Known limits: redirects to another site aren't counted, and one feed can take both places of a popular site.
 
 #### Customize Site Domain
 

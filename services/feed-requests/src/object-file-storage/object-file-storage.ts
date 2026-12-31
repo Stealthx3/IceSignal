@@ -4,6 +4,7 @@ import {
   GetObjectCommand,
   NoSuchKey,
 } from '@aws-sdk/client-s3';
+import { STORAGE_TIMEOUT_MS } from '../shared/utils/with-timeout';
 
 const FEED_RESPONSE_BUCKET = 'monitorss-feed-responses';
 
@@ -41,6 +42,7 @@ export function createObjectFileStorageService({
           Key: key,
           Body: body,
         }),
+        { abortSignal: AbortSignal.timeout(STORAGE_TIMEOUT_MS) },
       );
     },
 

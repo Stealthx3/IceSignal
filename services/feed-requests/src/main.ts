@@ -11,8 +11,12 @@ import {
 import { createObjectFileStorageService } from './object-file-storage/object-file-storage';
 import { createHostRateLimiterService } from './host-rate-limiter/host-rate-limiter';
 import { createRequestBudgetLimiter } from './cache-storage/request-budget-limiter';
-import { createBodyBudget, type BodyBudget } from './feed-fetcher/body-budget';
 import { createFeedFetcherService } from './feed-fetcher/feed-fetcher';
+import {
+  createPagePlaces,
+  createPlaces,
+  type Places,
+} from './feed-fetcher/places';
 import { createPlatformProviderRouter } from './platform-providers/router';
 import {
   buildSourceAdapterRegistry,
@@ -75,20 +79,20 @@ interface CoreInfrastructure {
   feedFetcher: ReturnType<typeof createFeedFetcherService>;
 }
 
-// IceSignal's in-repo source adapters (ADR-013) replace upstream's private
-// @synzen/platform-adapters package behind the platform-providers seam.
-let bodyBudgetInstance: BodyBudget | undefined;
+let feedPlacesInstance: Places | undefined;
 
 // The API and the scheduled fetches usually run in one process, so they share
-// one budget.
-function getBodyBudget(): BodyBudget {
-  bodyBudgetInstance ??= createBodyBudget(
-    loadConfig().FEED_REQUESTS_MAX_LARGE_BODIES_MB * 1024 * 1024,
+// the places for feeds.
+function getFeedPlaces(): Places {
+  feedPlacesInstance ??= createPlaces(
+    loadConfig().FEED_REQUESTS_MAX_CONCURRENT_FEEDS,
   );
 
-  return bodyBudgetInstance;
+  return feedPlacesInstance;
 }
 
+// IceSignal's in-repo source adapters (ADR-013) replace upstream's private
+// @synzen/platform-adapters package behind the platform-providers seam.
 let sourceAdapterRegistryInstance: SourceAdapterRegistry | undefined;
 
 function getSourceAdapterRegistry(): SourceAdapterRegistry {
@@ -140,7 +144,6 @@ async function buildCoreInfrastructure(
     maxFeedBytes: config.FEED_REQUESTS_MAX_FEED_SIZE_MB * 1024 * 1024,
     maxArticlePageBytes:
       config.FEED_REQUESTS_MAX_ARTICLE_PAGE_SIZE_MB * 1024 * 1024,
-    bodyBudget: getBodyBudget(),
     platformResponseFreshnessSeconds:
       config.FEED_REQUESTS_PLATFORM_RESPONSE_FRESHNESS_SECONDS,
     objectFileStorage,
@@ -185,6 +188,10 @@ async function startApi() {
     isPlatformUrl: () => false,
     resolvePlatformUrl: buildPlatformUrlCanonicalizer(),
     discoveryHints: [],
+    feedPlaces: getFeedPlaces(),
+    pagePlaces: createPagePlaces({
+      max: config.FEED_REQUESTS_MAX_CONCURRENT_ARTICLE_PAGES,
+    }),
   });
 
   await app.listen({
@@ -238,6 +245,7 @@ async function startService() {
     hostRateLimiter,
     cacheStorage,
     publish,
+    feedPlaces: getFeedPlaces(),
   });
   const consumer = createQueueConsumer(
     connection,

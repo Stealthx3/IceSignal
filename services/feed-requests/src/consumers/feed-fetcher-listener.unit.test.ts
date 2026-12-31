@@ -105,6 +105,80 @@ describe('FeedFetcherListener', () => {
     assert.ok(listener);
   });
 
+  describe('many large feeds', () => {
+    const largeAnswer = (url: string) => ({
+      request: {
+        url,
+        status: RequestStatus.OK,
+        response: { body: { hashKey: url, contents: 'a'.repeat(300 * 1024) } },
+      },
+    });
+
+    it('shares the places over all batches', async () => {
+      let running = 0;
+      let most = 0;
+      cacheStorageService.setNX.mock.mockImplementation(async () => true);
+      feedFetcherService.fetchAndSaveResponse.mock.mockImplementation(
+        async (url: string) => {
+          running++;
+          most = Math.max(most, running);
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          running--;
+
+          return { request: { url, status: RequestStatus.OK } };
+        },
+      );
+      const batch = (name: string) =>
+        runHandler({
+          timestamp: Date.now(),
+          rateSeconds: 1800,
+          data: Array.from({ length: 25 }, (_, i) => ({
+            url: `https://${name}.test/${i}`,
+          })),
+        });
+      await Promise.all([batch('a'), batch('b'), batch('c')]);
+
+      assert.strictEqual(most, 25);
+      assert.strictEqual(
+        publishCallsFor(MessageBrokerQueue.UrlFetchCompleted).length,
+        75,
+      );
+    });
+
+    it('stores a large answer at once and only once', async () => {
+      const stored: string[][] = [];
+      cacheStorageService.setNX.mock.mockImplementation(async () => true);
+      partitionedRequestsStoreService.flushInserts.mock.mockImplementation(
+        async (inserts: Array<{ url: string }>) => {
+          stored.push(inserts.map(({ url }) => url));
+        },
+      );
+      feedFetcherService.fetchAndSaveResponse.mock.mockImplementation(
+        async (url: string) =>
+          url.endsWith('large')
+            ? largeAnswer(url)
+            : { request: { url, status: RequestStatus.OK } },
+      );
+      await runHandler({
+        timestamp: Date.now(),
+        rateSeconds: 1800,
+        data: [
+          { url: 'https://a.test/small' },
+          { url: 'https://a.test/large' },
+        ],
+      });
+
+      assert.deepStrictEqual(stored, [
+        ['https://a.test/large'],
+        ['https://a.test/small'],
+      ]);
+      assert.strictEqual(
+        publishCallsFor(MessageBrokerQueue.UrlFetchCompleted).length,
+        2,
+      );
+    });
+  });
+
   describe('emitFailedUrl', () => {
     it('publishes the url event', () => {
       listener.emitFailedUrl({ url: feedUrl });

@@ -7,10 +7,16 @@ import retryUntilTrue, {
 import calculateResponseFreshnessLifetime from './calculate-response-freshness-lifetime';
 import calculateCurrentResponseAge from './calculate-current-response-age';
 import type { FeedFetcherService } from './feed-fetcher';
+import { createPlaces, DEFAULT_FEED_PLACES, type Places } from './places';
+import { withTimeout } from '../shared/utils/with-timeout';
 import type { PartitionedRequestInsert } from './types';
 import { RequestSource, RequestStatus } from './types';
 import { PROVIDER_RATE_LIMITED_HEADER } from '../platform-providers/types';
 import type { PartitionedRequestsStore } from '../stores/postgres/partitioned-requests-store';
+
+// Stored answers of a batch wait for the whole batch. A larger one (compressed)
+// is stored at once, before it gives its place back, so that they don't add up.
+const MAX_BATCHED_BODY_LENGTH = 256 * 1024;
 
 // A host cache lifetime only overrides a feed's cadence when it is materially
 // longer. A 60-second margin absorbs scheduler tick and queue-processing jitter
@@ -57,6 +63,10 @@ export type ScheduledFetchEvent =
   | { kind: 'url-failed'; data: UrlFailedDisableFeedsPayload['data'] }
   | { kind: 'url-failing'; data: UrlFailingPayload['data'] }
   | { kind: 'fetch-completed'; data: UrlFetchCompletedPayload['data'] };
+
+type OkRequest = Awaited<
+  ReturnType<PartitionedRequestsStore['getLatestRequestWithOkStatus']>
+>;
 
 export interface ScheduledFetchProcessor {
   processBatch(batchRequest: BatchRequestMessage): Promise<void>;
@@ -155,9 +165,7 @@ export interface ScheduledFetchPolicies {
     isCacheStillActive: boolean;
     freshnessLifetimeMs?: number;
     responseAgeMs?: number;
-    latestOkRequest?: Awaited<
-      ReturnType<PartitionedRequestsStore['getLatestRequestWithOkStatus']>
-    >;
+    latestOkRequest?: OkRequest;
   }>;
   getBackoffDecision(params: {
     lookupKey?: string;
@@ -336,6 +344,7 @@ export function createScheduledFetchProcessor({
   hostRateLimiter,
   cacheStorage,
   onEvent,
+  feedPlaces = createPlaces(DEFAULT_FEED_PLACES),
 }: {
   backoffConfig: BackoffConfig;
   feedFetcher: Pick<FeedFetcherService, 'fetchAndSaveResponse'>;
@@ -350,6 +359,8 @@ export function createScheduledFetchProcessor({
   hostRateLimiter: Pick<HostRateLimiterService, 'incrementUrlCount'>;
   cacheStorage: Pick<CacheStorageService, 'setNX' | 'del'>;
   onEvent: (event: ScheduledFetchEvent) => void;
+  /** Shared with the API of the same process. */
+  feedPlaces?: Places;
 }): ScheduledFetchProcessor {
   const policies = createScheduledFetchPolicies({
     backoffConfig,
@@ -381,6 +392,7 @@ export function createScheduledFetchProcessor({
   ): Promise<{
     emitFetchCompleted: boolean;
     request?: PartitionedRequestInsert;
+    isStored?: boolean;
   }> {
     const url = data.url;
     const rateSeconds = data.rateSeconds;
@@ -466,6 +478,20 @@ export function createScheduledFetchProcessor({
       );
     }
 
+    // The place is taken before the connection is opened, never in the middle
+    // of a download.
+    return feedPlaces.run(() =>
+      fetchAndStore(data, elapsedMs, latestOkRequest),
+    );
+  }
+
+  async function fetchAndStore(
+    data: BatchRequestItem & Pick<BatchRequestMessage, 'rateSeconds'>,
+    elapsedMs: number,
+    latestOkRequest: OkRequest | undefined,
+  ) {
+    const { url, rateSeconds, lookupKey } = data;
+
     const { request, rateLimited } = await feedFetcher.fetchAndSaveResponse(url, {
       saveResponseToObjectStorage: data.saveToObjectStorage,
       lookupDetails: data.lookupKey
@@ -514,8 +540,19 @@ export function createScheduledFetchProcessor({
       request.nextRetryDate = nextRetryDate;
     }
 
+    const isLarge =
+      (request.response?.body?.contents.length ?? 0) > MAX_BATCHED_BODY_LENGTH;
+
+    if (isLarge) {
+      await withTimeout(
+        partitionedRequestsStore.flushInserts([request]),
+        `Storing the answer of ${url}`,
+      );
+    }
+
     return {
       request,
+      isStored: isLarge,
       emitFetchCompleted: request.status === RequestStatus.OK,
     };
   }
@@ -646,7 +683,7 @@ export function createScheduledFetchProcessor({
                 request = result.request;
               }
 
-              if (result.request) {
+              if (result.request && !result.isStored) {
                 requestInsertsToFlush.push(result.request);
               }
 

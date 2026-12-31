@@ -7,7 +7,8 @@ describe('request limits', () => {
     ['FEED_REQUESTS_REQUEST_TIMEOUT_MS', 15000],
     ['FEED_REQUESTS_MAX_FEED_SIZE_MB', 10],
     ['FEED_REQUESTS_MAX_ARTICLE_PAGE_SIZE_MB', 5],
-    ['FEED_REQUESTS_MAX_LARGE_BODIES_MB', 100],
+    ['FEED_REQUESTS_MAX_CONCURRENT_FEEDS', 25],
+    ['FEED_REQUESTS_MAX_CONCURRENT_ARTICLE_PAGES', 20],
   ] as const) {
     const parse = (value?: string) => configSchema.shape[name].safeParse(value);
 
@@ -23,6 +24,12 @@ describe('request limits', () => {
       });
     }
   }
+
+  it('refuses a fraction of a place', () => {
+    const { FEED_REQUESTS_MAX_CONCURRENT_FEEDS: feeds } = configSchema.shape;
+
+    assert.equal(feeds.safeParse('1.5').success, false);
+  });
 
   it('refuses a timeout longer than a timer can wait', () => {
     const { FEED_REQUESTS_REQUEST_TIMEOUT_MS: timeout } = configSchema.shape;

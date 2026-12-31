@@ -1,18 +1,16 @@
 import { describe, it, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { setTimeout as sleep } from 'node:timers/promises';
 import {
   createServer,
   type IncomingMessage,
   type ServerResponse,
 } from 'node:http';
 import { gzipSync } from 'node:zlib';
-import { createBodyBudget } from './body-budget';
 import { createFeedFetcherService } from './feed-fetcher';
 import { createFetchFeedFlow } from './fetch-feed';
+import { createPagePlaces, createPlaces } from './places';
 import { fetchFeedInputSchema } from './schemas';
-import { createSiteQueue } from './site-queue';
 import { RequestStatus } from './types';
 import { createHostRateLimiterService } from '../host-rate-limiter/host-rate-limiter';
 import { silenceLogger } from '../test/helpers/silence-logger';
@@ -24,7 +22,7 @@ const MAX_FEED_BYTES = 64 * KB;
 const MAX_ARTICLE_PAGE_BYTES = 32 * KB;
 const TIMEOUT_MS = 500;
 
-const settings = {
+const service = createFeedFetcherService({
   defaultUserAgent: 'test',
   requestTimeoutMs: TIMEOUT_MS,
   allowedFeedIpRanges: '127.0.0.0/8',
@@ -34,8 +32,7 @@ const settings = {
   objectFileStorage: {} as never,
   cacheStorage: {} as never,
   partitionedRequestsStore: {} as never,
-};
-const service = createFeedFetcherService(settings);
+});
 
 async function serve(
   t: TestContext,
@@ -262,125 +259,94 @@ describe('fetch limits', { timeout: 30_000 }, () => {
   });
 });
 
-it('sends the article without a page that waits too long for its site', async () => {
-  const fetched: string[] = [];
-  let finish!: () => void;
-  const finished = new Promise<void>((resolve) => {
-    finish = resolve;
-  });
-  const flow = createFetchFeedFlow({
-    cacheNamespaceSecret: 'test-secret',
-    siteQueue: createSiteQueue({ maxAtOnce: 1, pauseMs: 1, maxWaitMs: 50 }),
-    hostRateLimiter: {
-      incrementUrlCount: async () => ({ isRateLimited: false }),
-    },
-    partitionedRequestsStore: { flushInserts: async () => {} } as never,
-    feedFetcher: {
-      canReuseCachedResponse: () => true,
-      getLatestRequest: async () => null,
-      getLatestRequestNon304: async () => null,
-      decodeResponseContent: async () => '',
-      fetchAndSaveResponse: async (url: string) => {
-        fetched.push(url);
-        await finished;
+describe('many requests at once', { timeout: 30_000 }, () => {
+  type FlowDeps = Parameters<typeof createFetchFeedFlow>[0];
 
-        return {
-          request: {
-            status: RequestStatus.OK,
-            response: { statusCode: 200 },
-            createdAt: new Date(),
-          },
-          responseText: 'page',
-        };
+  const setUp = (places: Partial<FlowDeps>) => {
+    const flow = createFetchFeedFlow({
+      cacheNamespaceSecret: 'test-secret',
+      hostRateLimiter: {
+        incrementUrlCount: async () => ({ isRateLimited: false }),
       },
-    } as never,
-  });
-  const input = (url: string) =>
-    fetchFeedInputSchema.parse({ url, executeFetchIfNotExists: true });
-
-  const first = flow.fetchExternalContent(input('https://example.com/1'));
-  const second = await flow.fetchExternalContent(
-    input('https://example.com/2'),
-  );
-  // A feed of the same site doesn't wait behind article pages.
-  const feed = flow.fetchFeed(input('https://example.com/feed'));
-  finish();
-
-  assert.equal(second.requestStatus, 'FETCH_ERROR');
-  assert.equal((await first).requestStatus, 'SUCCESS');
-  assert.equal((await feed).requestStatus, 'SUCCESS');
-  assert.deepEqual(fetched, [
-    'https://example.com/1',
-    'https://example.com/feed',
-  ]);
-});
-
-describe('memory of all bodies together', { timeout: 30_000 }, () => {
-  const MB = KB * KB;
-  const setUp = () => {
-    const bodyBudget = createBodyBudget(MB);
-    const service = createFeedFetcherService({
-      ...settings,
-      maxFeedBytes: MB,
-      bodyBudget,
+      partitionedRequestsStore: { flushInserts: async () => {} } as never,
+      feedFetcher: {
+        fetchAndSaveResponse: service.fetchAndSaveResponse.bind(service),
+        canReuseCachedResponse: () => true,
+        getLatestRequest: async () => null,
+        getLatestRequestNon304: async () => null,
+      } as never,
+      ...places,
     });
+    const input = (url: string) =>
+      fetchFeedInputSchema.parse({ url, executeFetchIfNotExists: true });
 
     return {
-      bodyBudget,
-      fetchFeed: (url: string) =>
-        service.fetchAndSaveResponse(url, {
-          lookupDetails: undefined,
-          source: undefined,
-        }),
+      fetchFeed: (url: string) => flow.fetchFeed(input(url)),
+      fetchPage: (url: string) => flow.fetchExternalContent(input(url)),
     };
   };
 
-  it('makes a large body wait, without using up its time', async (t) => {
-    const { bodyBudget, fetchFeed } = setUp();
-    const large = await serve(t, (response) =>
-      response.end('a'.repeat(MB / 2)),
-    );
-    const small = await serve(t, (response) => response.end('small'));
-    const release = await bodyBudget.reserve(MB);
-
-    let done = false;
-    const waiting = fetchFeed(large.url).then((result) => {
-      done = true;
-
-      return result;
+  it('opens no more connections than there are places', async (t) => {
+    let open = 0;
+    let most = 0;
+    const { url } = await serve(t, (response) => {
+      open++;
+      most = Math.max(most, open);
+      setTimeout(() => {
+        open--;
+        response.end('feed');
+      }, 10);
     });
-    await sleep(TIMEOUT_MS * 2);
-    assert.equal(done, false);
-    assert.equal((await fetchFeed(small.url)).responseText, 'small');
+    const { fetchFeed } = setUp({ feedPlaces: createPlaces(5) });
+    const results = await Promise.all(
+      Array.from({ length: 60 }, (_, i) => fetchFeed(`${url}${i}`)),
+    );
 
-    release();
-    const { request, responseText } = await waiting;
-    assert.equal(request.status, RequestStatus.OK);
-    assert.equal(responseText?.length, MB / 2);
+    assert.deepEqual(
+      new Set(results.map(({ requestStatus }) => requestStatus)),
+      new Set(['SUCCESS']),
+    );
+    assert.equal(most, 5);
   });
 
-  it('gives the room back, also after a refusal or a lost connection', async (t) => {
-    const { bodyBudget, fetchFeed } = setUp();
-    const large = await serve(t, (response) =>
-      response.end('a'.repeat(MB / 2)),
-    );
-    const tooLarge = await serve(t, endless);
-    const lost = await serve(t, (response) => {
-      response.writeHead(200, { 'content-length': MB });
-      response.write('a'.repeat(MB / 2), () =>
-        setTimeout(() => response.destroy(), 50),
-      );
+  it('serves a small feed after slow servers had all places', async (t) => {
+    const slow = await serve(t, () => {});
+    const small = await serve(t, (response) => response.end('small'));
+    const { fetchFeed } = setUp({ feedPlaces: createPlaces(3) });
+    const order: string[] = [];
+    const slowFeeds = Array.from({ length: 6 }, async (_, i) => {
+      const { requestStatus } = await fetchFeed(`${slow.url}${i}`);
+      order.push(requestStatus);
     });
+    const { requestStatus } = await fetchFeed(small.url);
 
-    for (const [{ url }, isOk] of [
-      [large, true],
-      [tooLarge, false],
-      [lost, false],
-    ] as const) {
-      const { request } = await fetchFeed(url);
-      assert.equal(request.status === RequestStatus.OK, isOk);
-      // Resolves only when all of it is free again.
-      (await bodyBudget.reserve(MB))();
-    }
+    // Its own wait for a place didn't count towards its time limit. It started
+    // when the second three slow ones had ended.
+    assert.equal(requestStatus, 'SUCCESS');
+    assert.ok(order.length >= 4 && order.length <= 6, `${order.length} ended`);
+    await Promise.all(slowFeeds);
+    assert.ok(!order.includes('SUCCESS'));
+  });
+
+  it('keeps places for feeds while article pages are slow', async (t) => {
+    const slow = await serve(t, () => {});
+    const small = await serve(t, (response) => response.end('small'));
+    const { fetchFeed, fetchPage } = setUp({
+      feedPlaces: createPlaces(1),
+      pagePlaces: createPagePlaces({ max: 2, maxWaitMs: 50 }),
+    });
+    let pagesDone = 0;
+    const pages = Array.from({ length: 2 }, async (_, i) => {
+      await fetchPage(`${slow.url}${i}`);
+      pagesDone++;
+    });
+    const waiting = fetchPage(`${slow.url}waiting`);
+
+    assert.equal((await fetchFeed(small.url)).requestStatus, 'SUCCESS');
+    assert.equal(pagesDone, 0);
+    // Without a place in time, the page is skipped.
+    assert.equal((await waiting).requestStatus, 'FETCH_ERROR');
+    assert.equal(pagesDone, 0);
+    await Promise.all(pages);
   });
 });

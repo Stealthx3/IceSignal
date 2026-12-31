@@ -14,12 +14,6 @@ import {
 import type { ObjectFileStorageService } from '../object-file-storage/object-file-storage';
 import type { CacheStorageService } from '../cache-storage/cache-storage';
 import { resolveUserAgentForUrl } from './user-agent';
-import {
-  createBodyBudget,
-  createBodyLease,
-  type BodyBudget,
-  type BodyLease,
-} from './body-budget';
 import { readBody, ResponseTooLargeError } from './read-body';
 import {
   NoProviderAvailableError,
@@ -164,8 +158,6 @@ interface FetchOptions {
   method?: string;
   body?: string;
   timeoutMs?: number;
-  /** Set by a caller that keeps the body after the response has been read. */
-  bodyLease?: BodyLease;
   /**
    * Return every response header, not only the ones a stored response
    * keeps. Source adapters need their provider's own headers, such as
@@ -244,8 +236,6 @@ export interface FeedFetcherService {
 // FEED_REQUESTS_MAX_ARTICLE_PAGE_SIZE_MB.
 const DEFAULT_MAX_FEED_BYTES = 10 * 1024 * 1024;
 const DEFAULT_MAX_ARTICLE_PAGE_BYTES = 5 * 1024 * 1024;
-// The default of FEED_REQUESTS_MAX_LARGE_BODIES_MB.
-const DEFAULT_MAX_LARGE_BODIES_BYTES = 100 * 1024 * 1024;
 
 class RequestBudgetFailure extends Error {
   constructor(readonly originalCause: unknown) {
@@ -261,7 +251,6 @@ export function createFeedFetcherService({
   blockedIpRanges = '',
   maxFeedBytes = DEFAULT_MAX_FEED_BYTES,
   maxArticlePageBytes = DEFAULT_MAX_ARTICLE_PAGE_BYTES,
-  bodyBudget = createBodyBudget(DEFAULT_MAX_LARGE_BODIES_BYTES),
   platformResponseFreshnessSeconds,
   objectFileStorage,
   cacheStorage,
@@ -275,8 +264,6 @@ export function createFeedFetcherService({
   blockedIpRanges?: string;
   maxFeedBytes?: number;
   maxArticlePageBytes?: number;
-  /** Shared by every service in the process. */
-  bodyBudget?: BodyBudget;
   platformResponseFreshnessSeconds?: number;
   objectFileStorage: ObjectFileStorageService;
   cacheStorage: CacheStorageService;
@@ -433,7 +420,6 @@ export function createFeedFetcherService({
       };
 
       const requestId = randomUUID();
-      const bodyLease = createBodyLease(bodyBudget);
 
       const requestModel: Request = {
         id: requestId,
@@ -551,7 +537,7 @@ export function createFeedFetcherService({
               }
             : await this.fetchFeedResponse(
                 url,
-                { ...fetchOptions, bodyLease },
+                fetchOptions,
                 options?.saveResponseToObjectStorage,
               );
 
@@ -802,23 +788,15 @@ export function createFeedFetcherService({
         };
 
         return { request: partitionedRequest, rateLimited };
-      } finally {
-        bodyLease.release();
       }
     },
 
     async fetchFeedResponse(url, options, log) {
       const controller = new AbortController();
-      const abort = () => controller.abort();
-      const deadline =
-        Date.now() + (options?.timeoutMs ?? feedRequestTimeoutMs);
-      let timer = setTimeout(abort, deadline - Date.now());
-      const bodyLease = options?.bodyLease ?? createBodyLease(bodyBudget);
-      const maxBytes =
-        options?.outboundPurpose === 'external'
-          ? maxArticlePageBytes
-          : maxFeedBytes;
-      let finished = false;
+
+      const timer = setTimeout(() => {
+        controller.abort();
+      }, options?.timeoutMs ?? feedRequestTimeoutMs);
 
       // Necessary since passing If-None-Match header with empty string may cause a 200 when expecting 304
       const withoutEmptyHeaderVals = Object.entries(
@@ -920,17 +898,10 @@ export function createFeedFetcherService({
         try {
           body = await readBody(r.body, {
             gzip: !!r.headers['content-encoding']?.includes('gzip'),
-            maxBytes,
-            // Waiting for our own memory must not use up the server's time.
-            reserve: async () => {
-              const timeLeft = deadline - Date.now();
-              clearTimeout(timer);
-              await bodyLease.reserve(maxBytes);
-
-              if (!finished) {
-                timer = setTimeout(abort, Math.max(timeLeft, 0));
-              }
-            },
+            maxBytes:
+              options?.outboundPurpose === 'external'
+                ? maxArticlePageBytes
+                : maxFeedBytes,
           });
         } catch (err) {
           if (r.statusCode < 200 || r.statusCode >= 300) {
@@ -950,12 +921,7 @@ export function createFeedFetcherService({
           }
         }
       } finally {
-        finished = true;
         clearTimeout(timer);
-
-        if (!options?.bodyLease) {
-          bodyLease.release();
-        }
       }
 
       const contentTypes =

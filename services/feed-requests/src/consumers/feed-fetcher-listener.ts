@@ -2,6 +2,7 @@
 import logger from '../utils/logger';
 import contextLogger from '../shared/utils/log-context';
 import type { FeedFetcherService } from '../feed-fetcher/feed-fetcher';
+import type { Places } from '../feed-fetcher/places';
 import {
   createScheduledFetchProcessor,
   type BackoffConfig,
@@ -42,6 +43,7 @@ export function createFeedFetcherListener({
   hostRateLimiter,
   cacheStorage,
   publish,
+  feedPlaces,
 }: {
   backoffConfig: BackoffConfig;
   feedFetcher: Pick<FeedFetcherService, 'fetchAndSaveResponse'>;
@@ -56,6 +58,7 @@ export function createFeedFetcherListener({
   hostRateLimiter: Pick<HostRateLimiterService, 'incrementUrlCount'>;
   cacheStorage: Pick<CacheStorageService, 'setNX' | 'del'>;
   publish: Publish;
+  feedPlaces?: Places;
 }): FeedFetcherListener {
   // Every queue event shares the validate-then-publish shape: the contract
   // schema is the validator (ADR-007), and a validation failure or publish
@@ -180,6 +183,7 @@ export function createFeedFetcherListener({
     hostRateLimiter,
     cacheStorage,
     onEvent: publishEvent,
+    feedPlaces,
   });
 
   return {
