@@ -12,7 +12,7 @@ import { SendTestArticleProvider } from "./features/feedConnections/discordChann
 import Pages from "./pages";
 import { ScopeNavigationContainer } from "./pages/ScopeNavigationContainer";
 import { AccessibleNavigationAnnouncer } from "./components/AccessibleNavigationAnnouncer";
-import { AppLegalFooter } from "./components/AppLegalFooter";
+import { AppFooter } from "./pages/AppFooter";
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -32,7 +32,7 @@ const App: React.FC = () => {
           <ScopeNavigationContainer>
             <Box display="flex" flexDir="column">
               <Pages />
-              <AppLegalFooter />
+              <AppFooter />
             </Box>
           </ScopeNavigationContainer>
         </SendTestArticleProvider>

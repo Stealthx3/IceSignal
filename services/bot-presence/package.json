@@ -10,6 +10,7 @@
     "format": "prettier --write \"src/**/*.ts\"",
     "start:dev": "ts-node src/main.ts",
     "start:prod": "node dist/main",
+    "test": "node --test \"test/**/*.test.ts\"",
     "lint": "eslint \"src/**/*.ts\""
   },
   "dependencies": {

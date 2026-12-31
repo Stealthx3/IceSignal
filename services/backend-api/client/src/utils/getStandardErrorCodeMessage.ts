@@ -135,7 +135,7 @@ const ERROR_CODE_MESSAGES: Record<ApiErrorCode, string> = {
     "common.apiErrors.feedUserMissingManageGuild",
   ),
   INTERNAL_ERROR:
-    "Something went wrong. Please try again later, or contact support@monitorss.xyz if the issue persists.",
+    "Something went wrong. Please try again later, or contact the administrator of this instance if the issue persists.",
   FEED_NOT_FOUND: t("common.apiErrors.feedNotFound"),
   USER_FEED_NOT_FOUND:
     "This feed no longer exists. It may have already been removed.",
@@ -260,7 +260,7 @@ export const getStandardErrorCodeMessage = (code: ApiErrorCode) => {
   if (!mappedError) {
     return `${t(
       "common.errors.somethingWentWrong",
-    )} Please try again later, or contact support@monitorss.xyz if the issue persists.`;
+    )} Please try again later, or contact the administrator of this instance if the issue persists.`;
   }
 
   return mappedError;

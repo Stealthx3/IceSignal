@@ -6,7 +6,7 @@ import { MenuItem } from "@/components/ui/menu";
 import { LogoutButton } from "@/features/auth";
 import { useDiscordBot, useDiscordUserMe } from "@/features/discordUser";
 import { SearchFeedsModal, useFeedScope } from "@/features/feed";
-import { LegalNoticeBanner } from "@/features/legalNotices";
+import { useInstanceLinks } from "@/features/instance";
 import {
   CreateWorkspaceDialog,
   WorkspaceDormantBanner,
@@ -32,6 +32,7 @@ interface Props {
 export const AppHeader = ({ invertBackground }: Props) => {
   const { data: discordBotData, status, error } = useDiscordBot();
   const { data: discordUserMe } = useDiscordUserMe();
+  const { supportUrl } = useInstanceLinks();
   const { t } = useTranslation();
   // The logo is scope-relative: "home" inside a workspace is that workspace's feeds.
   const { workspaceSlug } = useParams<RouteParams>();
@@ -48,6 +49,7 @@ export const AppHeader = ({ invertBackground }: Props) => {
         isBotLoading={status === "pending"}
         botError={error}
         user={discordUserMe}
+        supportUrl={supportUrl}
         logoHref={pages.userFeeds(workspaceSlug ? { workspaceSlug } : undefined)}
         workspaceSlot={<WorkspaceSwitcher onCreateWorkspace={createWorkspaceDisclosure.onOpen} />}
         searchSlot={isWorkspaceLoading ? undefined : <SearchFeedsModal />}
@@ -62,7 +64,6 @@ export const AppHeader = ({ invertBackground }: Props) => {
           />
         }
       />
-      <LegalNoticeBanner />
       {/* Workspace-level (account-scope) banner sits below the global header, above page
           content — it self-gates via useCurrentWorkspace(), which is null outside a
           workspace scope, so personal routes render nothing here. */}

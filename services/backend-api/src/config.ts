@@ -1,8 +1,18 @@
 import { z } from "zod";
 import dotenv from "dotenv";
 import premiumFeedPolicy from "./shared/premium-feed-policy.json";
+import { isHttpUrl } from "./shared/utils/instance-links";
 
 dotenv.config();
+
+// An optional link: empty means unset, and anything else must be http(s).
+const optionalHttpUrl = z
+  .string()
+  .optional()
+  .transform((val) => val?.trim() || undefined)
+  .refine((val) => val === undefined || isHttpUrl(val), {
+    message: "must start with http:// or https://",
+  });
 
 export enum Environment {
   Development = "development",
@@ -117,10 +127,23 @@ const configSchema = z.object({
     .transform((val) => val !== "false"),
   // Optional disclosures rendered in the shared email footer. Both are
   // omitted from the footer when unset, so a self-host instance sends no
-  // legal boilerplate it has not configured. The hosted instance sets them
-  // to render a privacy link and the operator's identity/postal address.
+  // legal boilerplate it has not configured. An operator can set the address
+  // line here. BACKEND_API_PRIVACY_POLICY_URL below replaces the privacy
+  // setting, which still works.
   BACKEND_API_EMAIL_PRIVACY_POLICY_URL: z.string().optional(),
   BACKEND_API_EMAIL_FOOTER_ADDRESS: z.string().optional(),
+
+  // The operator's own pages, shown in the control panel's footer and in
+  // emails (support: the account menu and the bot's /help). All optional;
+  // nothing is shown for one that isn't set.
+  BACKEND_API_PRIVACY_POLICY_URL: optionalHttpUrl,
+  BACKEND_API_TERMS_URL: optionalHttpUrl,
+  BACKEND_API_SUPPORT_URL: optionalHttpUrl,
+  // Where this instance's source code is. Set it when running a modified
+  // version. Unset or empty, it is IceSignal's repository, at the tag of the
+  // release named by ICESIGNAL_VERSION.
+  BACKEND_API_SOURCE_URL: optionalHttpUrl,
+  ICESIGNAL_VERSION: z.string().optional(),
 
   // Paddle
   BACKEND_API_PADDLE_KEY: z.string().optional(),

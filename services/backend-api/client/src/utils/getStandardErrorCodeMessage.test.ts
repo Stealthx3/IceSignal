@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { ApiErrorCode, getStandardErrorCodeMessage } from "./getStandardErrorCodeMessage";
 
-const GENERIC_FALLBACK_FRAGMENT = "contact support@monitorss.xyz";
+const GENERIC_FALLBACK_FRAGMENT = "contact the administrator of this instance";
 
 describe("getStandardErrorCodeMessage", () => {
   // The workspace billing endpoints return these codes; the user must see a

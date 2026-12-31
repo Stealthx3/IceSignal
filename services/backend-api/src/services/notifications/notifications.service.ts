@@ -63,8 +63,7 @@ export class NotificationsService {
   constructor(private readonly deps: NotificationsServiceDeps) {
     this.formatFrom = createFromFormatter(deps.config);
     this.renderEmail = createEmailRenderer(deps.config);
-    this.loginRedirectUrl =
-      deps.config.BACKEND_API_LOGIN_REDIRECT_URI || "https://my.monitorss.xyz";
+    this.loginRedirectUrl = deps.config.BACKEND_API_LOGIN_REDIRECT_URI;
   }
 
   async sendDisabledFeedsAlert(

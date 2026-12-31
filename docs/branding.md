@@ -24,23 +24,24 @@ IceSuite brand kit still carries the old name.
 ## Left as they are, on purpose
 
 - **Internal identifiers.** The `rss` MongoDB database, the RabbitMQ queue
-  names, Redis key prefixes such as `monitorss:email-verification-otp`,
-  browser storage keys such as `monitorss.feed-table-focus` and code names
-  such as `isOfficialMonitoRSSHost` keep their upstream names. With the data
-  layer unchanged, the IceRSS cutover is an image swap.
-- **Upstream's hosted service.** Lines about the hosted MonitoRSS service
-  keep their wording until that code is removed. These include links to
-  `monitorss.xyz` (terms, privacy, cookie policy, the `support@` address and
-  Patreon), the legal notices from Relayvale LLC, consent tooling and
-  billing. So do the lines asking users to support the hosted service or
-  thanking them for it: "Consider supporting MonitoRSS's free services",
-  "contact MonitoRSS support", "Thank you for supporting MonitoRSS!", the
-  feed-limit message and the Patreon answers in the user settings.
-  Removing upstream's hosted-service code is its own change.
+  names, Redis key prefixes such as `monitorss:email-verification-otp` and
+  browser storage keys such as `monitorss.feed-table-focus` keep their
+  upstream names. With the data layer unchanged, the IceRSS cutover is an
+  image swap.
+- **Upstream's billing screens.** The pricing, checkout and Patreon text
+  keeps its wording, with its links to `monitorss.xyz`, until those screens
+  are removed. They need billing to be configured, except a few upgrade
+  prompts. The legal policy email template from Relayvale LLC goes with them.
 - **Credit.** The README's licence section, `NOTICE` and `LICENSES/` credit
-  MonitoRSS by name, as the licence requires.
+  MonitoRSS by name, as the licence requires. The control panel's footer says
+  IceSignal is a fork of MonitoRSS and links to its repository.
 - **Test data.** Mock bot names, test user agents and other fixtures keep
   their upstream values where no rendered text depends on them.
+
+Links to upstream's hosted service are gone everywhere else: the bot's
+`/help` reply, the footer, the support menu, the pages after signing out and
+deleting an account, the cookie-consent script and the error messages. An
+operator can set their own privacy, terms and support links instead.
 
 ## The brand kit still says IceRSS
 

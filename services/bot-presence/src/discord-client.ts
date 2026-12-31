@@ -14,6 +14,7 @@ import {
   WebSocketShardEvents,
 } from "@discordjs/ws";
 import { AppConfig } from "./config";
+import { buildHelpMessage } from "./help-message";
 import { MessageBroker } from "./message-broker";
 import { DISCORD_PRESENCE_ACTIVITY_TYPE_IDS } from "./constants/discord-presence-activity-type.constants";
 import {
@@ -207,8 +208,7 @@ function listenToEvents(
     if (interaction.data.data.name === "help") {
       client.api.interactions
         .reply(interaction.data.id, interaction.data.token, {
-          content:
-            'To add and manage feeds, please visit the "Control Panel" at <https://monitorss.xyz> to add and control feeds.\n\nFor support, please either reach out to support@monitorss.xyz or join the support Discord server at https://discord.gg/pudv7Rx.',
+          content: buildHelpMessage(config.helpLinks),
         })
         .catch((err) => {
           logger.error("Error replying to interaction", {

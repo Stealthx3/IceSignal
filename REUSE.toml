@@ -25,6 +25,7 @@ SPDX-License-Identifier = "MIT AND AGPL-3.0-or-later"
 [[annotations]]
 path = [
   ".github/workflows/app-image.yml",
+  ".github/workflows/bot-presence-tests.yml",
   ".github/workflows/reuse.yml",
   ".icesuite.json",
   ".npmrc",

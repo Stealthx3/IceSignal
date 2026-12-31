@@ -17,6 +17,8 @@ interface Props {
   user?: { iconUrl?: string; username?: string; id?: string };
   /** Logo target. Containers pass the current scope's feeds so "home" never switches scope. */
   logoHref?: string;
+  /** The operator's support page. The menu has no support item without one. */
+  supportUrl?: string;
   workspaceSlot?: React.ReactNode;
   searchSlot?: React.ReactNode;
   accountMenuSlot?: React.ReactNode;
@@ -30,6 +32,7 @@ export const NewHeader = ({
   botError,
   user,
   logoHref,
+  supportUrl,
   workspaceSlot,
   searchSlot,
   accountMenuSlot,
@@ -133,16 +136,18 @@ export const NewHeader = ({
                   <FaGear />
                   Account Settings
                 </MenuItem>
-                <MenuItem
-                  value="discord-support"
-                  alignItems="center"
-                  onClick={() => {
-                    window.open("https://discord.gg/pudv7Rx", "_blank");
-                  }}
-                >
-                  <FaCircleInfo />
-                  Discord Support Server
-                </MenuItem>
+                {supportUrl && (
+                  <MenuItem
+                    value="support"
+                    alignItems="center"
+                    onClick={() => {
+                      window.open(supportUrl, "_blank", "noopener,noreferrer");
+                    }}
+                  >
+                    <FaCircleInfo />
+                    Support
+                  </MenuItem>
+                )}
                 {accountMenuSlot}
                 {logoutSlot}
               </MenuContent>

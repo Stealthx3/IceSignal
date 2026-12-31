@@ -141,6 +141,11 @@ function createTestConfig(overrides?: Partial<Config>): Config {
     BACKEND_API_SMTP_SECURE: true,
     BACKEND_API_EMAIL_PRIVACY_POLICY_URL: undefined,
     BACKEND_API_EMAIL_FOOTER_ADDRESS: undefined,
+    BACKEND_API_PRIVACY_POLICY_URL: undefined,
+    BACKEND_API_TERMS_URL: undefined,
+    BACKEND_API_SUPPORT_URL: undefined,
+    BACKEND_API_SOURCE_URL: undefined,
+    ICESIGNAL_VERSION: undefined,
 
     BACKEND_API_PADDLE_KEY: undefined,
     BACKEND_API_PADDLE_URL: undefined,

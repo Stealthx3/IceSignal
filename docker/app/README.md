@@ -49,11 +49,22 @@ derived one.
 | `ICESIGNAL_POSTGRES_URI` | `postgres://postgres:<generated>@postgres:5432`, with no database name; the services add `/feedrequests` and `/userfeeds` before any query string, so `…:5432?sslmode=require` works. That mode also checks the server's certificate: for one signed by a private CA, mount the CA file and set `NODE_EXTRA_CA_CERTS` to it. `sslmode=no-verify` encrypts without checking |
 | `ICESIGNAL_REDIS_URI` | `redis://redis:6379` |
 | `ICESIGNAL_RABBITMQ_URI` | `amqp://guest:guest@rabbitmq:5672` |
+| `ICESIGNAL_PRIVACY_URL`, `ICESIGNAL_TERMS_URL` | not set. Your own privacy policy and terms, shown in the control panel's footer and in emails |
+| `ICESIGNAL_SUPPORT_URL` | not set. Your own support page or Discord invite, shown in the footer, the account menu and the bot's `/help` reply |
+| `ICESIGNAL_SOURCE_URL` | IceSignal's repository, at this release's tag. The footer's "Source code" link. **Set it if you run a modified version:** see below |
 | `ICESIGNAL_PORT` | `8000`, the published host port (compose only) |
 | `ICESIGNAL_BIND` | `127.0.0.1`, the host address the port is published on (compose only) |
 
 Feed requests go out with the user-agent
 `IceSignal/<version> (+<public URL>; <contact email>)`.
+
+### If you change IceSignal's code
+
+IceSignal is licensed under the AGPL. If you run a modified version and other
+people use it, section 13 of the licence has you offer them the source of your
+version. Publish it and set `ICESIGNAL_SOURCE_URL` to where it is. The
+"Source code" link in the footer can point elsewhere, but it can't be removed
+with an empty value.
 
 ## Secrets
 

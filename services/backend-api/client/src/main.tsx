@@ -102,8 +102,6 @@ prepare().then(() => {
   root.render(
     // <React.StrictMode>
     <BrowserRouter>
-      {/** Disable support widget since the iframe sometimes blocks forms */}
-      {/* <SupportWidget /> */}
       {/* Dark-only for now: forcedTheme replaces the v2 ForceDarkMode + ColorModeScript. */}
       <Provider forcedTheme="dark" defaultTheme="dark">
         <QueryClientProvider client={queryClient}>

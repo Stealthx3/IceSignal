@@ -10,7 +10,6 @@ import { parseAllowLinks, parseEmbedTitle } from "./utils/markdown";
 import extractRGBFromInt from "../../utils/extractRgbFromInt";
 import { DiscordViewEmbed } from "@/types/discord/DiscordViewEmbed";
 import { isVideoMediaUrl } from "../../utils/isVideoMediaUrl";
-import { TERMLY_ESSENTIAL_IMAGE_PROPS } from "@/utils/termly";
 
 const Link = ({ children, ...props }: React.HTMLProps<HTMLAnchorElement>) => {
   return (
@@ -92,7 +91,6 @@ const EmbedAuthor = ({
       role="presentation"
       className="embed-author-icon"
       alt=""
-      {...TERMLY_ESSENTIAL_IMAGE_PROPS}
     />
   ) : null;
 
@@ -144,7 +142,6 @@ const EmbedThumbnail = ({ url }: { url?: string | null }) => {
       className="embed-rich-thumb"
       style={{ maxWidth: 80, maxHeight: 80 }}
       alt=""
-      {...TERMLY_ESSENTIAL_IMAGE_PROPS}
     />
   );
 };
@@ -167,7 +164,6 @@ const EmbedImage = ({ url }: { url?: string | null }) => {
           role="presentation"
           src={url}
           alt=""
-          {...TERMLY_ESSENTIAL_IMAGE_PROPS}
         />
       )}
     </a>
@@ -197,7 +193,6 @@ const EmbedFooter = ({
         width="20"
         height="20"
         alt=""
-        {...TERMLY_ESSENTIAL_IMAGE_PROPS}
       />
     ) : null;
 

@@ -22,13 +22,14 @@ const renderPicker = (props: Partial<React.ComponentProps<typeof EmojiPicker>> =
   );
 
 describe("EmojiPicker", () => {
-  // Regression: Termly Auto Blocker (official hosts only) rewrites third-party <img src>
-  // until consent; emoji images must stay pre-categorized as essential.
-  it("marks the selected custom emoji as essential so the auto-blocker leaves src intact", () => {
+  it("shows the selected custom emoji", () => {
     const emoji: ButtonEmoji = { id: "123456789", name: "cool", animated: false };
 
     renderPicker({ value: emoji });
 
-    expect(screen.getByAltText("cool")).toHaveAttribute("data-categories", "essential");
+    expect(screen.getByAltText("cool")).toHaveAttribute(
+      "src",
+      expect.stringContaining("123456789"),
+    );
   });
 });
