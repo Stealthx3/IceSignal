@@ -199,7 +199,7 @@ const UserFeedsInner: React.FC = () => {
   const previousFailedFeedsAnnouncementRef = useRef<string | undefined>(undefined);
 
   const totalFeedCount = userFeedsResults?.total;
-  const { maxFeeds, remainingFeeds, isAtLimit } = useFeedCapacity({
+  const { remainingFeeds, isAtLimit } = useFeedCapacity({
     feedCount: userFeedsResultsAreStale ? undefined : totalFeedCount,
     personalMaxFeeds: discordUserMe?.maxUserFeeds,
   });
@@ -441,7 +441,7 @@ const UserFeedsInner: React.FC = () => {
             limitAlertShownRef.current = true;
             createInfoAlert({
               title: "Feed limit reached",
-              description: `You've used all ${maxFeeds ?? ""} of your available feeds.`,
+              description: apiError.message,
             });
           }
         } else {
@@ -456,7 +456,7 @@ const UserFeedsInner: React.FC = () => {
         }
       }
     },
-    [createUserFeed, createInfoAlert, maxFeeds, scope],
+    [createUserFeed, createInfoAlert, scope],
   );
 
   const handleCuratedFeedRemove = useCallback(
@@ -909,7 +909,9 @@ const UserFeedsInner: React.FC = () => {
                           ? matchingTotal === 0
                           : !selectedFeedIds.length ||
                             !selectedFeeds.some(
-                              (f) => f.disabledCode === UserFeedDisabledCode.Manual,
+                              (f) =>
+                                f.disabledCode === UserFeedDisabledCode.Manual ||
+                                f.disabledCode === UserFeedDisabledCode.ExceededFeedLimit,
                             )
                       }
                       value="enable"
@@ -988,7 +990,7 @@ const UserFeedsInner: React.FC = () => {
                       ? `Are you sure you want to enable ${matchingTotal.toLocaleString()} matching feeds?`
                       : `Are you sure you want to enable ${selectedFeedIds.length} feed(s)?`
                   }
-                  description="Only feeds that were manually disabled will be enabled."
+                  description="Only feeds that were turned off by hand or by an earlier limit will be enabled. If they do not all fit within the feed limit, none will be."
                   onConfirm={onEnableSelectedFeeds}
                   closeOnConfirm
                   allowEscape

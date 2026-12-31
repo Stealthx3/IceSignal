@@ -52,7 +52,7 @@ export const UserFeedStatusTag: React.FC<Props> = ({ status, ariaHidden, isCompa
     return (
       <Icon
         as={FaCircleMinus}
-        aria-label="Feed limit exceeded"
+        aria-label="Turned off by an earlier limit"
         boxSize={boxSize}
         color="text.warning"
         aria-hidden={ariaHidden}

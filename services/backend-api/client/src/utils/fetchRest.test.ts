@@ -54,4 +54,17 @@ describe("fetchRest", () => {
       message: "Premium lookup limit reached. Try again in 2 minutes.",
     });
   });
+
+  it("shows the server's own text when a feed limit refuses a request", async () => {
+    const message = "Can't add this feed. The limit is 5 feeds, and there are already 5.";
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ isStandardized: true, code: "FEED_LIMIT_REACHED", message }), {
+        status: 400,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    await expect(
+      fetchRest("/api/v1/user-feeds", { requestOptions: { method: "POST", body: "{}" } }),
+    ).rejects.toMatchObject({ errorCode: "FEED_LIMIT_REACHED", message });
+  });
 });
