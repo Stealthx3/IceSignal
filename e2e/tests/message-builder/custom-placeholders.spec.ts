@@ -22,17 +22,16 @@ async function selectSourcePlaceholder(
 ) {
   const selectInput = page.locator("#source-placeholder-select").first();
   await selectInput.scrollIntoViewIfNeeded();
-  // Type to filter the (long) react-select list down to the target, then commit
-  // the highlighted (first-matching) option with Enter. A pointer click on the
-  // option races react-select's virtualized menu re-rendering: Playwright scrolls
-  // the option into view, react-select repositions the list, and the option lands
-  // back outside the viewport so the click never registers. Keyboard selection is
-  // independent of scroll position and viewport.
-  await selectInput.click();
+  // Type to filter the list, then click exactly the wanted option. Two other ways
+  // depend on where the select happens to be on the page:
+  // - Enter picks the highlighted option. Near the bottom of the window the menu
+  //   opens over the select, so a mouse left there highlights whatever option is
+  //   under it ("meta__title" instead of "title").
+  // - A mouse click can miss, because the menu moves while it is scrolled into view.
   await selectInput.fill(source);
   const option = page.getByRole("option", { name: source, exact: true });
   await expect(option).toBeVisible();
-  await selectInput.press("Enter");
+  await option.dispatchEvent("click");
   await expect(option).toBeHidden();
 }
 
