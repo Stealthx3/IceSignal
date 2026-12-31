@@ -291,6 +291,12 @@ export class UserFeedsService {
   // API serves nothing anonymously), so a reddit feed without a usable grant
   // in its scope is rejected at the write paths instead of idling.
   private assertRedditCredential(credentials: FeedCredentialSource): void {
+    // With Reddit connections off, Reddit feeds fetch the public .rss and
+    // need no grant.
+    if (!this.deps.config.BACKEND_API_ENABLE_REDDIT_ACCOUNTS) {
+      return;
+    }
+
     const hasUsableGrant = credentials.externalCredentials?.some(
       (cred) =>
         cred.type === UserExternalCredentialType.Reddit &&

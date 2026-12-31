@@ -641,6 +641,8 @@ const UserSettingsInner = () => {
         </>
       )}
       <Separator />
+      {data?.result.capabilities?.redditAccounts && (
+        <>
       <SettingsSection
         title="Integrations"
         description="Third-party connections that your personal feeds fetch with."
@@ -659,6 +661,8 @@ const UserSettingsInner = () => {
           }
         />
       </SettingsSection>
+        </>
+      )}
       <WorkspacesSettingsSection />
       <Separator />
       <FormProvider {...formMethods}>

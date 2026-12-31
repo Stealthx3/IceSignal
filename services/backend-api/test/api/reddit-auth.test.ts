@@ -4,6 +4,7 @@ import {
   createAppTestContext,
   type AppTestContext,
 } from "../helpers/test-context";
+import { generateSnowflake } from "../helpers/test-id";
 
 describe("Reddit Auth API", { concurrency: true }, () => {
   let ctx: AppTestContext;
@@ -295,5 +296,43 @@ describe("Reddit Auth API", { concurrency: true }, () => {
 
       mockGetAccessToken.mock.restore();
     });
+  });
+});
+
+describe("Reddit Auth API with Reddit connections off", () => {
+  let ctx: AppTestContext;
+
+  before(async () => {
+    ctx = await createAppTestContext({
+      configOverrides: {
+        BACKEND_API_ENABLE_REDDIT_ACCOUNTS: false,
+        BACKEND_API_REDDIT_CLIENT_ID: "test-reddit-client-id",
+        BACKEND_API_REDDIT_CLIENT_SECRET: "test-reddit-client-secret",
+        BACKEND_API_REDDIT_REDIRECT_URI:
+          "http://localhost:3000/reddit/callback",
+      },
+    });
+  });
+
+  after(async () => {
+    await ctx.teardown();
+  });
+
+  it("refuses to start a connection", async () => {
+    const response = await ctx.fetch("/api/v1/reddit/login", {
+      redirect: "manual",
+    });
+
+    assert.strictEqual(response.status, 404);
+  });
+
+  it("tells the control panel not to offer one", async () => {
+    const user = await ctx.asUser(generateSnowflake());
+    const response = await user.fetch("/api/v1/users/@me");
+    const body = (await response.json()) as {
+      result: { capabilities: { redditAccounts: boolean } };
+    };
+
+    assert.strictEqual(body.result.capabilities.redditAccounts, false);
   });
 });

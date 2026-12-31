@@ -311,6 +311,108 @@ describe("ScheduleHandlerService", { concurrency: false }, () => {
       );
     });
 
+    describe("with Reddit connections off", () => {
+      type Item = {
+        url: string;
+        lookupKey?: string;
+        headers?: Record<string, string>;
+      };
+      const collect = async (
+        ctx: ReturnType<typeof harness.createContext>,
+        refreshRate: number,
+      ) => {
+        const items: Item[] = [];
+
+        await ctx.service.handleRefreshRate(refreshRate, {
+          urlsHandler: async (batch) => {
+            items.push(...batch);
+          },
+        });
+
+        return items;
+      };
+
+      it("fetches a credentialed lookup-key feed without its grant, and with it once turned back on", async () => {
+        const encryptionKey = generateEncryptionKey();
+        const uniqueRefreshRate = 7210;
+        const ctx = harness.createContext({
+          encryptionKey,
+          redditAccounts: false,
+        });
+        const lookupKey = `lookup-${ctx.generateId()}`;
+        const redditUrl = `https://reddit.com/r/test/${ctx.generateId()}.rss`;
+
+        await ctx.createUserWithRedditCredentials(
+          ctx.discordUserId,
+          "test-access-token",
+        );
+        await ctx.createFeedWithConnection({
+          url: redditUrl,
+          refreshRateSeconds: DEFAULT_REFRESH_RATE_SECONDS,
+          userRefreshRateSeconds: uniqueRefreshRate,
+          feedRequestLookupKey: lookupKey,
+        });
+
+        const off = (await collect(ctx, uniqueRefreshRate)).find(
+          (item) => item.lookupKey === lookupKey,
+        );
+        assert.ok(off, "The feed is still fetched");
+        assert.strictEqual(off.url, redditUrl);
+        assert.strictEqual(
+          off.headers,
+          undefined,
+          "No stored grant is decrypted or sent",
+        );
+
+        const onCtx = harness.createContext({
+          encryptionKey,
+          redditAccounts: true,
+        });
+        const on = (await collect(onCtx, uniqueRefreshRate)).find(
+          (item) => item.lookupKey === lookupKey,
+        );
+        assert.deepStrictEqual(on?.headers, {
+          Authorization: "Bearer test-access-token",
+        });
+      });
+
+      it("fetches a lookup-key feed whose grant was removed", async () => {
+        const encryptionKey = generateEncryptionKey();
+        const uniqueRefreshRate = 7810;
+        const ctx = harness.createContext({
+          encryptionKey,
+          redditAccounts: false,
+        });
+        const lookupKey = `lookup-${ctx.generateId()}`;
+        const redditUrl = `https://reddit.com/r/test/${ctx.generateId()}.rss`;
+
+        await ctx.createFeedWithConnection({
+          url: redditUrl,
+          refreshRateSeconds: DEFAULT_REFRESH_RATE_SECONDS,
+          userRefreshRateSeconds: uniqueRefreshRate,
+          feedRequestLookupKey: lookupKey,
+        });
+
+        const item = (await collect(ctx, uniqueRefreshRate)).find(
+          (entry) => entry.lookupKey === lookupKey,
+        );
+        assert.ok(item, "The feed is fetched as a plain .rss feed");
+        assert.strictEqual(item.headers, undefined);
+      });
+
+      it("fetches a keyless reddit feed on the plain URL path", async () => {
+        const ctx = harness.createContext({ redditAccounts: false });
+        const redditFeed = await ctx.createFeedWithConnection({
+          url: `https://www.reddit.com/r/plain-off-${ctx.generateId()}`,
+          refreshRateSeconds: DEFAULT_REFRESH_RATE_SECONDS,
+        });
+
+        const items = await collect(ctx, DEFAULT_REFRESH_RATE_SECONDS);
+
+        assert.ok(items.some((item) => item.url === redditFeed.url));
+      });
+    });
+
     it("fetches workspace lookup-key feeds with their raw URL", async () => {
       const encryptionKey = generateEncryptionKey();
       const uniqueRefreshRate = 7300;

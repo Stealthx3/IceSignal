@@ -161,6 +161,7 @@ docs/*
 !docs/licensing
 !docs/LAB.md
 !docs/branding.md
+!docs/sources
 
 discover.ps1
 prune.ps1

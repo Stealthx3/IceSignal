@@ -74,6 +74,8 @@ export interface ScheduleHandlerContextOptions {
   encryptionKey?: string;
   /** BACKEND_API_ENABLE_SUPPORTERS; on unless a test turns it off. */
   supportersEnabled?: boolean;
+  /** BACKEND_API_ENABLE_REDDIT_ACCOUNTS; on unless a test turns it off. */
+  redditAccounts?: boolean;
   // Overrides the service clock; defaults to 0 (epoch) for determinism.
   now?: () => number;
 }
@@ -240,6 +242,7 @@ export function createScheduleHandlerHarness(): ScheduleHandlerHarness {
           BACKEND_API_PREMIUM_FEEDS_MIN_REFRESH_RATE_SECONDS: 3600,
           BACKEND_API_ENCRYPTION_KEY_HEX: encryptionKey,
           BACKEND_API_ENABLE_SUPPORTERS: options.supportersEnabled ?? true,
+          BACKEND_API_ENABLE_REDDIT_ACCOUNTS: options.redditAccounts ?? true,
         } as unknown as ScheduleHandlerServiceDeps["config"],
         supportersService: createMockSupportersService(
           options.supportersService,

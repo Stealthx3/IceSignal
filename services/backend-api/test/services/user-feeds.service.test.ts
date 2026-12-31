@@ -119,6 +119,19 @@ describe("UserFeedsService", { concurrency: true }, () => {
       await assert.rejects(addReddit(ctx), RedditConnectionRequiredException);
     });
 
+    it("lets addFeed through when Reddit connections are off", async () => {
+      const ctx = await harness.createContext({
+        redditClientId: REDDIT_CLIENT_ID,
+        redditAccounts: false,
+        externalCredentials: [],
+        feedHandler: { url: REDDIT_URL, feedTitle: "gaming" },
+      });
+
+      const feed = await addReddit(ctx);
+
+      assert.ok(feed.id);
+    });
+
     it("does not gate non-reddit urls", async () => {
       const ctx = await harness.createContext({
         redditClientId: REDDIT_CLIENT_ID,
