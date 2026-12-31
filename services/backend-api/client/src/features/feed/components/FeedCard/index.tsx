@@ -28,9 +28,9 @@ import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
 import { PrimaryActionButton } from "@/components/PrimaryActionButton";
-import { getAvatarColor } from "@/utils/getAvatarColor";
 import { getCuratedFeedErrorMessage } from "./getCuratedFeedErrorMessage";
 import { getPreviewErrorMessage } from "./getPreviewErrorMessage";
+import { FeedAvatar } from "../FeedAvatar";
 import { useCuratedFeedPreview } from "../../hooks/useCuratedFeedPreview";
 import type { GetCuratedFeedPreviewOutput } from "../../api/getCuratedFeedPreview";
 
@@ -89,7 +89,6 @@ export const FeedCard = ({
   supportingText,
 }: FeedCardProps) => {
   const navigate = useNavigate();
-  const [imgError, setImgError] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
   const [isPreviewOpen, setIsPreviewOpen] = useState(previewOpen);
   const [previewError, setPreviewError] = useState(false);
@@ -238,40 +237,7 @@ export const FeedCard = ({
     >
       <HStack gap={3} align="start" flexWrap="wrap">
         <Box flexShrink={0} opacity={state === "added" || state === "removing" ? 0.7 : 1}>
-          {imgError ? (
-            <Box
-              w="32px"
-              h="32px"
-              borderRadius="full"
-              bg={getAvatarColor(feed.title)}
-              display="flex"
-              alignItems="center"
-              justifyContent="center"
-            >
-              <Text color="fg" fontSize="sm" fontWeight="bold" lineHeight="1" aria-hidden="true">
-                {feed.title.charAt(0).toUpperCase()}
-              </Text>
-            </Box>
-          ) : (
-            <Box
-              w="32px"
-              h="32px"
-              borderRadius="l3"
-              bg="white"
-              display="flex"
-              alignItems="center"
-              justifyContent="center"
-              flexShrink={0}
-            >
-              <img
-                src={`https://www.google.com/s2/favicons?sz=32&domain=${feed.domain}`}
-                alt=""
-                width={28}
-                height={28}
-                onError={() => setImgError(true)}
-              />
-            </Box>
-          )}
+          <FeedAvatar domain={feed.domain} />
         </Box>
         <Box flex={1} minW="100px" opacity={state === "added" || state === "removing" ? 0.7 : 1}>
           <HStack gap={2} flexWrap="wrap">

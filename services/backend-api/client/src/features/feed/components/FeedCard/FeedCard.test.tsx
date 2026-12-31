@@ -57,21 +57,17 @@ describe("FeedCard", () => {
       expect(screen.getByText("Video game news and reviews")).toBeInTheDocument();
     });
 
-    it("shows feed icon image with correct src", () => {
-      renderCard();
-
-      const img = document.querySelector("img") as HTMLImageElement;
-      expect(img.src).toContain("https://www.google.com/s2/favicons?sz=32&domain=ign.com");
-    });
-
-    it("falls back to letter avatar on image error", () => {
-      renderCard();
-
-      const img = document.querySelector("img") as HTMLImageElement;
-      fireEvent.error(img);
+    it("shows the domain's first letter and loads no picture", () => {
+      renderCard({ feed: { ...defaultFeed, title: "Gaming News", domain: "www.ign.com" } });
 
       expect(screen.getByText("I")).toBeInTheDocument();
-      expect(screen.queryByRole("img", { hidden: true })).not.toBeInTheDocument();
+      expect(document.querySelector("img")).toBeNull();
+    });
+
+    it("hides the letter from screen readers", () => {
+      renderCard();
+
+      expect(screen.getByText("I").closest("[aria-hidden='true']")).not.toBeNull();
     });
 
     it("shows Most added badge when popular is true", () => {

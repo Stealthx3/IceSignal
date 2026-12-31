@@ -131,6 +131,12 @@ If you run IceSignal for other people, these optional settings in `.env` add lin
 - `BACKEND_API_SUPPORT_URL`: also shown in the account menu and the bot's `/help` reply.
 - `BACKEND_API_SOURCE_URL`: where the "Source code" link goes. It defaults to IceSignal's repository. If you run a modified version, publish your source and set this to it: section 13 of the AGPL has you offer it to the people who use your instance.
 
+#### Privacy
+
+The control panel shows the first letter of a feed's site instead of its icon. No icon service learns which sites people follow.
+
+The article preview is different: the browser loads an article's pictures straight from the site that hosts them, and emoji pictures from Discord and `twemoji.maxcdn.com`. Those servers see the reader's IP address, but not the page the request came from.
+
 #### Enable Reddit Authorizations
 
 1. Create a Reddit application at https://www.reddit.com/prefs/apps as a "web app".
