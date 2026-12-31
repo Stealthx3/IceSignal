@@ -30,6 +30,7 @@ path = [
   "NOTICE",
   "lab.env",
   "docs/LAB.md",
+  "docs/adr/013-source-adapter-contract.md",
   "docs/decisions/**",
   "docs/development-plan.md",
   "docs/fork-audit/**",
