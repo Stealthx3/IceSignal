@@ -4,7 +4,6 @@
 
 /* eslint-disable no-useless-escape */
 import SimpleMarkdown from "simple-markdown";
-import Twemoji from "twemoji";
 import hljs from "highlight.js";
 import uniqueId from "lodash/uniqueId";
 import dayjs from "dayjs";
@@ -160,19 +159,8 @@ function omit(object, excluded) {
 
 const getEmoteURL = (emote) => `${location.protocol}//cdn.discordapp.com/emojis/${emote.id}.png`;
 
-function getEmojiURL(surrogate) {
-  if (["™", "©", "®"].indexOf(surrogate) > -1) {
-    return "";
-  }
-
-  try {
-    // we could link to discord's cdn, but there's a lot of these
-    // and i'd like to minimize the amount of data we need directly from them
-    return `https://twemoji.maxcdn.com/2/svg/${Twemoji.convert.toCodePoint(surrogate)}.svg`;
-  } catch (error) {
-    return "";
-  }
-}
+// Discord shows these as text, not as emoji.
+const TEXT_SYMBOLS = ["™", "©", "®"];
 
 // emoji lookup tables
 
@@ -443,7 +431,6 @@ const baseRules = {
         ? {
             name: `:${name}:`,
             surrogate,
-            src: getEmojiURL(surrogate),
           }
         : {
             type: "text",
@@ -451,18 +438,18 @@ const baseRules = {
           };
     },
     react(node, recurseOutput, state) {
-      return node.src ? (
-        <img
-          draggable={false}
-          className={`emoji ${node.jumboable ? "jumboable" : ""}`}
-          alt={node.surrogate}
-          title={node.name}
-          src={node.src}
-          key={state.key}
-          style={{ display: "inline-block" }}
-        />
-      ) : (
+      return TEXT_SYMBOLS.includes(node.surrogate) ? (
         <span key={state.key}>{node.surrogate}</span>
+      ) : (
+        <span
+          role="img"
+          className={`emoji ${node.jumboable ? "jumboable" : ""}`}
+          aria-label={node.surrogate}
+          title={node.name}
+          key={state.key}
+        >
+          {node.surrogate}
+        </span>
       );
     },
   },

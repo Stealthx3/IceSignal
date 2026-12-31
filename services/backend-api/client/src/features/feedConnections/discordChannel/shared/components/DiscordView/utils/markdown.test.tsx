@@ -72,3 +72,23 @@ describe("markdown Discord timestamps", () => {
     expect(container.textContent).not.toContain(`<t:${UNIX}>`);
   });
 });
+
+describe("markdown emoji", () => {
+  it.each(["🎉", ":tada:"])("shows %s as the browser's own emoji", (content) => {
+    const { container, getByRole } = renderContent(`before ${content} after`);
+    const emoji = getByRole("img", { name: "🎉" });
+
+    expect(emoji.textContent).toEqual("🎉");
+    expect(emoji.getAttribute("title")).toEqual(":tada:");
+    expect(container.textContent).toEqual("before 🎉 after");
+    expect(container.querySelector("img")).toBeNull();
+  });
+
+  it("loads a server's own emoji from Discord", () => {
+    const { container } = renderContent("<:party:123>");
+
+    expect(container.querySelector("img")?.getAttribute("src")).toMatch(
+      /\/\/cdn\.discordapp\.com\/emojis\/123\.png$/,
+    );
+  });
+});

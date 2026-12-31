@@ -41,7 +41,6 @@
     "react-textarea-autosize": "^8.5.9",
     "react-virtuoso": "^4.18.16",
     "simple-markdown": "^0.7.3",
-    "twemoji": "^14.0.2",
     "uuid": "^14.0.3",
     "yup": "^1.7.1"
   },

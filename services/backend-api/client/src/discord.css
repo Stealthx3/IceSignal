@@ -741,6 +741,22 @@
   height: 32px;
 }
 
+/* The browser's own emoji. A glyph is wider than its font size, so 18px fills
+   the 22px that Discord gives an emoji. */
+span.emoji {
+  display: inline-block;
+  width: auto;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  font-size: 18px;
+  font-style: normal;
+  line-height: 22px;
+}
+
+span.emoji.jumboable {
+  font-size: 26px;
+  line-height: 32px;
+}
+
 .image {
   display: inline-block;
   position: relative;
