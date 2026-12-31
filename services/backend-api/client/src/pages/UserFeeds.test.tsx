@@ -597,6 +597,14 @@ describe("UserFeeds - active empty workspace personal feed move", () => {
             }
           : { result: { movedCount: 2 } };
 
+        if (url.endsWith("/personal-feed-moves")) {
+          // The list is refetched before the move counts as done.
+          mockUseUserFeedsReturn.mockReturnValue({
+            data: { results: [], total: 2, feedsWithoutConnections: 0 },
+            refetch: refetchUserFeedsSummary,
+          });
+        }
+
         return new Response(JSON.stringify(body), {
           status: 200,
           headers: { "Content-Type": "application/json" },
@@ -650,6 +658,8 @@ describe("UserFeeds - active empty workspace personal feed move", () => {
 
     expect(await screen.findByText("2 personal feeds moved")).toBeInTheDocument();
     expect(refetchUserFeedsSummary).toHaveBeenCalled();
+    expect(screen.getByTestId("user-feeds-table")).toBeInTheDocument();
+    expect(screen.queryByRole("search")).not.toBeInTheDocument();
   });
 });
 
@@ -1285,6 +1295,152 @@ describe("UserFeeds - Inline setup checklist", () => {
 
     expect(screen.queryByTestId("setup-checklist")).not.toBeInTheDocument();
     expect(screen.getByTestId("user-feeds-table")).toBeInTheDocument();
+  });
+});
+
+describe("UserFeeds - feed table or discovery", () => {
+  type ScopeName = "personal" | "workspace" | "other workspace";
+
+  const scopes = {
+    personal: undefined,
+    workspace: { id: "ws-1", slug: "ws-1", name: "Workspace One" },
+    "other workspace": { id: "ws-2", slug: "ws-2", name: "Workspace Two" },
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockUnconfiguredFeedsReturn.mockReturnValue({
+      data: undefined,
+      refetch: vi.fn(),
+    });
+    mockUseOwnedPersonalFeedsReturn.mockReturnValue({
+      data: { pages: [{ results: [], total: 0 }] },
+      status: "success",
+      error: null,
+      refetch: vi.fn(),
+    });
+  });
+
+  afterEach(() => {
+    mockCurrentWorkspace.current = undefined;
+  });
+
+  const setFeedCount = (total: number | undefined, { isPreviousData = false } = {}) => {
+    mockUseUserFeedsReturn.mockReturnValue({
+      data: total === undefined ? undefined : { results: [], total, feedsWithoutConnections: 0 },
+      isPreviousData,
+      refetch: vi.fn(),
+    });
+  };
+
+  const renderScope = (initialScope: ScopeName) => {
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
+    });
+
+    const tree = (name: ScopeName) => {
+      const workspace = scopes[name];
+      mockCurrentWorkspace.current = workspace;
+
+      return (
+        <QueryClientProvider client={queryClient}>
+          <ChakraProvider value={system}>
+            <MemoryRouter>
+              <FeedScopeProvider
+                value={workspace ? { workspaceId: workspace.id, workspaceSlug: workspace.slug } : {}}
+              >
+                <UserFeeds />
+              </FeedScopeProvider>
+            </MemoryRouter>
+          </ChakraProvider>
+        </QueryClientProvider>
+      );
+    };
+
+    const { rerender } = render(tree(initialScope));
+
+    return { showScope: (name: ScopeName) => rerender(tree(name)) };
+  };
+
+  const expectShown = (shown: "table" | "discovery" | "neither") => {
+    expect(screen.queryAllByTestId("user-feeds-table")).toHaveLength(shown === "table" ? 1 : 0);
+    expect(screen.queryAllByRole("search")).toHaveLength(shown === "discovery" ? 1 : 0);
+  };
+
+  describe.each(["personal", "workspace"] as const)("%s scope", (scope) => {
+    it("shows neither until the feed count is known", () => {
+      setFeedCount(undefined);
+      renderScope(scope);
+
+      expectShown("neither");
+    });
+
+    it("shows the table when there are feeds", () => {
+      setFeedCount(1);
+      renderScope(scope);
+
+      expectShown("table");
+    });
+
+    it("shows discovery when there are no feeds", () => {
+      setFeedCount(0);
+      renderScope(scope);
+
+      expectShown("discovery");
+    });
+
+    it("keeps discovery open when the first feeds arrive", () => {
+      setFeedCount(0);
+      const { showScope } = renderScope(scope);
+
+      setFeedCount(2);
+      showScope(scope);
+
+      expectShown("discovery");
+    });
+
+    it("goes from the table to discovery when the last feed is gone", () => {
+      setFeedCount(1);
+      const { showScope } = renderScope(scope);
+
+      setFeedCount(0);
+      showScope(scope);
+
+      expectShown("discovery");
+    });
+
+    it("does not count the previous scope's empty list as its own", () => {
+      setFeedCount(0, { isPreviousData: true });
+      const { showScope } = renderScope(scope);
+
+      expectShown("neither");
+
+      setFeedCount(1);
+      showScope(scope);
+
+      expectShown("table");
+    });
+  });
+
+  it.each([
+    ["personal", "workspace"],
+    ["workspace", "personal"],
+    ["workspace", "other workspace"],
+  ] as const)("does not carry open discovery from %s to %s", (from, to) => {
+    setFeedCount(0);
+    const { showScope } = renderScope(from);
+    expectShown("discovery");
+
+    setFeedCount(0, { isPreviousData: true });
+    showScope(to);
+    expectShown("neither");
+
+    setFeedCount(3);
+    showScope(to);
+    expectShown("table");
   });
 });
 
