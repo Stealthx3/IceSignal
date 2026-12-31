@@ -1,0 +1,124 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 IceSignal contributors
+#
+# IceSignal in production: the all-in-one app image plus its four datastores.
+# Copy example.env to .env next to this file, fill in the five values, then:
+#   docker compose up -d
+# See docker/app/README.md.
+name: icesignal
+
+x-image: &app-image ${ICESIGNAL_IMAGE:-ghcr.io/stealthx3/icesignal}:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
+
+services:
+  # Generates internal secrets into the data volume on first run, before the
+  # datastores start, so Postgres can read its password from there.
+  secrets:
+    image: *app-image
+    entrypoint: ["/usr/local/bin/icesignal-init-secrets"]
+    restart: "no"
+    volumes:
+      - icesignal-data:/data
+
+  app:
+    image: *app-image
+    restart: unless-stopped
+    env_file:
+      - path: ./.env
+        required: false
+    ports:
+      - "${ICESIGNAL_PORT:-8000}:8000"
+    volumes:
+      - icesignal-data:/data
+    depends_on:
+      secrets:
+        condition: service_completed_successfully
+      mongo:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - icesignal
+
+  mongo:
+    image: mongo:8.0
+    restart: unless-stopped
+    # A single-node replica set: the backend uses transactions. The app
+    # initiates the set on first start.
+    command: ["--replSet", "dbrs", "--bind_ip_all", "--port", "27017"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    volumes:
+      - mongodb-data:/data/db
+    networks:
+      - icesignal
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    depends_on:
+      secrets:
+        condition: service_completed_successfully
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD_FILE=/icesignal/secrets/postgres-password
+    healthcheck:
+      test: ["CMD", "pg_isready", "-q", "-d", "postgres", "-U", "postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - icesignal-data:/icesignal:ro
+    networks:
+      - icesignal
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "60", "1"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    volumes:
+      - redis-data:/data
+    networks:
+      - icesignal
+
+  rabbitmq:
+    image: rabbitmq:3-alpine
+    restart: unless-stopped
+    # RabbitMQ keeps its data under the node name, which comes from the hostname.
+    hostname: rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 20s
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    networks:
+      - icesignal
+
+# Only the app's port is published; the datastores are reachable only on this
+# network.
+networks:
+  icesignal:
+
+volumes:
+  icesignal-data:
+  mongodb-data:
+  postgres-data:
+  redis-data:
+  rabbitmq-data:
