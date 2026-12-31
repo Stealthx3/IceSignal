@@ -10,6 +10,7 @@ import {
 } from './registry';
 
 import { createGitHubAdapterDefinition } from './github';
+import { createRedditAdapterDefinition } from './reddit';
 
 export interface SourceAdapterSettings {
   /** FEED_REQUESTS_GITHUB_TOKEN: raises GitHub's API rate limit. */
@@ -19,7 +20,11 @@ export interface SourceAdapterSettings {
 export function createSourceAdapters(
   settings: SourceAdapterSettings = {},
 ): SourceAdapterDefinition[] {
-  return [createGitHubAdapterDefinition({ token: settings.githubToken })];
+  return [
+    createGitHubAdapterDefinition({ token: settings.githubToken }),
+    // Reddit uses each feed owner's own grant, sent with the feed's request.
+    createRedditAdapterDefinition(),
+  ];
 }
 
 export function buildSourceAdapterRegistry(settings: SourceAdapterSettings = {}) {
