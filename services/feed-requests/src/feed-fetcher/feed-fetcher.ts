@@ -188,6 +188,7 @@ export interface FeedFetcherService {
       saveResponseToObjectStorage?: boolean;
       headers?: Record<string, string | undefined>;
       source: RequestSource | undefined;
+      /** @deprecated Accepted for upstream callers; routing ignores it (ADR-013). */
       usePlatformProvider?: boolean;
       beforePlatformFetch?: () => Promise<void>;
       outboundPurpose?: 'feed' | 'external';
@@ -421,11 +422,12 @@ export function createFeedFetcherService({
             throw err;
           }
         })();
+        // IceSignal (ADR-013): a URL an in-repo source adapter matches always
+        // goes through that adapter. Upstream gated this on the premium
+        // usePlatformProvider flag, with a Reddit-only exception; the flag is
+        // still accepted from callers but no longer decides routing.
         const platformRoute =
-          options?.outboundPurpose !== 'external' &&
-          matchedPlatformRoute &&
-          (options?.usePlatformProvider ||
-            matchedPlatformRoute.identity.platform === 'reddit')
+          options?.outboundPurpose !== 'external' && matchedPlatformRoute
             ? matchedPlatformRoute
             : null;
         contextLogger.debug(

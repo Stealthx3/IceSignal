@@ -1,6 +1,4 @@
 import { MessageBrokerQueue } from '@icesignal/contracts';
-import { createRequire } from 'module';
-import type { PlatformProviderRegistry } from './platform-providers/types';
 import { loadConfig } from './config';
 import logger from './utils/logger';
 import pruneAndCreatePartitions from './utils/prune-and-create-partitions';
@@ -15,6 +13,7 @@ import { createHostRateLimiterService } from './host-rate-limiter/host-rate-limi
 import { createRequestBudgetLimiter } from './cache-storage/request-budget-limiter';
 import { createFeedFetcherService } from './feed-fetcher/feed-fetcher';
 import { createPlatformProviderRouter } from './platform-providers/router';
+import { sourceAdapterRegistry } from './source-adapters';
 import type { PlatformUrlMatcher } from './platform-providers/types';
 import { createApp } from './http/app';
 import {
@@ -72,62 +71,16 @@ interface CoreInfrastructure {
   feedFetcher: ReturnType<typeof createFeedFetcherService>;
 }
 
-/**
- * OptionalDependency: absent in OSS builds (npm 404-skips it); the platform
- * layer is then inert (nothing matches, classify reports false).
- */
-const loadPlatformProviderModule = ():
-  | {
-      platformProviderRegistry: PlatformProviderRegistry;
-      canonicalPlatformFeedUrl: (url: string) => string | null;
-      platformDiscoveryHints: unknown[];
-    }
-  | undefined => {
-  try {
-    const mod = createRequire(__filename)('@synzen/platform-adapters') as {
-      platformProviderRegistry?: PlatformProviderRegistry;
-      canonicalPlatformFeedUrl?: (url: string) => string | null;
-      platformDiscoveryHints?: unknown[];
-    };
-
-    if (!mod.platformProviderRegistry) {
-      return undefined;
-    }
-
-    return {
-      platformProviderRegistry: mod.platformProviderRegistry,
-      // Package versions without the export degrade to a null canonicalizer
-      // (feed creation keeps raw URLs).
-      canonicalPlatformFeedUrl: mod.canonicalPlatformFeedUrl ?? (() => null),
-      platformDiscoveryHints: mod.platformDiscoveryHints ?? [],
-    };
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code !== 'MODULE_NOT_FOUND') {
-      // An installed-but-broken private package must not silently downgrade
-      // the deployment to a package-less one.
-      logger.warn('Failed to load the private platform-adapters package', {
-        error: (err as Error).stack,
-      });
-    }
-
-    return undefined;
-  }
-};
-
-// The one matcher for both routing and premium classification.
+// IceSignal's in-repo source adapters (ADR-013) replace upstream's private
+// @synzen/platform-adapters package behind the platform-providers seam.
 function buildPlatformUrlMatcher(): PlatformUrlMatcher {
-  const mod = loadPlatformProviderModule();
-
-  return (url) =>
-    mod?.platformProviderRegistry.findMatchingPlatform(url) ?? null;
+  return (url) => sourceAdapterRegistry.matchUrl(url);
 }
 
-// Feed creation canonicalizes natural platform URLs through the same package
-// that owns routing, so what gets stored is exactly what the router serves.
+// Feed creation stores the canonical URL of an adapter source, so what gets
+// stored is exactly what the router serves.
 function buildPlatformUrlCanonicalizer(): (url: string) => string | null {
-  const mod = loadPlatformProviderModule();
-
-  return (url) => mod?.canonicalPlatformFeedUrl(url) ?? null;
+  return (url) => sourceAdapterRegistry.canonicalUrl(url);
 }
 
 async function buildCoreInfrastructure(
@@ -148,12 +101,8 @@ async function buildCoreInfrastructure(
     key: config.FEED_REQUESTS_S3_API_KEY,
   });
   const partitionedRequestsStore = createPartitionedRequestsStore(pool);
-  const platformModule = loadPlatformProviderModule();
-  const platformProviderRegistry = platformModule?.platformProviderRegistry;
-  logger.info('Platform provider registry', {
-    loaded: !!platformModule,
-    providers: platformProviderRegistry?.defaults,
-  });
+  const platformProviderRegistry = sourceAdapterRegistry.registry;
+  logger.info('Source adapters', { kinds: sourceAdapterRegistry.kinds });
   const feedFetcher = createFeedFetcherService({
     defaultUserAgent: config.FEED_REQUESTS_FEED_REQUEST_DEFAULT_USER_AGENT,
     requestTimeoutMs: config.FEED_REQUESTS_REQUEST_TIMEOUT_MS,
@@ -198,9 +147,11 @@ async function startApi() {
     partitionedRequestsStore,
     hostRateLimiter,
     requestBudgetLimiter,
-    isPlatformUrl: (url) => platformUrlMatcher(url) !== null,
+    // Upstream's premium metering classifies feeds through this. IceSignal
+    // doesn't meter adapter sources (ADR-013), so none is "platform" here.
+    isPlatformUrl: () => false,
     resolvePlatformUrl: buildPlatformUrlCanonicalizer(),
-    discoveryHints: loadPlatformProviderModule()?.platformDiscoveryHints ?? [],
+    discoveryHints: [],
   });
 
   await app.listen({

@@ -38,6 +38,7 @@ path = [
   "docs/fork-audit/**",
   "docs/licensing/**",
   "scripts/ci/**",
+  "services/feed-requests/src/source-adapters/**",
   "scripts/docker/**",
   "scripts/lab.sh",
   "scripts/pii-scan.mjs",
