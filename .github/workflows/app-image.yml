@@ -63,7 +63,9 @@ jobs:
         run: |
           curl -fsS http://127.0.0.1:8000/api/v1/health
           curl -fsS http://127.0.0.1:8000/ | grep -qi '<html'
-          docker compose exec -T app sh -c 'test -s /data/secrets/secrets.env && test -s /data/secrets/postgres-password'
+          docker compose exec -T app sh -c 'test -s /data/secrets/secrets.env'
+          # Postgres sees its password and nothing else.
+          docker compose exec -T postgres sh -c 'test -s /icesignal-secret/postgres-password && test ! -e /icesignal-secret/secrets.env'
           docker compose exec -T app cat /etc/icesignal/version | grep -qx ci
       - name: Restart and check again
         run: |

@@ -12,8 +12,8 @@
 # The per-service Dockerfiles stay as they are for development and for the
 # separate-service images.
 
-ARG NODE_IMAGE=node:24
-ARG NODE_RUNTIME_IMAGE=node:24-slim
+ARG NODE_IMAGE=node:24@sha256:94e2ee3f505eff24c7ce2b866a6df9285f9652c42c9beefd1070ec3effc13e1f
+ARG NODE_RUNTIME_IMAGE=node:24-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
 
 # --- Node services: one install against the root lockfile ---------------------
 FROM ${NODE_IMAGE} AS services-build
@@ -68,13 +68,13 @@ FROM ${NODE_IMAGE} AS client-build
 WORKDIR /usr/src/app
 COPY services/backend-api/.npmrc ./
 COPY services/backend-api/client/package*.json ./client/
-RUN cd client && npm install --no-audit --no-fund
+RUN cd client && npm ci --no-audit --no-fund
 COPY services/backend-api/client ./client
 ENV SKIP_PREFLIGHT_CHECK=true
 RUN cd client && npm run build:compile
 
 # --- s6-overlay, checked against pinned digests ----------------------------------
-FROM debian:trixie-slim AS s6
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS s6
 ARG TARGETARCH
 ARG S6_OVERLAY_TAG=v3.2.3.2
 ARG S6_NOARCH_SHA256=5379750ed30a84bbd2e2dd74847ba6b5bd29cd0b2e3ea2ec58049b57eb2eda12
