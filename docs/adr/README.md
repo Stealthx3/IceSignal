@@ -27,7 +27,8 @@ Each ADR follows the [Michael Nygard one-pager template](https://cognitect.com/b
 | [009](009-two-mode-feed-scheduling.md) | Two-mode feed scheduling: interval cycles plus clock-time scheduled occurrences | Accepted |
 | [010](010-feed-requests-standard-stack-migration.md) | Cutover record: migrate `feed-requests` off NestJS to the standard stack | Accepted |
 | [011](011-feed-retry-backoff.md) | Feed retry backoff: one time-based per-URL schedule owned by feed-requests | Accepted |
-| [012](012-platform-adapter-boundary.md) | Keep platform-specific knowledge in the private adapters package | Accepted |
+| [012](012-platform-adapter-boundary.md) | Keep platform-specific knowledge in the private adapters package | Superseded by 013 |
+| [013](013-source-adapter-contract.md) | IceSignal's source adapters: in-repo, one contract, JSON Feed as the document format | Accepted (staged) |
 
 ## Per-service ADRs
 

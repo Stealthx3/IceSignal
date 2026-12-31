@@ -1,0 +1,13 @@
+#!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 IceSignal contributors
+#
+# Healthy when the control panel's API and both internal HTTP services answer.
+set -eu
+backend="${BACKEND_API_PORT:-8000}"
+user_feeds="${USER_FEEDS_API_PORT:-5000}"
+feed_requests="${FEED_REQUESTS_API_PORT:-5001}"
+check() { wget -q -T 4 -O /dev/null "$1" || { echo "unhealthy: $1" >&2; exit 1; }; }
+check "http://127.0.0.1:$backend/api/v1/health"
+check "http://127.0.0.1:$user_feeds/v1/user-feeds/health"
+check "http://127.0.0.1:$feed_requests/v1/feed-requests/health"

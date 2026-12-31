@@ -1,0 +1,113 @@
+# The all-in-one app image
+
+`ghcr.io/stealthx3/icesignal` runs every IceSignal Node service in one
+container under [s6-overlay](https://github.com/just-containers/s6-overlay):
+
+| s6 service | What it is |
+|---|---|
+| `init-icesignal` | One-time startup: checks settings, generates secrets, sets up MongoDB's replica set, runs the Postgres migrations |
+| `svc-backend-api` | The control panel and its API, on port 8000 |
+| `svc-schedule-emitter` | Schedules feed refreshes |
+| `svc-feed-requests` | Fetches feeds (internal port 5001) |
+| `svc-user-feeds` | Parses feeds and delivers articles (internal port 5000) |
+| `svc-discord-rest-listener` | Sends queued requests to Discord |
+| `svc-bot-presence` | The bot's Discord presence |
+
+MongoDB, Postgres, Redis and RabbitMQ run in their own containers.
+[`compose.yml`](compose.yml) runs all five containers together.
+
+## Running it
+
+1. Copy [`example.env`](example.env) to `.env` next to `compose.yml`.
+2. Fill in the six values: `ICESIGNAL_VERSION` plus the five settings:
+   - `ICESIGNAL_DISCORD_BOT_TOKEN`
+   - `ICESIGNAL_DISCORD_CLIENT_ID`
+   - `ICESIGNAL_DISCORD_CLIENT_SECRET`
+   - `ICESIGNAL_DOMAIN`
+   - `ICESIGNAL_CONTACT_EMAIL`
+3. In the Discord developer portal, add
+   `https://<domain>/api/v1/discord/callback-v2` as an OAuth2 redirect.
+4. Run `docker compose up -d`. Serve port 8000 through your HTTPS proxy.
+
+Each release attaches this compose file and env file with that release's
+version already written in (`app-compose.yml` and `app-example.env`).
+
+## Settings
+
+[`/etc/icesignal/env.sh`](rootfs/etc/icesignal/env.sh) turns the five settings
+into the variables each service reads. Every service variable from the
+separate-service setup (`BACKEND_API_*`, `FEED_REQUESTS_*`, `USER_FEEDS_*` and
+so on) can still be set in `.env`. A value you set always wins over the
+derived one.
+
+| Optional setting | Default |
+|---|---|
+| `ICESIGNAL_PUBLIC_URL` | `https://$ICESIGNAL_DOMAIN`. Session cookies are marked secure when it starts with `https://` |
+| `ICESIGNAL_MONGODB_URI` | `mongodb://mongo:27017/rss?replicaSet=dbrs` |
+| `ICESIGNAL_POSTGRES_URI` | `postgres://postgres:<generated>@postgres:5432`, with no database name; the services add `/feedrequests` and `/userfeeds` |
+| `ICESIGNAL_REDIS_URI` | `redis://redis:6379` |
+| `ICESIGNAL_RABBITMQ_URI` | `amqp://guest:guest@rabbitmq:5672` |
+| `ICESIGNAL_PORT` | `8000`, the published host port (compose only) |
+
+Feed requests go out with the user-agent
+`IceSignal/<version> (+<public URL>; <contact email>)`.
+
+## Secrets
+
+Nothing secret ships in the env file. On first start,
+[`icesignal-init-secrets`](rootfs/usr/local/bin/icesignal-init-secrets)
+generates the following and keeps them in the `icesignal-data` volume under
+`/data/secrets`:
+
+- the session secret and salt;
+- the encryption key;
+- the two internal API keys;
+- the Postgres password.
+
+Later starts reuse them. Compose runs it as the `secrets` service before
+Postgres starts, because Postgres reads its password from that volume
+(`POSTGRES_PASSWORD_FILE`). Back the volume up with the databases: losing it
+signs everyone out, and you'd have to reset the Postgres password by hand.
+
+The datastores have no published ports and are reachable only on the compose
+network. MongoDB, Redis and RabbitMQ run without passwords there, as in the
+separate-service setup.
+
+## Health and logs
+
+The container is healthy when the control panel's API, `user-feeds` and
+`feed-requests` all answer (`icesignal-healthcheck`). The datastores have
+their own health checks, and the app waits for them. Logs from every service
+go to the container's output (`docker compose logs app`).
+
+If a service exits, s6 restarts it. If the startup step fails (a missing
+setting, or a database that never came up), the container stops and the
+reason is in its log.
+
+## Moving existing data in
+
+Keep the MongoDB database name `rss` and the RabbitMQ queue names. With them
+unchanged, an existing MonitoRSS install moves over by swapping images, with
+no data migration:
+
+- **Point at the existing datastores.** Set `ICESIGNAL_MONGODB_URI` and
+  `ICESIGNAL_POSTGRES_URI`, or reuse their volumes in `compose.yml`.
+- **Make MongoDB a replica set.** It has to run as one (`--replSet dbrs`); the
+  app initiates the set on first start if it isn't one yet.
+
+For IceRSS, rehearse in a lab guest against a copy of its databases first. The
+production cutover is the owner's step.
+
+## Development
+
+Development keeps one container per service (`docker-compose.dev.yml` at the
+repository root). To build this image yourself, run this from the repository
+root:
+
+```sh
+docker build -f docker/app/Dockerfile -t icesignal .
+```
+
+CI's `App image` workflow builds the image, starts the whole compose stack
+with placeholder Discord values and waits for it to turn healthy, including
+after a restart.
