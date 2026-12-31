@@ -252,6 +252,56 @@ describe("PATCH /api/v1/user-feeds with filters (bulk all-matching)", () => {
     assert.ok(!enabledIds.has(enabledFeed.id));
   });
 
+  it("refuses a bulk-enable over the limit and says which feeds stayed off", async () => {
+    const discordUserId = generateSnowflake();
+    const user = await ctx.asUser(discordUserId);
+    const limit = ctx.container.config.BACKEND_API_DEFAULT_MAX_USER_FEEDS;
+
+    for (let i = 0; i < limit - 1; i++) {
+      await ctx.container.userFeedRepository.create({
+        title: `On ${i}`,
+        url: `https://example.com/on-${i}.xml`,
+        user: { id: generateTestId(), discordUserId },
+      });
+    }
+
+    const paused = await Promise.all(
+      ["Paused A", "Paused B"].map((title) =>
+        ctx.container.userFeedRepository.create({
+          title,
+          url: `https://example.com/${generateTestId()}.xml`,
+          user: { id: generateTestId(), discordUserId },
+        }),
+      ),
+    );
+    const pausedIds = paused.map((f) => f.id);
+    await ctx.container.userFeedRepository.disableFeedsByIds(
+      pausedIds,
+      UserFeedDisabledCode.Manual,
+    );
+
+    const res = await user.fetch("/api/v1/user-feeds", {
+      method: "PATCH",
+      body: JSON.stringify({
+        op: "bulk-enable",
+        data: { feeds: pausedIds.map((id) => ({ id })) },
+      }),
+    });
+
+    assert.strictEqual(res.status, 400);
+    const body = (await res.json()) as { code: string; message: string };
+    assert.strictEqual(body.code, "FEED_LIMIT_REACHED");
+    assert.match(body.message, new RegExp(`limit is ${limit} feeds`));
+    assert.match(body.message, new RegExp(`${limit - 1} are in use`));
+    assert.match(body.message, /Paused A/);
+    assert.match(body.message, /Paused B/);
+
+    for (const id of pausedIds) {
+      const feed = await ctx.container.userFeedRepository.findById(id);
+      assert.strictEqual(feed?.disabledCode, UserFeedDisabledCode.Manual);
+    }
+  });
+
   it("large matching set (60 feeds) deletes all via filter", async () => {
     const discordUserId = generateSnowflake();
     const user = await ctx.asUser(discordUserId);

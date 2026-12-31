@@ -368,6 +368,96 @@ describe(
       assert.strictEqual(body.code, "FEED_LIMIT_REACHED");
     });
 
+    it("gives the last slot to one of two invites accepted at once", async () => {
+      const inviteeDiscordUserId = generateSnowflake();
+      const user = await ctx.asUser(inviteeDiscordUserId);
+
+      for (let i = 0; i < 4; i++) {
+        await ctx.container.userFeedRepository.create({
+          title: `Existing Feed ${i}`,
+          url: `https://example.com/existing-${generateSnowflake()}.xml`,
+          user: { id: generateTestId(), discordUserId: inviteeDiscordUserId },
+        });
+      }
+
+      const feeds = await Promise.all(
+        [
+          UserFeedManagerInviteType.CoManage,
+          UserFeedManagerInviteType.Transfer,
+        ].map((type) =>
+          ctx.container.userFeedRepository.create({
+            title: `Offered by ${type}`,
+            url: `https://example.com/offered-${generateSnowflake()}.xml`,
+            user: { id: generateTestId(), discordUserId: generateSnowflake() },
+            shareManageOptions: {
+              invites: [
+                {
+                  discordUserId: inviteeDiscordUserId,
+                  status: UserFeedManagerStatus.Pending,
+                  type,
+                },
+              ],
+            },
+          }),
+        ),
+      );
+
+      const responses = await Promise.all(
+        feeds.map((feed) =>
+          user.fetch(
+            `/api/v1/user-feed-management-invites/${feed.shareManageOptions!.invites[0]!.id}/status`,
+            {
+              method: "PATCH",
+              body: JSON.stringify({ status: "ACCEPTED" }),
+            },
+          ),
+        ),
+      );
+
+      assert.deepStrictEqual(responses.map((r) => r.status).sort(), [200, 400]);
+      assert.strictEqual(
+        await ctx.container.userFeedRepository.countByOwnership(
+          inviteeDiscordUserId,
+        ),
+        5,
+      );
+    });
+
+    it("lets a person at the limit decline an invite", async () => {
+      const inviteeDiscordUserId = generateSnowflake();
+      const user = await ctx.asUser(inviteeDiscordUserId);
+
+      for (let i = 0; i < 5; i++) {
+        await ctx.container.userFeedRepository.create({
+          title: `Existing Feed ${i}`,
+          url: `https://example.com/existing-${generateSnowflake()}.xml`,
+          user: { id: generateTestId(), discordUserId: inviteeDiscordUserId },
+        });
+      }
+
+      const feed = await ctx.container.userFeedRepository.create({
+        title: "Declined at the limit",
+        url: `https://example.com/declined-${generateSnowflake()}.xml`,
+        user: { id: generateTestId(), discordUserId: generateSnowflake() },
+        shareManageOptions: {
+          invites: [
+            {
+              discordUserId: inviteeDiscordUserId,
+              status: UserFeedManagerStatus.Pending,
+              type: UserFeedManagerInviteType.CoManage,
+            },
+          ],
+        },
+      });
+
+      const response = await user.fetch(
+        `/api/v1/user-feed-management-invites/${feed.shareManageOptions!.invites[0]!.id}/status`,
+        { method: "PATCH", body: JSON.stringify({ status: "DECLINED" }) },
+      );
+
+      assert.strictEqual(response.status, 200);
+    });
+
     it("returns 400 when status is PENDING", async () => {
       const user = await ctx.asUser(generateSnowflake());
 
