@@ -8,7 +8,7 @@ import {
   redactUrl,
   type SourceAdapterDefinition,
 } from './registry';
-import { sourceAdapterRegistry } from '.';
+import { buildSourceAdapterRegistry } from '.';
 import { createPlatformProviderRouter } from '../platform-providers/router';
 
 const exampleAdapter: SourceAdapterDefinition = {
@@ -136,9 +136,11 @@ describe('createSourceAdapterRegistry', () => {
     );
   });
 
-  it('ships with no adapters yet', () => {
-    assert.deepStrictEqual(sourceAdapterRegistry.kinds, []);
-    assert.strictEqual(sourceAdapterRegistry.matchUrl('https://example.com/'), null);
+  it('ships the GitHub adapter', () => {
+    const shipped = buildSourceAdapterRegistry();
+
+    assert.deepStrictEqual(shipped.kinds, ['github']);
+    assert.strictEqual(shipped.matchUrl('https://example.com/'), null);
   });
 });
 

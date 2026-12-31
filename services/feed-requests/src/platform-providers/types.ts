@@ -88,16 +88,22 @@ export class PlatformProviderFetchError extends Error {
   // the stored request row keeps a BAD_STATUS_CODE with its statusCode and
   // downstream consumers map it through the existing status-code taxonomy.
   statusCode?: number;
+  // Set when the provider rate-limited the request. The stored row gets a
+  // 429 with this Retry-After, the backoff waits it out, and the feed isn't
+  // marked as failing for it.
+  rateLimit?: { retryAfterSeconds: number };
 
   constructor(
     message: string,
     requestStatus: RequestStatus,
     statusCode?: number,
+    rateLimit?: { retryAfterSeconds: number },
   ) {
     super(message);
     this.name = 'PlatformProviderFetchError';
     this.requestStatus = requestStatus;
     this.statusCode = statusCode;
+    this.rateLimit = rateLimit;
   }
 }
 
@@ -130,6 +136,8 @@ export type PlatformUrlMatcher = (url: string) => PlatformFeedIdentity | null;
 
 export interface PlatformProviderAdapterFactoryDeps {
   httpGet: PlatformHttpGet;
+  /** The service's configured user-agent; httpGet sets none of its own. */
+  userAgent?: string;
 }
 
 /**

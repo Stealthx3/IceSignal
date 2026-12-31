@@ -443,7 +443,7 @@ export function createScheduledFetchProcessor({
       );
     }
 
-    const { request } = await feedFetcher.fetchAndSaveResponse(url, {
+    const { request, rateLimited } = await feedFetcher.fetchAndSaveResponse(url, {
       saveResponseToObjectStorage: data.saveToObjectStorage,
       lookupDetails: data.lookupKey
         ? {
@@ -487,7 +487,11 @@ export function createScheduledFetchProcessor({
           }),
       );
 
-      onEvent({ kind: 'url-failing', data: { lookupKey, url } });
+      // A source adapter's provider rate limit (e.g. GitHub's hourly limit)
+      // says nothing about the feed: back off, but don't mark it failing.
+      if (!rateLimited) {
+        onEvent({ kind: 'url-failing', data: { lookupKey, url } });
+      }
 
       contextLogger.debug(
         `Request with url ${url} failed, next retry date: ${nextRetryDate}`,

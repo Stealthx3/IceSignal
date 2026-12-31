@@ -69,6 +69,8 @@ export const configSchema = z.object({
   FEED_REQUESTS_RABBITMQ_BROKER_URL: z.string().min(1),
   FEED_REQUESTS_FEED_REQUEST_DEFAULT_USER_AGENT: z.string().min(1),
   FEED_REQUESTS_S3_ENDPOINT: z.string().optional(),
+  // Optional GitHub token for the GitHub source adapter's API rate limit.
+  FEED_REQUESTS_GITHUB_TOKEN: z.string().optional(),
   FEED_REQUESTS_S3_API_KEY_ID: z.string().optional(),
   FEED_REQUESTS_S3_API_KEY: z.string().optional(),
   FEED_REQUESTS_REDIS_URI: z.string().min(1),

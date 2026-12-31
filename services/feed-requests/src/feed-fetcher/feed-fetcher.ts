@@ -200,6 +200,8 @@ export interface FeedFetcherService {
   ): Promise<{
     request: PartitionedRequestInsert;
     responseText?: string | null;
+    /** The source adapter's provider rate-limited the request (not a feed failure). */
+    rateLimited?: boolean;
   }>;
   fetchFeedResponse(
     url: string,
@@ -646,9 +648,12 @@ export function createFeedFetcherService({
           stack: fetchError.stack,
         });
 
+        let rateLimited = false;
+
         if (err instanceof PlatformProviderFetchError) {
           requestModel.status = err.requestStatus;
           requestModel.errorMessage = err.message;
+          rateLimited = Boolean(err.rateLimit);
 
           if (err.statusCode === 429) {
             contextLogger.warn(`Platform fetch rate-limited for url ${url}`, {
@@ -673,7 +678,10 @@ export function createFeedFetcherService({
               createdAt: new Date(),
               responseHashKey: null,
               content: null,
-              headers: {},
+              // The retry backoff (ADR-011) reads Retry-After from the row.
+              headers: err.rateLimit
+                ? { 'retry-after': String(err.rateLimit.retryAfterSeconds) }
+                : {},
               textHash: null,
               s3ObjectKey: null,
               redisCacheKey: null,
@@ -716,14 +724,14 @@ export function createFeedFetcherService({
                 textHash: null,
                 s3ObjectKey: null,
                 redisCacheKey: null,
-                headers: {},
+                headers: requestModel.response.headers ?? {},
                 body: null,
               }
             : null,
           requestInitiatedAt: requestModel.createdAt,
         };
 
-        return { request: partitionedRequest };
+        return { request: partitionedRequest, rateLimited };
       }
     },
 

@@ -21,6 +21,7 @@ export interface PlatformProviderRouterConfig {
   matchPlatform: PlatformUrlMatcher;
   platformProviderRegistry?: PlatformProviderRegistry;
   httpGet: PlatformHttpGet;
+  userAgent?: string;
 }
 
 // Only fetch-failure statuses may pass the wrap — never a success-ish status.
@@ -119,6 +120,7 @@ export function createPlatformProviderRouter(
           identity.platform,
           {
             httpGet: config.httpGet,
+            userAgent: config.userAgent,
           },
         ),
       };
