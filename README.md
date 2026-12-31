@@ -112,14 +112,14 @@ Both sizes count what is downloaded and what it unpacks to. The `feed-requests` 
 
 #### Limit How Many Requests Run at Once
 
-- `FEED_REQUESTS_MAX_CONCURRENT_FEEDS` (default `25`): feeds requested at the same time. The others wait before their connection is opened, and the wait doesn't count towards their time limit. Lookups, for example when somebody adds a feed, go to the front of the line, but hold at most a fifth of the places (5 by default, always at least one).
+- `FEED_REQUESTS_MAX_CONCURRENT_FEEDS` (default `25`): feeds requested at the same time. The others wait before their connection is opened, and the wait doesn't count towards their time limit. Lookups, for example when somebody adds a feed, go to the front of the line, but hold at most a fifth of the places (5 by default, always at least one). A lookup that waits longer than a minute ends with a request to try again.
 - `FEED_REQUESTS_MAX_CONCURRENT_ARTICLE_PAGES` (default `20`): article pages requested at the same time. They have places of their own, so they never take a feed's.
 
 A place is free again when the answer is stored, or when storing it has taken 10 seconds. Both limits count inside one `feed-requests` process.
 
 **Memory:** at the largest sizes, the defaults allow about 250 MB of feeds (25 × 10 MB) and 100 MB of article pages (20 × 5 MB) at once, and several times that while they are processed. These figures are calculated, not measured. They cover requests to other sites, not feeds read back from the database for delivery, and not the memory of `user-feeds`. No compose file here sets a memory limit. Lower the values on a small server.
 
-**Time:** the service handles 3 batches of 25 feeds at once. If every one of these 75 servers takes the full 15 seconds, all are done after 45 seconds, or after 60 while lookups hold their 5 places. That is about 1,000 such feeds (800 with lookups) in 10 minutes, the default refresh time. With many slow feeds, raise the number of places.
+**Time:** scheduled fetching now runs 25 feeds at once, where up to 75 ran before; raise `FEED_REQUESTS_MAX_CONCURRENT_FEEDS` to get that back. The service handles 3 batches of 25 feeds at once. If every one of these 75 servers takes the full 15 seconds, all are done after 45 seconds, or after 60 while lookups hold their 5 places. That is about 1,000 such feeds (800 with lookups) in 10 minutes, the default refresh time.
 
 **Article pages of one site:** at most two are requested at a time, across all feeds, with half a second of pause after each one. `www.example.com` and `example.com` count as one site; other subdomains count on their own. A page that waits longer than 20 seconds is skipped with a warning, and its article is sent without the external properties. Known limits: redirects to another site aren't counted, and one feed can take both places of a popular site.
 

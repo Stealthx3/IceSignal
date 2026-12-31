@@ -1,7 +1,7 @@
 // The longest an answer may take to be stored while it holds a place.
 export const STORAGE_TIMEOUT_MS = 10_000;
 
-/** Stops waiting for `promise` after `ms`; what it started isn't cancelled. */
+/** Stops waiting for `promise` after `ms`. It doesn't cancel what was started. */
 export async function withTimeout<T>(
   promise: Promise<T>,
   what: string,

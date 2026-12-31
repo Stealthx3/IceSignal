@@ -196,7 +196,7 @@ const ERROR_CODE_MESSAGES: Record<ApiErrorCode, string> = {
     "This revert link no longer applies because the verified email has since been changed again. Sign in to review your account, and contact support if you did not make that change.",
   TOO_MANY_REQUESTS: "Too many requests. Please wait a moment and try again.",
   PREMIUM_LOOKUP_LIMIT_REACHED:
-    "Premium lookup limit reached. Please try again later.",
+    "Too many feed lookups right now. Please try again later.",
   EMAIL_ALREADY_IN_USE: "This email is already in use by another account.",
   EMAIL_NOT_VERIFIED: "A verified email is required to perform this action.",
   WORKSPACE_NOT_FOUND:

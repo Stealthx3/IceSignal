@@ -205,7 +205,7 @@ export const API_ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   INVALID_REQUEST: "Invalid request",
   TOO_MANY_REQUESTS: "Too many requests. Please wait a moment and try again.",
   PREMIUM_LOOKUP_LIMIT_REACHED:
-    "Premium lookup limit reached. Please try again later.",
+    "Too many feed lookups right now. Please try again later.",
   SERVER_ID_REQUIRED: "Server ID is required",
   GUILD_ID_REQUIRED: "Guild ID is required",
   INVALID_AUTH_STATE: "Invalid state",

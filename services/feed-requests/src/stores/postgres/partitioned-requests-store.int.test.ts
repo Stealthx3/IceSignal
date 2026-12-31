@@ -337,6 +337,29 @@ describe('PartitionedRequestsStore (Integration)', () => {
       );
     });
 
+    it('ends a write that takes too long, and only that one', async () => {
+      const store = createPartitionedRequestsStore(getTestPool());
+      const blocker = await getTestPool().connect();
+
+      try {
+        await blocker.query('BEGIN');
+        await blocker.query('LOCK TABLE request_partitioned');
+        await assert.rejects(
+          store.flushInserts([buildInsert()], { statementTimeoutMs: 100 }),
+          /statement timeout/,
+        );
+      } finally {
+        await blocker.query('ROLLBACK');
+        blocker.release();
+      }
+
+      await store.flushInserts([buildInsert()]);
+      const { rows } = await getTestPool().query(
+        'SELECT COUNT(*)::int AS count FROM request_partitioned',
+      );
+      assert.strictEqual(rows[0].count, 1);
+    });
+
     it('getLatestAttempt reads the newest request of any status', async () => {
       const store = createPartitionedRequestsStore(getTestPool());
 

@@ -328,6 +328,21 @@ describe('many requests at once', { timeout: 30_000 }, () => {
     assert.ok(!order.includes('SUCCESS'));
   });
 
+  it('asks a person to try again when a lookup waits too long', async (t) => {
+    const slow = await serve(t, () => {});
+    const { fetchFeed } = setUp({
+      feedPlaces: createPlaces(1),
+      maxLookupWaitMs: 50,
+    });
+    const running = fetchFeed(slow.url);
+    await assert.rejects(fetchFeed(`${slow.url}waiting`), {
+      statusCode: 429,
+      retryAfterSeconds: 60,
+    });
+
+    assert.equal((await running).requestStatus, 'FETCH_TIMEOUT');
+  });
+
   it('keeps places for feeds while article pages are slow', async (t) => {
     const slow = await serve(t, () => {});
     const small = await serve(t, (response) => response.end('small'));

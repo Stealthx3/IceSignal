@@ -16,6 +16,7 @@ import {
   type PagePlaces,
   type Places,
 } from './places';
+import { storeAnswer } from './store-answer';
 import { withTimeout } from '../shared/utils/with-timeout';
 import type { HostRateLimiterService } from '../host-rate-limiter/host-rate-limiter';
 import type { PartitionedRequestsStore } from '../stores/postgres/partitioned-requests-store';
@@ -105,12 +106,22 @@ function buildFetchAndSaveOptions(
 
 class SiteLimitReachedError extends Error {}
 
+/** Reaches the person as "too many lookups, try again in a minute". */
+const createTryAgainError = (message: string, retryAfterSeconds: number) =>
+  Object.assign(new Error(message), {
+    statusCode: 429,
+    status: 429,
+    expose: true,
+    retryAfterSeconds,
+  });
+
 async function fetchAndFlush(
   deps: {
     feedFetcher: Pick<FeedFetcherService, 'fetchAndSaveResponse'>;
     partitionedRequestsStore: Pick<PartitionedRequestsStore, 'flushInserts'>;
     feedPlaces: Places;
     pagePlaces: PagePlaces;
+    maxLookupWaitMs: number;
   },
   url: string,
   options?: Parameters<FeedFetcherService['fetchAndSaveResponse']>[1],
@@ -118,17 +129,27 @@ async function fetchAndFlush(
   const fetchAndStore = async () => {
     const result = await deps.feedFetcher.fetchAndSaveResponse(url, options);
 
-    await withTimeout(
-      deps.partitionedRequestsStore.flushInserts([result.request]),
-      `Storing the answer of ${url}`,
-    );
+    await storeAnswer(deps.partitionedRequestsStore, result.request);
 
     return result;
   };
 
-  return options?.outboundPurpose === 'external'
-    ? deps.pagePlaces.run(url, fetchAndStore)
-    : deps.feedPlaces.run(fetchAndStore, { first: true });
+  if (options?.outboundPurpose === 'external') {
+    return deps.pagePlaces.run(url, fetchAndStore);
+  }
+
+  try {
+    return await deps.feedPlaces.run(fetchAndStore, {
+      first: true,
+      maxWaitMs: deps.maxLookupWaitMs,
+    });
+  } catch (err) {
+    if (err instanceof NoPlaceError) {
+      throw createTryAgainError('Too many feed lookups are waiting', 60);
+    }
+
+    throw err;
+  }
 }
 
 export interface FetchFeedFlow {
@@ -147,10 +168,12 @@ export function createFetchFeedFlow({
   cacheNamespaceSecret,
   feedPlaces = createFeedPlaces(),
   pagePlaces = createPagePlaces(),
+  maxLookupWaitMs = 60_000,
 }: {
   /** Shared with the scheduled fetches of the same process. */
   feedPlaces?: Places;
   pagePlaces?: PagePlaces;
+  maxLookupWaitMs?: number;
   hostRateLimiter: Pick<HostRateLimiterService, 'incrementUrlCount'>;
   cacheNamespaceSecret: string;
   feedFetcher: Pick<
@@ -178,6 +201,7 @@ export function createFetchFeedFlow({
     partitionedRequestsStore,
     feedPlaces,
     pagePlaces,
+    maxLookupWaitMs,
   };
   const inFlight = new Map<string, ReturnType<typeof fetchAndFlush>>();
 
@@ -196,12 +220,7 @@ export function createFetchFeedFlow({
     );
 
     if (retryAfterSeconds > 0) {
-      throw Object.assign(new Error('Request budget exhausted'), {
-        statusCode: 429,
-        status: 429,
-        expose: true,
-        retryAfterSeconds,
-      });
+      throw createTryAgainError('Request budget exhausted', retryAfterSeconds);
     }
   }
 

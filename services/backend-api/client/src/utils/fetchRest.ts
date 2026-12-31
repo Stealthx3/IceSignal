@@ -150,7 +150,7 @@ const handleStatusCode = async (res: Response) => {
         (json.code === "PREMIUM_LOOKUP_LIMIT_REACHED" &&
         typeof retrySeconds === "number" &&
         retrySeconds > 0
-          ? `Premium lookup limit reached. Try again in ${Math.ceil(retrySeconds / 60)} minute${Math.ceil(retrySeconds / 60) === 1 ? "" : "s"}.`
+          ? `Too many feed lookups right now. Try again in ${Math.ceil(retrySeconds / 60)} minute${Math.ceil(retrySeconds / 60) === 1 ? "" : "s"}.`
           : getStandardErrorCodeMessage(json.code));
       throw new ApiAdapterError(errorMessage, {
         statusCode: res.status,

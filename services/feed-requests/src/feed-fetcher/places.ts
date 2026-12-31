@@ -67,8 +67,13 @@ export function createPlaces(
 
         if (maxWaitMs !== undefined) {
           timer = setTimeout(() => {
-            ownLine.waiting.splice(ownLine.waiting.indexOf(start), 1);
-            reject(new NoPlaceError());
+            const index = ownLine.waiting.indexOf(start);
+
+            // Not in line means it has a place already.
+            if (index !== -1) {
+              ownLine.waiting.splice(index, 1);
+              reject(new NoPlaceError());
+            }
           }, maxWaitMs);
         }
 

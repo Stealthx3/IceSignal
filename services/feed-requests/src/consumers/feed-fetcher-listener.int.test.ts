@@ -213,7 +213,7 @@ describe('FeedFetcherListener (Integration)', () => {
       ]);
     });
 
-    it('finishes a batch that is delivered again after a crash', async () => {
+    it('finishes a crashed batch that comes back after the lock has expired', async () => {
       // The large answer was stored at once; the crash came before the small
       // one was stored and before any event was sent.
       const smallUrl = 'https://rss-feed.com/small.xml';
