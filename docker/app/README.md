@@ -46,7 +46,7 @@ derived one.
 |---|---|
 | `ICESIGNAL_PUBLIC_URL` | `https://$ICESIGNAL_DOMAIN`. Session cookies are marked secure when it starts with `https://` |
 | `ICESIGNAL_MONGODB_URI` | `mongodb://mongo:27017/rss?replicaSet=dbrs` |
-| `ICESIGNAL_POSTGRES_URI` | `postgres://postgres:<generated>@postgres:5432`, with no database name; the services add `/feedrequests` and `/userfeeds` |
+| `ICESIGNAL_POSTGRES_URI` | `postgres://postgres:<generated>@postgres:5432`, with no database name; the services add `/feedrequests` and `/userfeeds` before any query string, so `…:5432?sslmode=require` works |
 | `ICESIGNAL_REDIS_URI` | `redis://redis:6379` |
 | `ICESIGNAL_RABBITMQ_URI` | `amqp://guest:guest@rabbitmq:5672` |
 | `ICESIGNAL_PORT` | `8000`, the published host port (compose only) |
