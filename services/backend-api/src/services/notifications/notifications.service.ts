@@ -20,16 +20,12 @@ import {
 import type { UsersService } from "../users/users.service";
 import logger from "../../infra/logger";
 import DISABLED_FEED_TEMPLATE from "./disabled-feed.template";
-import WORKSPACE_FEEDS_DISABLED_DIGEST_TEMPLATE from "./workspace-feeds-disabled-digest.template";
 import {
   USER_FEED_DISABLED_REASONS,
   USER_FEED_CONNECTION_DISABLED_REASONS,
 } from "./constants";
 
 const disabledFeedTemplate = Handlebars.compile(DISABLED_FEED_TEMPLATE);
-const workspaceFeedsDisabledDigestTemplate = Handlebars.compile(
-  WORKSPACE_FEEDS_DISABLED_DIGEST_TEMPLATE,
-);
 
 function truncateString(str: string, maxLength: number): string {
   if (str.length > maxLength) {
@@ -226,74 +222,6 @@ export class NotificationsService {
     return this.deps.usersService.getEmailsForAlerts(
       this.getDiscordUserIdsToAlert(feed),
     );
-  }
-
-  async sendWorkspaceFeedsDisabledDigest(input: {
-    workspaceId: string;
-    disabledFeeds: Array<{ id: string; title: string; url: string }>;
-  }): Promise<void> {
-    if (input.disabledFeeds.length === 0) {
-      return;
-    }
-
-    const [workspace, emails] = await Promise.all([
-      this.deps.workspaceRepository.findById(input.workspaceId),
-      this.deps.workspaceRepository.getMemberAlertEmails(input.workspaceId),
-    ]);
-
-    if (!workspace) {
-      logger.warn(
-        `Workspace ${input.workspaceId} not found while sending disabled feeds digest`,
-      );
-      return;
-    }
-
-    if (!emails.length) {
-      logger.debug(
-        `No emails found to send disabled feeds digest for workspace ${input.workspaceId}`,
-      );
-      return;
-    }
-
-    const attemptIds = await this.createDeliveryAttempts(
-      emails,
-      NotificationDeliveryAttemptType.DisabledFeedsDigest,
-      { workspaceId: input.workspaceId },
-    );
-
-    const templateData = {
-      workspaceName: truncateString(workspace.name, 50),
-      feedCount: input.disabledFeeds.length,
-      multipleFeeds: input.disabledFeeds.length > 1,
-      feeds: input.disabledFeeds.map((feed) => ({
-        name: truncateString(feed.title, 50),
-        urlDisplay: truncateString(feed.url, 50),
-        urlLink: feed.url,
-      })),
-      controlPanelUrl: `${this.loginRedirectUrl}/workspaces/${workspace.slug}/feeds`,
-      manageNotificationsUrl: `${this.loginRedirectUrl}/settings`,
-    };
-
-    try {
-      await this.deps.smtpTransport?.sendMail({
-        from: this.formatFrom("IceSignal Alerts", "alerts"),
-        to: emails,
-        subject: `Feeds have been disabled in workspace "${workspace.name}": feed limit exceeded`,
-        html: this.renderEmail(workspaceFeedsDisabledDigestTemplate, templateData),
-      });
-
-      await this.updateDeliveryAttemptStatus(
-        attemptIds,
-        NotificationDeliveryAttemptStatus.Success,
-      );
-    } catch (err) {
-      await this.updateDeliveryAttemptStatus(
-        attemptIds,
-        NotificationDeliveryAttemptStatus.Failure,
-        (err as Error).message,
-      );
-      throw err;
-    }
   }
 
   private getDiscordUserIdsToAlert(

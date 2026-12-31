@@ -526,10 +526,14 @@ export interface UserFeedForDelivery {
   workspaces: Array<WorkspaceForDelivery>;
 }
 
-// Thrown inside the create transaction to abort it (rolling back the insert)
-// when over limit; the service rethrows it as FeedLimitReachedException.
+// Thrown inside a feed-limit transaction to abort it when the change does not
+// fit; the service rethrows it as FeedLimitReachedException.
 export class FeedLimitExceededError extends Error {
-  constructor() {
+  constructor(
+    readonly maxFeeds: number,
+    readonly feedCount: number,
+    readonly feedTitles: string[] = [],
+  ) {
     super("Feed limit exceeded");
     this.name = "FeedLimitExceededError";
   }
@@ -601,6 +605,18 @@ export interface IUserFeedRepository {
     input: CloneUserFeedInput,
     limit: FeedLimitScope,
   ): Promise<IUserFeed>;
+  // Applies an update that turns the feed on, if it fits within the limit.
+  enableWithLimitEnforcement(
+    feedId: string,
+    update: Record<string, unknown>,
+    limit: FeedLimitScope,
+  ): Promise<IUserFeed | null>;
+  // Turns on every given feed that a person may turn on, or none of them when
+  // any scope would go over its limit. Returns the ids it turned on.
+  bulkEnableWithLimitEnforcement(
+    feedIds: string[],
+    limits: FeedLimitScope[],
+  ): Promise<string[]>;
   findById(id: string): Promise<IUserFeed | null>;
   deleteAll(): Promise<void>;
   bulkUpdateLookupKeys(operations: LookupKeyOperation[]): Promise<void>;
@@ -719,11 +735,10 @@ export interface IUserFeedRepository {
     feedIds: string[],
     eligibleDisabledCodes: UserFeedDisabledCode[],
   ): Promise<UserFeedForBulkOperation[]>;
-  findEligibleFeedsForEnable(
+  // The distinct owners and workspaces whose limits these feeds count against.
+  findLimitScopesByFeedIds(
     feedIds: string[],
-  ): Promise<UserFeedForBulkOperation[]>;
-  findDiscordUserIdsByFeedIds(feedIds: string[]): Promise<string[]>;
-  findWorkspaceIdsByFeedIds(feedIds: string[]): Promise<string[]>;
+  ): Promise<Array<{ workspaceId?: string; discordUserId: string }>>;
   getFeedsGroupedByUserForLimitEnforcement(
     query: UserFeedLimitEnforcementQuery,
   ): AsyncIterable<UserFeedLimitEnforcementResult>;
@@ -785,10 +800,12 @@ export interface IUserFeedRepository {
     feedId: string,
     inviteIndex: number,
     updates: UpdateInviteRepoInput,
+    limit?: FeedLimitScope,
   ): Promise<void>;
   transferFeedOwnership(
     feedId: string,
     newOwnerDiscordUserId: string,
+    limit: FeedLimitScope,
   ): Promise<void>;
   findFeedsWithPendingInvitesForUser(
     discordUserId: string,

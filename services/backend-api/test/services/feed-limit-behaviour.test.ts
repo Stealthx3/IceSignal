@@ -201,11 +201,11 @@ describe("Feed limit behaviour", () => {
 
         const results = await Promise.allSettled([
           ctx.service.updateFeedById(
-            { id: feeds[0]!.id, disabledCode: UserFeedDisabledCode.Manual },
+            { id: feeds[0]!.id },
             { disabledCode: null },
           ),
           ctx.service.updateFeedById(
-            { id: feeds[1]!.id, disabledCode: UserFeedDisabledCode.Manual },
+            { id: feeds[1]!.id },
             { disabledCode: null },
           ),
           ctx.service.bulkEnable([feeds[2]!.id]),

@@ -533,7 +533,7 @@ export async function updateUserFeedHandler(
   }
 
   const updated = await userFeedsService.updateFeedById(
-    { id: feedId, disabledCode: feed.disabledCode, user },
+    { id: feedId, user },
     request.body as Parameters<typeof userFeedsService.updateFeedById>[1],
   );
 

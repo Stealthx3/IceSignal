@@ -20,6 +20,7 @@ import type { UserFeedsServiceDeps } from "../../src/services/user-feeds/types";
 import { UserFeedsService } from "../../src/services/user-feeds/user-feeds.service";
 import { FeedCredentialsService } from "../../src/services/feed-credentials/feed-credentials.service";
 import {
+  buildIndexes,
   createServiceTestContext,
   type ServiceTestContext,
 } from "./test-context";
@@ -89,11 +90,6 @@ export interface CreateFeedWithConnectionsInput {
   };
 }
 
-export interface CapturedWorkspaceDigest {
-  workspaceId: string;
-  disabledFeeds: Array<{ id: string; title: string; url: string }>;
-}
-
 export interface TestContext {
   discordUserId: string;
   userId: string;
@@ -103,7 +99,6 @@ export interface TestContext {
   service: UserFeedsService;
   userFeedRepository: UserFeedMongooseRepository;
   feedConnectionsDiscordChannelsService: MockFeedConnectionsDiscordChannelsService;
-  workspaceDigests: CapturedWorkspaceDigest[];
   createWorkspace(): Promise<{ id: string; slug: string }>;
   createWorkspaceFeed(
     workspaceId: string,
@@ -173,6 +168,7 @@ export function createUserFeedsHarness(): UserFeedsHarness {
         emailVerificationService: {} as EmailVerificationService,
         redditApiService: new RedditApiService({} as Config),
       });
+      await buildIndexes(testContext.connection);
     },
 
     async teardown() {
@@ -239,8 +235,6 @@ export function createUserFeedsHarness(): UserFeedsHarness {
         },
       ];
 
-      const workspaceDigests: CapturedWorkspaceDigest[] = [];
-
       const serviceDeps: UserFeedsServiceDeps = {
         config,
         userFeedRepository,
@@ -279,11 +273,6 @@ export function createUserFeedsHarness(): UserFeedsHarness {
           usersService,
           workspacesService,
         }),
-        notificationsService: {
-          async sendWorkspaceFeedsDisabledDigest(input) {
-            workspaceDigests.push(input);
-          },
-        },
         publishMessage: options.publishMessage ?? (async () => {}),
         feedConnectionsDiscordChannelsService,
       };
@@ -317,7 +306,6 @@ export function createUserFeedsHarness(): UserFeedsHarness {
         service,
         userFeedRepository,
         feedConnectionsDiscordChannelsService,
-        workspaceDigests,
 
         generateId: generateTestId,
 
