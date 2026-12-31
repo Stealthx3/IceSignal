@@ -96,7 +96,7 @@ describe("POST /api/v1/workspaces/:workspaceSlug/personal-feed-moves", () => {
     assert.strictEqual(personalFeeds.total, 0);
   });
 
-  it("counts every workspace feed and re-evaluates only personal-limit-disabled feeds", async () => {
+  it("counts every workspace feed and leaves turned-off feeds off", async () => {
     const constrainedCtx = await createAppTestContext({
       configOverrides: {
         BACKEND_API_DEFAULT_MAX_WORKSPACE_FEEDS: 4,
@@ -209,7 +209,7 @@ describe("POST /api/v1/workspaces/:workspaceSlug/personal-feed-moves", () => {
             movingLimitDisabled.id,
           )
         )?.disabledCode,
-        undefined,
+        UserFeedDisabledCode.ExceededFeedLimit,
       );
 
       const extra = await constrainedCtx.container.userFeedRepository.create({

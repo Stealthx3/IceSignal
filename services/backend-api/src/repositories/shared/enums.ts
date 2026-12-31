@@ -156,6 +156,7 @@ export enum NotificationDeliveryAttemptStatus {
 export enum NotificationDeliveryAttemptType {
   DisabledFeed = "DISABLED_FEED",
   DisabledConnection = "DISABLED_CONNECTION",
+  // No longer sent. Kept because stored delivery attempts carry it.
   DisabledFeedsDigest = "DISABLED_FEEDS_DIGEST",
 }
 

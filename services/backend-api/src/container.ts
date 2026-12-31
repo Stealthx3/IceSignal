@@ -373,7 +373,6 @@ export function createContainer(deps: {
     feedFetcherService,
     feedHandlerService,
     usersService,
-    notificationsService,
     publishMessage,
     feedConnectionsDiscordChannelsService,
   });

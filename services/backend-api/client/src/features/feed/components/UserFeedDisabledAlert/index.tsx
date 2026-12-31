@@ -54,6 +54,21 @@ export const UserFeedDisabledAlert = () => {
     return null;
   }
 
+  const reEnableButton = !feed.sharedAccessDetails?.connectionRestricted && (
+    <Box marginTop="1rem">
+      <PrimaryActionButton
+        loading={updatingStatus === "pending"}
+        onClick={() =>
+          onUpdateFeed({
+            disabledCode: null,
+          })
+        }
+      >
+        <span>{t("pages.userFeed.manuallyDisabledEnableButtonText")}</span>
+      </PrimaryActionButton>
+    </Box>
+  );
+
   if (disabledCode === UserFeedDisabledCode.Manual) {
     return (
       <Alert.Root status="info">
@@ -61,18 +76,7 @@ export const UserFeedDisabledAlert = () => {
           <Alert.Title>{t("pages.userFeed.manuallyDisabledTitle")}</Alert.Title>
           <Alert.Description display="block">
             {t("pages.userFeed.manuallyDisabledDescription")}
-            {!feed.sharedAccessDetails?.connectionRestricted && <Box marginTop="1rem">
-              <PrimaryActionButton
-                loading={updatingStatus === "pending"}
-                onClick={() =>
-                  onUpdateFeed({
-                    disabledCode: null,
-                  })
-                }
-              >
-                <span>{t("pages.userFeed.manuallyDisabledEnableButtonText")}</span>
-              </PrimaryActionButton>
-            </Box>}
+            {reEnableButton}
           </Alert.Description>
         </Alert.Content>
       </Alert.Root>
@@ -122,8 +126,6 @@ export const UserFeedDisabledAlert = () => {
   }
 
   if (disabledCode === UserFeedDisabledCode.ExceededFeedLimit) {
-    // Workspace feeds count against the workspace's limit, so the supporter
-    // upsell in the personal copy does not apply.
     const isWorkspaceFeed = !!feed.isWorkspaceFeed;
 
     // A dormant workspace (limit 0) disables every feed; "over the limit"
@@ -147,19 +149,14 @@ export const UserFeedDisabledAlert = () => {
     }
 
     return (
-      <Alert.Root status="error">
+      <Alert.Root status="info">
         <Alert.Content>
-          <Alert.Title>
-            {isWorkspaceFeed
-              ? t("pages.userFeed.exceededFeedLimitWorkspaceTitle")
-              : t("pages.userFeed.exceededFeedLimitTitle")}
-          </Alert.Title>
+          <Alert.Title>{t("pages.userFeed.exceededFeedLimitTitle")}</Alert.Title>
           <Alert.Description display="block">
-            <span>
-              {isWorkspaceFeed
-                ? t("pages.userFeed.exceededFeedLimitWorkspaceText")
-                : t("pages.userFeed.exceededFeedLimitText")}
-            </span>
+            {isWorkspaceFeed
+              ? t("pages.userFeed.exceededFeedLimitWorkspaceText")
+              : t("pages.userFeed.exceededFeedLimitText")}
+            {reEnableButton}
           </Alert.Description>
         </Alert.Content>
       </Alert.Root>

@@ -969,6 +969,33 @@ describe(
         assert.strictEqual(storedConnection?.disabledCode, undefined);
       });
 
+      it("lets a person turn on a connection an earlier plan check paused", async () => {
+        const discordUserId = generateSnowflake();
+        const user = await ctx.asUser(discordUserId);
+        const { feedId, connectionId } = await createTestFeedWithConnection(
+          ctx,
+          {
+            discordUserId,
+            connectionOverrides: {
+              disabledCode: "NOT_PAID_SUBSCRIBER",
+            },
+          },
+        );
+
+        const response = await user.fetch(testUrl(feedId, connectionId), {
+          method: "PATCH",
+          body: JSON.stringify({ disabledCode: null }),
+        });
+
+        assert.strictEqual(response.status, 200);
+
+        const feed = await ctx.container.userFeedRepository.findById(feedId);
+        const storedConnection = feed?.connections.discordChannels.find(
+          (c) => c.id === connectionId,
+        );
+        assert.strictEqual(storedConnection?.disabledCode, undefined);
+      });
+
       it("updates forumThreadTitle", async () => {
         const discordUserId = generateSnowflake();
         const user = await ctx.asUser(discordUserId);

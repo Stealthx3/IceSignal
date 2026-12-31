@@ -267,9 +267,9 @@ export const UserFeedMiscSettingsTabSection = ({ feedId }: Props) => {
                     Feed Management Invites
                   </Heading>
                   <Text>
-                    Share this feed with users who you would like to also manage this feed. After
-                    they accept it, this shared feed will count towards their feed limit. To revoke
-                    access, delete their invite.
+                    Share this feed with users who you would like to also manage this feed. It keeps
+                    counting towards your feed limit, not theirs. To revoke access, delete their
+                    invite.
                   </Text>
                   {!feed?.connections.length && (
                     <Alert

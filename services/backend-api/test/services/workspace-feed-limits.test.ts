@@ -10,7 +10,7 @@ import { createMockDiscordChannelConnection } from "../helpers/mock-factories";
 
 // NOT concurrent: enforceAllWorkspaceFeedLimits sweeps every workspace in the
 // file-shared database, so it would disable feeds belonging to concurrently
-// running tests (their digest then goes to the sweeper's notifier, not theirs).
+// running tests.
 describe("Workspace feed limit enforcement", () => {
   const harness = createUserFeedsHarness();
 
@@ -117,52 +117,6 @@ describe("Workspace feed limit enforcement", () => {
       );
     });
 
-    it("sends a digest for the disabled feeds", async () => {
-      const ctx = await harness.createContext({ workspaceMaxFeeds: 1 });
-      const workspace = await ctx.createWorkspace();
-
-      const oldest = await ctx.createWorkspaceFeed(workspace.id, {
-        title: "Oldest Feed",
-      });
-      const newest = await ctx.createWorkspaceFeed(workspace.id);
-      await ctx.setCreatedAt(oldest.id, new Date("2020-01-01"));
-      await ctx.setCreatedAt(newest.id, new Date("2021-01-01"));
-
-      await ctx.service.enforceWorkspaceFeedLimit(workspace.id);
-
-      assert.strictEqual(ctx.workspaceDigests.length, 1);
-      assert.strictEqual(ctx.workspaceDigests[0]!.workspaceId, workspace.id);
-      assert.deepStrictEqual(
-        ctx.workspaceDigests[0]!.disabledFeeds.map((f) => f.id),
-        [oldest.id],
-      );
-      assert.strictEqual(
-        ctx.workspaceDigests[0]!.disabledFeeds[0]!.title,
-        "Oldest Feed",
-      );
-    });
-
-    it("does not send a digest when nothing is disabled", async () => {
-      const ctx = await harness.createContext({ workspaceMaxFeeds: 5 });
-      const workspace = await ctx.createWorkspace();
-
-      await ctx.createWorkspaceFeed(workspace.id);
-      const disabled = await ctx.createWorkspaceFeed(workspace.id);
-      await ctx.setDisabledCode(
-        disabled.id,
-        UserFeedDisabledCode.ExceededFeedLimit,
-      );
-
-      await ctx.service.enforceWorkspaceFeedLimit(workspace.id);
-
-      // The run re-enabled a feed but disabled none — no digest.
-      assert.strictEqual(
-        (await ctx.findById(disabled.id))?.disabledCode,
-        undefined,
-      );
-      assert.strictEqual(ctx.workspaceDigests.length, 0);
-    });
-
     it("disables webhook connections when workspace benefits disallow webhooks", async () => {
       const ctx = await harness.createContext({
         workspaceMaxFeeds: 5,
@@ -255,7 +209,6 @@ describe("Workspace feed limit enforcement", () => {
 
       assert.strictEqual((await ctx.findById(feedA.id))?.disabledCode, undefined);
       assert.strictEqual((await ctx.findById(feedB.id))?.disabledCode, undefined);
-      assert.strictEqual(ctx.workspaceDigests.length, 0);
     });
 
     it("disables over-limit workspace feeds when the guard has expired (TTL)", async () => {
@@ -285,7 +238,7 @@ describe("Workspace feed limit enforcement", () => {
   });
 
   describe("enforceAllWorkspaceFeedLimits", () => {
-    it("enforces every workspace independently and digests per workspace", async () => {
+    it("enforces every workspace independently", async () => {
       const ctx = await harness.createContext({ workspaceMaxFeeds: 1 });
       const workspaceA = await ctx.createWorkspace();
       const workspaceB = await ctx.createWorkspace();
@@ -315,20 +268,6 @@ describe("Workspace feed limit enforcement", () => {
       assert.strictEqual(
         (await ctx.findById(bDisabled.id))?.disabledCode,
         undefined,
-      );
-
-      const digestsForA = ctx.workspaceDigests.filter(
-        (d) => d.workspaceId === workspaceA.id,
-      );
-      assert.strictEqual(digestsForA.length, 1);
-      assert.deepStrictEqual(
-        digestsForA[0]!.disabledFeeds.map((f) => f.id),
-        [a1.id],
-      );
-      assert.strictEqual(
-        ctx.workspaceDigests.filter((d) => d.workspaceId === workspaceB.id)
-          .length,
-        0,
       );
     });
 
@@ -368,79 +307,7 @@ describe("Workspace feed limit enforcement", () => {
     });
   });
 
-  describe("mutation-triggered enforcement", () => {
-    it("re-enables a workspace feed after deleting another workspace feed", async () => {
-      const ctx = await harness.createContext({ workspaceMaxFeeds: 1 });
-      const workspace = await ctx.createWorkspace();
-
-      const active = await ctx.createWorkspaceFeed(workspace.id);
-      const disabled = await ctx.createWorkspaceFeed(workspace.id);
-      await ctx.setDisabledCode(
-        disabled.id,
-        UserFeedDisabledCode.ExceededFeedLimit,
-      );
-
-      await ctx.service.deleteFeedById(active.id);
-
-      assert.strictEqual(
-        (await ctx.findById(disabled.id))?.disabledCode,
-        undefined,
-      );
-    });
-
-    it("disables the oldest feed and digests when bulk enable pushes the workspace over limit", async () => {
-      const ctx = await harness.createContext({ workspaceMaxFeeds: 1 });
-      const workspace = await ctx.createWorkspace();
-
-      const oldest = await ctx.createWorkspaceFeed(workspace.id);
-      const manuallyDisabled = await ctx.createWorkspaceFeed(workspace.id);
-      await ctx.setCreatedAt(oldest.id, new Date("2020-01-01"));
-      await ctx.setCreatedAt(manuallyDisabled.id, new Date("2021-01-01"));
-      await ctx.setDisabledCode(
-        manuallyDisabled.id,
-        UserFeedDisabledCode.Manual,
-      );
-
-      await ctx.service.bulkEnable([manuallyDisabled.id]);
-
-      assert.strictEqual(
-        (await ctx.findById(manuallyDisabled.id))?.disabledCode,
-        undefined,
-      );
-      assert.strictEqual(
-        (await ctx.findById(oldest.id))?.disabledCode,
-        UserFeedDisabledCode.ExceededFeedLimit,
-      );
-      assert.strictEqual(ctx.workspaceDigests.length, 1);
-      assert.deepStrictEqual(
-        ctx.workspaceDigests[0]!.disabledFeeds.map((f) => f.id),
-        [oldest.id],
-      );
-    });
-
-    it("re-enables a workspace feed after bulk disabling another", async () => {
-      const ctx = await harness.createContext({ workspaceMaxFeeds: 1 });
-      const workspace = await ctx.createWorkspace();
-
-      const active = await ctx.createWorkspaceFeed(workspace.id);
-      const disabled = await ctx.createWorkspaceFeed(workspace.id);
-      await ctx.setDisabledCode(
-        disabled.id,
-        UserFeedDisabledCode.ExceededFeedLimit,
-      );
-
-      await ctx.service.bulkDisable([active.id]);
-
-      assert.strictEqual(
-        (await ctx.findById(active.id))?.disabledCode,
-        UserFeedDisabledCode.Manual,
-      );
-      assert.strictEqual(
-        (await ctx.findById(disabled.id))?.disabledCode,
-        undefined,
-      );
-    });
-
+  describe("enforcement scope and enabling", () => {
     it("does not let personal-feed enforcement touch workspace feeds", async () => {
       const ctx = await harness.createContext({
         maxUserFeeds: 1,
@@ -479,7 +346,7 @@ describe("Workspace feed limit enforcement", () => {
 
       await assert.rejects(
         ctx.service.updateFeedById(
-          { id: disabled.id, disabledCode: UserFeedDisabledCode.Manual },
+          { id: disabled.id },
           { disabledCode: null },
         ),
         FeedLimitReachedException,

@@ -37,8 +37,8 @@ export const STATUS_FILTERS = [
     value: UserFeedComputedStatus.ManuallyDisabled,
   },
   {
-    label: "Feed Limit Exceeded",
-    description: "Disabled because the feed limit was exceeded",
+    label: "Turned Off by Limit",
+    description: "Turned off by an earlier limit. You can turn it on again",
     value: UserFeedComputedStatus.FeedLimitExceeded,
   },
 ] as const;

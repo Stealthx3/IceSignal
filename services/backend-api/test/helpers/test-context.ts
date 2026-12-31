@@ -17,9 +17,9 @@ export interface AuthenticatedUser {
   fetch(path: string, options?: RequestInit): Promise<Response>;
 }
 
-async function setupDatabase(): Promise<Connection> {
+async function setupDatabase(baseUri?: string): Promise<Connection> {
   const databaseName = `test_${randomUUID().replace(/-/g, "")}`;
-  const uri = getTestDbUri(databaseName);
+  const uri = getTestDbUri(databaseName, baseUri);
 
   const connection = mongoose.createConnection(uri);
   await connection.asPromise();
@@ -32,8 +32,19 @@ export interface ServiceTestContext {
   teardown(): Promise<void>;
 }
 
-export async function createServiceTestContext(): Promise<ServiceTestContext> {
-  const connection = await setupDatabase();
+// Call once the repositories exist. An index build waits for open transactions
+// and blocks new writes meanwhile. With enough writes queued, the transaction
+// it waits for cannot continue either, and Mongo ends it after a minute.
+export async function buildIndexes(connection: Connection): Promise<void> {
+  await Promise.all(
+    Object.values(connection.models).map((model) => model.syncIndexes()),
+  );
+}
+
+export async function createServiceTestContext(
+  baseUri?: string,
+): Promise<ServiceTestContext> {
+  const connection = await setupDatabase(baseUri);
 
   return {
     connection,
@@ -220,9 +231,7 @@ export async function createAppTestContext(
     // connects with autoIndex:true, but autoIndex builds lazily and unawaited;
     // tests that assert on unique-index enforcement (e.g. slug collisions) can
     // otherwise race a not-yet-built index when many models register at once.
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.syncIndexes()),
-    );
+    await buildIndexes(connection);
 
     if (options.beforeListen) {
       await options.beforeListen(app);

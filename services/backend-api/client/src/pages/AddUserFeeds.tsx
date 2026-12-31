@@ -47,6 +47,7 @@ import {
   useUserFeeds,
 } from "../features/feed";
 import { useScopeCrumbLabel } from "../contexts/ScopeLabelContext";
+import { feedLimitCountInput } from "../features/feed/utils/feedLimitCountInput";
 import { useCreateUserFeedUrlValidation } from "../features/feed/hooks/useCreateUserFeedUrlValidation";
 import { useDiscordUserMe, useUserMe } from "../features/discordUser";
 import { PricingDialogContext } from "@/features/subscriptionProducts";
@@ -479,10 +480,6 @@ const UploadProgressView = ({
 const AddFormView = ({ onSubmitted }: { onSubmitted: (urls: string[]) => void }) => {
   const { data: discordUserMe } = useDiscordUserMe();
   const { data: userMe } = useUserMe();
-  const { data: userFeedsResults, isPreviousData } = useUserFeeds({
-    limit: 1,
-    offset: 0,
-  });
   const { onOpen: onOpenPricingDialog } = useContext(PricingDialogContext);
   const [urls, setUrls] = useState<string[]>();
   const [ignoreExisting, setIgnoreExisting] = useState(false);
@@ -494,6 +491,7 @@ const AddFormView = ({ onSubmitted }: { onSubmitted: (urls: string[]) => void })
   } = useCreateUserFeedDeduplicatedUrls();
   const navigate = useNavigate();
   const { workspaceId, workspaceSlug, maxDailyArticles } = useFeedScope();
+  const { data: userFeedsResults, isPreviousData } = useUserFeeds(feedLimitCountInput(workspaceId));
   const scope = workspaceSlug ? { workspaceSlug } : undefined;
   const scopeCrumbLabel = useScopeCrumbLabel();
 

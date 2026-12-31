@@ -492,7 +492,10 @@ export async function updateDiscordChannelConnectionHandler(
       ) {
         useDisabledCode = null;
       }
-    } else if (connection.disabledCode === FeedConnectionDisabledCode.Manual) {
+    } else if (
+      connection.disabledCode === FeedConnectionDisabledCode.Manual ||
+      connection.disabledCode === FeedConnectionDisabledCode.NotPaidSubscriber
+    ) {
       if (body.disabledCode === null) {
         useDisabledCode = null;
       }

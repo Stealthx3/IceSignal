@@ -484,7 +484,7 @@ describe(
       delete getArticlesOverrides[feedUrl];
     });
 
-    it("returns 400 with FEED_LIMIT_REACHED when re-enabling a failed feed while over the feed limit", async () => {
+    it("re-enables a failed feed while over the feed limit, since it already holds a place", async () => {
       const discordUserId = generateSnowflake();
       const user = await ctx.asUser(discordUserId);
       const maxFeeds = ctx.container.config.BACKEND_API_DEFAULT_MAX_USER_FEEDS;
@@ -517,17 +517,13 @@ describe(
         },
       );
 
-      assert.strictEqual(response.status, 400);
-      const body = (await response.json()) as { code: string };
-      assert.strictEqual(body.code, "FEED_LIMIT_REACHED");
+      assert.strictEqual(response.status, 200);
 
       const updatedFeed = await ctx.container.userFeedRepository.findById(
         feeds[0]!.id,
       );
-      assert.strictEqual(
-        updatedFeed?.disabledCode,
-        UserFeedDisabledCode.FailedRequests,
-      );
+      assert.ok(updatedFeed);
+      assert.strictEqual(updatedFeed.disabledCode, undefined);
     });
 
     it("re-enables a failed feed when exactly at the feed limit", async () => {

@@ -1,5 +1,9 @@
 import { isValidObjectId } from "mongoose";
-import type { IUserFeed } from "../../repositories/interfaces/user-feed.types";
+import {
+  FeedLimitExceededError,
+  type FeedLimitScope,
+  type IUserFeed,
+} from "../../repositories/interfaces/user-feed.types";
 import {
   UserFeedManagerInviteType,
   UserFeedManagerStatus,
@@ -128,41 +132,45 @@ export class UserFeedManagementInvitesService {
 
     const invite = userFeed.shareManageOptions!.invites[inviteIndex]!;
 
-    const { maxUserFeeds } =
-      await this.deps.supportersService.getBenefitsOfDiscordUser(
-        invite.discordUserId,
-      );
-
-    const currentCount = await this.deps.userFeedRepository.countByOwnership(
-      invite.discordUserId,
-    );
-
+    // A co-managed feed keeps using its owner's place, so only taking a feed over
+    // is limited.
     if (
-      updates.status === UserFeedManagerStatus.Accepted &&
-      currentCount >= maxUserFeeds
+      updates.status !== UserFeedManagerStatus.Accepted ||
+      invite.type !== UserFeedManagerInviteType.Transfer
     ) {
-      throw new FeedLimitReachedException("Max feeds reached");
-    }
-
-    if (!invite.type || invite.type === UserFeedManagerInviteType.CoManage) {
       await this.deps.userFeedRepository.updateInvite(
         userFeed.id,
         inviteIndex,
         updates,
       );
-    } else if (invite.type === UserFeedManagerInviteType.Transfer) {
-      if (updates.status === UserFeedManagerStatus.Accepted) {
-        await this.deps.userFeedRepository.transferFeedOwnership(
-          userFeed.id,
-          invite.discordUserId,
-        );
-      } else {
-        await this.deps.userFeedRepository.updateInvite(
-          userFeed.id,
-          inviteIndex,
-          updates,
-        );
+      return;
+    }
+
+    const { maxUserFeeds: maxFeeds } =
+      await this.deps.supportersService.getBenefitsOfDiscordUser(
+        invite.discordUserId,
+      );
+    const limit: FeedLimitScope = {
+      scope: "personal",
+      discordUserId: invite.discordUserId,
+      maxFeeds,
+    };
+
+    try {
+      await this.deps.userFeedRepository.transferFeedOwnership(
+        userFeed.id,
+        invite.discordUserId,
+        limit,
+      );
+    } catch (err) {
+      if (err instanceof FeedLimitExceededError) {
+        throw new FeedLimitReachedException({
+          action: "accept",
+          usage: { maxFeeds, feedCount: err.feedCount },
+        });
       }
+
+      throw err;
     }
   }
 

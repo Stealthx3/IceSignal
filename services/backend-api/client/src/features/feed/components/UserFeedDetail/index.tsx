@@ -428,8 +428,8 @@ export const UserFeedDetail: React.FC = () => {
                           </Heading>
                           {feed && feed?.sharedAccessDetails?.inviteId && (
                             <Tooltip
-                              content={`This feed is shared with you by someone else, and currently counts towards your feed
-                            limit. You can remove your access through the Actions dropdown.`}
+                              content={`This feed is shared with you by someone else and counts towards its owner's feed
+                            limit, not yours. You can remove your access through the Actions dropdown.`}
                             >
                               <Badge>Shared</Badge>
                             </Tooltip>

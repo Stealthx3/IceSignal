@@ -353,9 +353,26 @@ describe("UserFeedManagementInvitesService", { concurrency: true }, () => {
       );
     });
 
-    it("throws FeedLimitReachedException when accepting and at limit", async () => {
+    it("accepts co-managing a feed at the limit, since it uses its owner's place", async () => {
       const ctx = harness.createContext({ maxUserFeeds: 0 });
       const { feed, inviteId } = await ctx.createFeedWithInvite();
+
+      await ctx.service.updateInvite(feed, inviteId, {
+        status: UserFeedManagerStatus.Accepted,
+      });
+
+      const updatedFeed = await ctx.findById(feed.id);
+      assert.strictEqual(
+        updatedFeed?.shareManageOptions?.invites[0]?.status,
+        UserFeedManagerStatus.Accepted,
+      );
+    });
+
+    it("throws FeedLimitReachedException when accepting a transfer at the limit", async () => {
+      const ctx = harness.createContext({ maxUserFeeds: 0 });
+      const { feed, inviteId } = await ctx.createFeedWithInvite({
+        inviteType: UserFeedManagerInviteType.Transfer,
+      });
 
       await assert.rejects(
         () =>

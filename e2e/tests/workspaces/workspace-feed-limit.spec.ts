@@ -4,25 +4,16 @@ import { getDiscordUserIdFromPage } from "../../helpers/paddle-db";
 import {
   enableWorkspacesFeatureInDb,
   setVerifiedEmailInDb,
-  setDisabledFeedAlertPreferenceInDb,
   getUserMongoIdFromDiscordId,
   seedWorkspaceWithMembershipsInDb,
-  seedAlertableWorkspaceMemberInDb,
   seedWorkspaceFeedsInDb,
 } from "../../helpers/workspaces-db";
-import { waitForMail, peekMail, resetCapturedMail } from "../../helpers/smtp";
 import { MOCK_RSS_FEED_URL } from "../../helpers/constants";
 
-// Workspace feed-limit enforcement: the over-limit state only arises when a
-// workspace's limit DROPS below its existing feed count (the future billing
-// downgrade), so the feeds are seeded directly — creation through the API is
-// atomically gated and can never exceed the limit. The stack runs with
+// The feed limit refuses the next feed and never turns a feed off or on by
+// itself. Turned-off feeds hold no slot, so the feeds are seeded directly: the
+// API would refuse to add more than the limit. The stack runs with
 // BACKEND_API_DEFAULT_MAX_WORKSPACE_FEEDS=5 (docker-compose.e2e.yml).
-//
-// The user-reachable trigger exercised here is bulk-enable: enabling a paused
-// feed pushes the enabled count over the limit, and post-mutation enforcement
-// disables the OLDEST feed and emails a digest to all opted-in members. Freeing
-// headroom (deleting a feed) silently re-enables the disabled feed.
 
 const WORKSPACE_FEED_LIMIT = 5;
 
@@ -100,23 +91,19 @@ async function chooseFeedAction(page: Page, itemText: string) {
   await page.keyboard.press("Enter");
 }
 
-test.describe("Workspace feed limit enforcement", () => {
-  test("disables the oldest feed with a member digest email when enabling pushes the workspace over its limit, and silently re-enables when headroom returns", async ({
+test.describe("Workspace feed limit", () => {
+  test("refuses to turn feeds on at the limit, changes no other feed, and lets a person turn one on when there is room", async ({
     page,
   }) => {
-    // Two UI phases plus email polling exceed the default 30s budget.
     test.setTimeout(120_000);
 
     await page.goto("/feeds");
     await waitForAuthenticatedApp(page);
 
     const discordUserId = await getDiscordUserIdFromPage(page);
-    const selfEmail = `verified-${discordUserId}@example.com`;
-    const memberEmail = `member-${discordUserId}@example.com`;
 
     await enableWorkspacesFeatureInDb(discordUserId);
-    await setVerifiedEmailInDb(discordUserId, selfEmail);
-    await setDisabledFeedAlertPreferenceInDb(discordUserId);
+    await setVerifiedEmailInDb(discordUserId, `verified-${discordUserId}@example.com`);
 
     const selfUserId = await getUserMongoIdFromDiscordId(discordUserId);
     const workspaceName = `E2E Limit WS ${Date.now()}`;
@@ -125,10 +112,9 @@ test.describe("Workspace feed limit enforcement", () => {
       selfUserId,
       selfRole: "owner",
     });
-    await seedAlertableWorkspaceMemberInDb({ workspaceId, email: memberEmail });
 
-    // 5 enabled feeds (at the limit) plus a manually-paused 6th: the state a
-    // limit decrease leaves behind. "Oldest Feed" is created first.
+    // 5 feeds on (the limit), one a person turned off and one an earlier limit
+    // turned off.
     await seedWorkspaceFeedsInDb({
       workspaceId,
       userId: selfUserId,
@@ -140,10 +126,9 @@ test.describe("Workspace feed limit enforcement", () => {
           url: MOCK_RSS_FEED_URL,
         })),
         { title: "Paused Feed", url: MOCK_RSS_FEED_URL, disabledCode: "MANUAL" },
+        { title: "Limited Feed", url: MOCK_RSS_FEED_URL, disabledCode: "EXCEEDED_FEED_LIMIT" },
       ],
     });
-
-    await resetCapturedMail([selfEmail, memberEmail]);
 
     // Enter the workspace through the switcher and anchor on the committed scope.
     await page.reload();
@@ -159,69 +144,59 @@ test.describe("Workspace feed limit enforcement", () => {
     await expect(feedRow(page, "Paused Feed").getByLabel("Manually disabled")).toBeVisible({
       timeout: 10000,
     });
-    await expect(feedRow(page, "Oldest Feed").getByLabel("Ok")).toBeVisible();
+    await expect(
+      feedRow(page, "Limited Feed").getByLabel("Turned off by an earlier limit"),
+    ).toBeVisible();
 
-    // Enable the paused feed: the workspace is now one over its limit, so
-    // enforcement disables the oldest feed.
+    // Neither fits, so the whole action is refused and names both feeds.
     await clickFeedCheckbox(page, "Paused Feed");
+    await clickFeedCheckbox(page, "Limited Feed");
     await chooseFeedAction(page, "Enable");
 
     const confirmDialog = page.getByRole("alertdialog");
     await expect(confirmDialog).toBeVisible({ timeout: 10000 });
     await confirmDialog.getByRole("button", { name: "Confirm", exact: true }).click();
 
-    await expect(
-      page
-        .getByRole("alert")
-        .filter({ hasText: "Successfully enabled 1 feed." }),
-    ).toBeVisible({ timeout: 30000 });
-
-    await expect(feedRow(page, "Paused Feed").getByLabel("Ok")).toBeVisible({ timeout: 10000 });
-    await expect(
-      feedRow(page, "Oldest Feed").getByLabel("Feed limit exceeded"),
-    ).toBeVisible({
-      timeout: 10000,
+    const refusal = page.getByRole("alert").filter({ hasText: "Failed to enable feeds." });
+    await expect(refusal).toContainText("The limit is 5 feeds, and 5 are in use.", {
+      timeout: 30000,
     });
+    await expect(refusal).toContainText("Paused Feed");
+    await expect(refusal).toContainText("Limited Feed");
 
-    // A limit-disabled feed is not a health problem: the requires-attention banner
-    // (driven by the computed-status count) must not appear for it.
-    await expect(page.getByText(/requires? your attention/)).not.toBeVisible();
-
-    // The feed's own page explains the workspace-scoped reason. (Chakra v3
-    // Alert.Root renders without role=alert, so match the copy itself.)
-    await page.getByRole("link", { name: "Oldest Feed", exact: true }).click();
-    await expect(
-      page.getByText("disabled because the workspace is over its feed limit"),
-    ).toBeVisible({ timeout: 15000 });
-
-    // Every opted-in member receives one digest naming the disabled feed.
-    for (const email of [selfEmail, memberEmail]) {
-      const mail = await waitForMail(email);
-      expect(mail.subject).toContain(workspaceName);
-      expect(mail.subject).toContain("feed limit exceeded");
-      expect(mail.body).toContain("Oldest Feed");
-      expect(mail.body).toContain(`/workspaces/${slug}/feeds`);
-    }
-
-    // Free headroom by deleting a feed through the UI: the ExceededFeedLimit feed
-    // comes back automatically — and silently (no new email).
-    await resetCapturedMail([selfEmail, memberEmail]);
-    await page.goBack();
+    // Reload so the rows come from the server, not from a stale list.
+    await page.reload();
     await expect(page.getByRole("table")).toBeVisible({ timeout: 15000 });
+    await expect(feedRow(page, "Oldest Feed").getByLabel("Ok")).toBeVisible({ timeout: 10000 });
+    await expect(feedRow(page, "Paused Feed").getByLabel("Manually disabled")).toBeVisible();
 
-    await clickFeedCheckbox(page, "Paused Feed");
+    // Room appears, and the limited feed still stays off until a person acts.
+    await clickFeedCheckbox(page, "Filler Feed 1");
     await chooseFeedAction(page, "Delete");
 
     const deleteDialog = page.getByRole("alertdialog");
     await expect(deleteDialog).toBeVisible({ timeout: 10000 });
     await deleteDialog.getByRole("button", { name: "Delete", exact: true }).click();
-
     await expect(
       page.getByRole("alert").filter({ hasText: "Successfully deleted 1 feed." }),
     ).toBeVisible({ timeout: 30000 });
 
-    await expect(feedRow(page, "Oldest Feed").getByLabel("Ok")).toBeVisible({ timeout: 10000 });
-    expect(await peekMail(selfEmail)).toBeNull();
-    expect(await peekMail(memberEmail)).toBeNull();
+    await page.reload();
+    await expect(page.getByRole("table")).toBeVisible({ timeout: 15000 });
+    await expect(
+      feedRow(page, "Limited Feed").getByLabel("Turned off by an earlier limit"),
+    ).toBeVisible({ timeout: 10000 });
+
+    // The feed's own page gives the reason and the way back on. (Chakra v3
+    // Alert.Root renders without role=alert, so match the copy itself.)
+    await page.getByRole("link", { name: "Limited Feed", exact: true }).click();
+    await expect(page.getByText("This feed was turned off by an earlier limit")).toBeVisible({
+      timeout: 15000,
+    });
+    await page.getByRole("button", { name: "Re-enable", exact: true }).click();
+    await expect(
+      page.getByRole("alert").filter({ hasText: "Successfully re-enabled feed" }),
+    ).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("This feed was turned off by an earlier limit")).toHaveCount(0);
   });
 });

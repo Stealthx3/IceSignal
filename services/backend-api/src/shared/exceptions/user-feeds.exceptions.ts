@@ -1,6 +1,68 @@
 import { StandardException } from "./standard.exception";
 
-export class FeedLimitReachedException extends StandardException {}
+const MAX_LISTED_FEED_TITLES = 10;
+
+export interface FeedLimitReachedDetails {
+  // "add" and "accept" count every feed; "enable" counts only feeds in use,
+  // since a turned-off feed holds no slot.
+  action: "add" | "accept" | "enable";
+  // Left out when the limit is someone else's: a co-manager only learns that
+  // the owner reached it.
+  usage?: { maxFeeds: number; feedCount: number };
+  // The feeds an enable left off.
+  feedTitles?: string[];
+}
+
+export class FeedLimitReachedException extends StandardException {
+  constructor(details: FeedLimitReachedDetails) {
+    const message = describeFeedLimitReached(details);
+    super(message);
+    this.userMessage = message;
+  }
+}
+
+function describeUsage({
+  action,
+  usage,
+  feedTitles = [],
+}: FeedLimitReachedDetails): string {
+  if (!usage) {
+    return feedTitles.length > 1
+      ? "The owner of one or more of them has reached their feed limit."
+      : "Its owner has reached their feed limit.";
+  }
+
+  const { maxFeeds, feedCount } = usage;
+  const limit = `The limit is ${maxFeeds} ${maxFeeds === 1 ? "feed" : "feeds"}`;
+  const verb = feedCount === 1 ? "is" : "are";
+
+  return action === "enable"
+    ? `${limit}, and ${feedCount} ${verb} in use.`
+    : `${limit}, and there ${verb} already ${feedCount}, counting any that are turned off.`;
+}
+
+function describeFeedLimitReached(details: FeedLimitReachedDetails): string {
+  const { action, feedTitles = [] } = details;
+  const usage = describeUsage(details);
+
+  if (action !== "enable") {
+    return `Can't ${action} this feed. ${usage}`;
+  }
+
+  if (feedTitles.length <= 1) {
+    return `Can't turn on ${feedTitles[0] ? `"${feedTitles[0]}"` : "this feed"}. ${usage}`;
+  }
+
+  const listed = feedTitles.slice(0, MAX_LISTED_FEED_TITLES).join(", ");
+  const unlisted = feedTitles.length - MAX_LISTED_FEED_TITLES;
+
+  return (
+    `Can't turn on all ${feedTitles.length} feeds, so none were turned on. ${usage} ` +
+    `Still off: ${listed}${unlisted > 0 ? ` and ${unlisted} more` : ""}.`
+  );
+}
+// The feed was moved to a workspace or transferred while it was being turned on.
+export class FeedChangedHandsException extends StandardException {}
 // Adding a feed to a dormant workspace (billing enabled, no benefit-granting
 // subscription). Distinct from FeedLimitReachedException so the client can
 // show the workspace activation prompt instead of a generic limit error.

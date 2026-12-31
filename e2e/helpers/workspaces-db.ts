@@ -109,57 +109,9 @@ export async function seedWorkspaceInviteInDb(input: {
 }
 
 /**
- * Opt a user into disabled-feed alert emails (the same preference the alerting
- * settings page writes). Alert/digest recipients are filtered on this flag.
- */
-export async function setDisabledFeedAlertPreferenceInDb(
-  discordUserId: string,
-): Promise<void> {
-  await withUsersCollection((users) =>
-    users.updateOne(
-      { discordUserId },
-      { $set: { "preferences.alertOnDisabledFeeds": true } },
-      { upsert: true },
-    ),
-  );
-}
-
-/**
- * Seed a co-member who can RECEIVE alert emails: a freshly minted user document
- * with a verified email and the disabled-feed alert preference, plus an admin
- * membership in the workspace. The member has no browser session — they exist to
- * assert email fan-out, not to drive the UI.
- */
-export async function seedAlertableWorkspaceMemberInDb(input: {
-  workspaceId: string;
-  email: string;
-}): Promise<void> {
-  await withDb(async (db) => {
-    const now = new Date();
-    const memberUserId = new ObjectId();
-
-    await db.collection("users").insertOne({
-      _id: memberUserId,
-      discordUserId: `member-${memberUserId.toHexString()}`,
-      verifiedEmail: input.email.trim().toLowerCase(),
-      verifiedEmailVerifiedAt: now,
-      preferences: { alertOnDisabledFeeds: true },
-    });
-
-    await db.collection("workspacememberships").insertOne({
-      workspaceId: new ObjectId(input.workspaceId),
-      userId: memberUserId,
-      role: "admin",
-      createdAt: now,
-      updatedAt: now,
-    });
-  });
-}
-
-/**
  * Seed workspace feeds directly. Creating feeds through the API can never exceed
  * the workspace feed limit (creation is atomically gated), so tests that need an
- * OVER-limit workspace — the state a billing-driven limit decrease produces —
+ * OVER-limit workspace — the state a lowered limit leaves behind —
  * must write the feed documents themselves. `createdAt` is staggered in array
  * order so "oldest first" enforcement is deterministic.
  */

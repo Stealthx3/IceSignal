@@ -143,13 +143,16 @@ const handleStatusCode = async (res: Response) => {
     } else if (json.isStandardized) {
       // console.log("is standard", getStandardErrorCodeMessage(json.code));
       const retrySeconds = (json as { retryAfterSeconds?: unknown }).retryAfterSeconds;
-      const retryMessage =
-        json.code === "PREMIUM_LOOKUP_LIMIT_REACHED" &&
+      // The server names the limit, the count and any feeds that stayed off.
+      const limitMessage = json.code === "FEED_LIMIT_REACHED" && json.message;
+      const errorMessage =
+        limitMessage ||
+        (json.code === "PREMIUM_LOOKUP_LIMIT_REACHED" &&
         typeof retrySeconds === "number" &&
         retrySeconds > 0
           ? `Premium lookup limit reached. Try again in ${Math.ceil(retrySeconds / 60)} minute${Math.ceil(retrySeconds / 60) === 1 ? "" : "s"}.`
-          : getStandardErrorCodeMessage(json.code);
-      throw new ApiAdapterError(retryMessage, {
+          : getStandardErrorCodeMessage(json.code));
+      throw new ApiAdapterError(errorMessage, {
         statusCode: res.status,
         errorCode: json.code,
       });

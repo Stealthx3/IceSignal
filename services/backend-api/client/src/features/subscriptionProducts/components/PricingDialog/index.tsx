@@ -532,11 +532,9 @@ export const PricingDialog = ({ isOpen, onClose, onOpen, target }: Props) => {
                         q: "If I co-manage a feed, does it use up my own feed limit?",
                         a: (
                           <Text>
-                            On a personal plan, yes. A feed you co-manage counts as one of your own
-                            feeds while you have access, and its benefits, like its limit and
-                            refresh rate, come from its owner, not from you. In a shared workspace
-                            this goes away: shared feeds belong to the workspace, so they don&apos;t
-                            count against any member&apos;s personal limit.
+                            No. A feed you co-manage counts towards its owner&apos;s feed limit, and
+                            its refresh rate comes from its owner too. In a shared workspace, feeds
+                            count towards the workspace&apos;s limit.
                           </Text>
                         ),
                       },

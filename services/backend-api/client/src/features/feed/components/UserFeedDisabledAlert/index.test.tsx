@@ -83,4 +83,22 @@ describe("UserFeedDisabledAlert", () => {
 
     expect(screen.getByRole("button", { name: /Attempt to re-enable/ })).toBeInTheDocument();
   });
+
+  it.each([true, false])(
+    "gives a reason without billing and a button for a limit-disabled feed (workspace: %s)",
+    (isWorkspaceFeed) => {
+      mockUserFeed.mockReturnValue({
+        ...baseUserFeed,
+        isWorkspaceFeed,
+        disabledCode: UserFeedDisabledCode.ExceededFeedLimit,
+      });
+      mockFeedScope.mockReturnValue({ workspaceDormant: false });
+
+      renderComponent();
+
+      expect(screen.getByText(/turned off by an earlier limit/)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Re-enable" })).toBeInTheDocument();
+      expect(screen.queryByText(/supporter|subscri/i)).not.toBeInTheDocument();
+    },
+  );
 });

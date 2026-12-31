@@ -61,15 +61,6 @@ export interface IFeedConnectionsDiscordChannelsService {
   ): Promise<void>;
 }
 
-// The slice of NotificationsService that workspace feed-limit enforcement
-// dispatches to.
-export interface IWorkspaceFeedLimitNotifier {
-  sendWorkspaceFeedsDisabledDigest(input: {
-    workspaceId: string;
-    disabledFeeds: Array<{ id: string; title: string; url: string }>;
-  }): Promise<void>;
-}
-
 export interface UserFeedsServiceDeps {
   config: Config;
   userFeedRepository: IUserFeedRepository;
@@ -82,7 +73,6 @@ export interface UserFeedsServiceDeps {
   feedFetcherService: FeedFetcherService;
   feedHandlerService: FeedHandlerService;
   usersService: UsersService;
-  notificationsService: IWorkspaceFeedLimitNotifier;
   publishMessage: (queue: string, message: unknown) => Promise<void>;
   feedConnectionsDiscordChannelsService: IFeedConnectionsDiscordChannelsService;
 }
