@@ -10,7 +10,6 @@ const bundles = fs
 
 const required = [
   ["VITE_PADDLE_CLIENT_TOKEN", /^live_[a-z0-9]+$/i],
-  ["VITE_SENTRY_DSN", /^https:\/\//],
 ];
 
 for (const [name, pattern] of required) {
@@ -25,4 +24,4 @@ if (!bundles.some((bundle) => bundle.includes("Paddle.js failed to initialize"))
   throw new Error("Paddle initialization is missing from the hosted frontend build");
 }
 
-console.log("Verified live Paddle and Sentry configuration in the hosted frontend build");
+console.log("Verified live Paddle configuration in the hosted frontend build");

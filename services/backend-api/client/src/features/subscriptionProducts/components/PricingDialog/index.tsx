@@ -12,7 +12,7 @@ import {
 } from "@chakra-ui/react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { captureException } from "@sentry/react";
+import { logError } from "@/utils/logError";
 import { InlineErrorAlert } from "@/components/InlineErrorAlert";
 import { DestructiveActionButton } from "@/components/DestructiveActionButton";
 import { FAQ } from "@/components/FAQ";
@@ -160,10 +160,10 @@ export const PricingDialog = ({ isOpen, onClose, onOpen, target }: Props) => {
 
         if (!result || result.status === "error") {
           const errorDetails = result && "details" in result ? result.details : "flow not shown";
-          captureException(new Error(`Paddle Retain error: ${errorDetails}`));
+          logError(new Error(`Paddle Retain error: ${errorDetails}`));
         }
       } catch (err) {
-        captureException(err);
+        logError(err);
       }
     }
 

@@ -22,7 +22,7 @@ import {
   VisuallyHidden,
 } from "@chakra-ui/react";
 import dayjs from "dayjs";
-import { captureException } from "@sentry/react";
+import { logError } from "@/utils/logError";
 import { FaChevronRight } from "react-icons/fa6";
 import { Link as RouterLink, useSearchParams } from "react-router-dom";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -303,7 +303,7 @@ const WorkspacePaymentMethodSection = ({
 
       onStartUpdatePayment(transactionId, openerRef.current);
     } catch (err) {
-      captureException(err);
+      logError(err);
     }
   };
 
