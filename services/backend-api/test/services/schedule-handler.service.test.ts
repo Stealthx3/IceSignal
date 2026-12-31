@@ -1729,6 +1729,23 @@ describe("ScheduleHandlerService", { concurrency: false }, () => {
       assert.ok(callArgs);
       assert.deepStrictEqual(callArgs[0], []);
     });
+
+    it("refuses to run with supporters off, and says why", async () => {
+      const ctx = harness.createContext({ supportersEnabled: false });
+
+      await assert.rejects(
+        ctx.service.enforceUserFeedLimits(),
+        /BACKEND_API_ENABLE_SUPPORTERS is off/,
+      );
+      assert.strictEqual(
+        ctx.userFeedsService.enforceAllUserFeedLimits.mock.callCount(),
+        0,
+      );
+      assert.strictEqual(
+        ctx.userFeedsService.enforceAllWorkspaceFeedLimits.mock.callCount(),
+        0,
+      );
+    });
   });
 
   describe("handleScheduledFeeds", () => {

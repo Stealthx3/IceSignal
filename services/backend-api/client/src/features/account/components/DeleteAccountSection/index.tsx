@@ -17,7 +17,7 @@ import { DestructiveActionButton } from "@/components/DestructiveActionButton";
 import { SettingsSection } from "@/components/SettingsSection";
 import { getStandardErrorCodeMessage, ApiErrorCode } from "@/utils/getStandardErrorCodeMessage";
 import type ApiAdapterError from "@/utils/ApiAdapterError";
-import { ProductKey } from "@/constants";
+import { pages, ProductKey } from "@/constants";
 import { useUserMe } from "../../../discordUser";
 import { getLogout } from "../../../auth";
 import { useSendAccountDeletionCode, useDeleteMyAccount } from "../../hooks";
@@ -160,7 +160,7 @@ const DeleteAccountDialog = ({
 
   // The only way out after erasure: the session cookie references a deleted
   // user, so every exit (button, Escape, close trigger) signs out and leaves
-  // for the public site instead of returning to a broken authenticated app.
+  // for the signed-out page instead of returning to a broken authenticated app.
   const leaveAfterDeletion = async () => {
     if (isLeaving) {
       return;
@@ -174,7 +174,7 @@ const DeleteAccountDialog = ({
       // The session may already be unusable; the redirect below still applies.
     }
 
-    window.location.assign("https://monitorss.xyz");
+    window.location.assign(pages.signedOut({ accountDeleted: true }));
   };
 
   const handleSendCode = async (event: React.SyntheticEvent) => {

@@ -459,6 +459,17 @@ export class ScheduleHandlerService {
   }
 
   async enforceUserFeedLimits(): Promise<void> {
+    // With supporters off there is no supporter list. The enforcement below
+    // would read that as "nobody is a supporter" and turn off every personal
+    // webhook connection.
+    if (!this.deps.config.BACKEND_API_ENABLE_SUPPORTERS) {
+      throw new Error(
+        "enforce-limits did nothing: BACKEND_API_ENABLE_SUPPORTERS is off. " +
+          "Without a supporter list it would turn off every personal webhook " +
+          "connection. Feed limits still apply when feeds are added or changed.",
+      );
+    }
+
     const benefits =
       await this.deps.supportersService.getBenefitsOfAllDiscordUsers();
 

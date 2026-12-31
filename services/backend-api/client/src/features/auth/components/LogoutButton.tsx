@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { cloneElement, useState } from "react";
 import { SafeLoadingButton } from "@/components/SafeLoadingButton";
 import { notifyError } from "@/utils/notifyError";
+import { pages } from "@/constants";
 import { getLogout } from "../api";
 
 interface Props {
@@ -16,7 +17,7 @@ export const LogoutButton = ({ trigger }: Props) => {
     try {
       setLoggingOut(true);
       await getLogout();
-      window.location.assign("https://monitorss.xyz");
+      window.location.assign(pages.signedOut());
     } catch (err) {
       notifyError(t("common.errors.somethingWentWrong"), err as Error);
     } finally {

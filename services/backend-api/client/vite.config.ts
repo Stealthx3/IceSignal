@@ -17,12 +17,6 @@ const proxyOptionsByEnv: Record<string, Record<string, ProxyOptions>> = {
       changeOrigin: true,
     },
   },
-  production: {
-    "/api": {
-      target: "https://my.monitorss.xyz",
-      changeOrigin: true,
-    },
-  },
 };
 
 // https://vitejs.dev/config/
