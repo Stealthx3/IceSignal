@@ -38,6 +38,7 @@ path = [
   "docs/development-plan.md",
   "docs/fork-audit/**",
   "docs/licensing/**",
+  "docs/sources/**",
   "lab.env",
   "scripts/ci/**",
   "scripts/docker/**",

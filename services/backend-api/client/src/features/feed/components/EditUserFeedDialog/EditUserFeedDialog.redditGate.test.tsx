@@ -83,6 +83,7 @@ vi.mock("@/features/discordUser/hooks/useUserMe", () => ({
       data: {
         result: {
           externalAccounts: redditAccount ? [redditAccount] : undefined,
+          capabilities: { workspaces: true, redditAccounts: true },
         },
       },
       error: null,

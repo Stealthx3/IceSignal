@@ -18,6 +18,7 @@ import { usePaddleContext } from "@/features/subscriptionProducts";
 import { useCurrentWorkspace } from "../../contexts";
 import { useUpdateWorkspace } from "../../hooks";
 import { WorkspaceRedditConnectionSetting } from "../WorkspaceRedditConnectionSetting";
+import { useRedditAccountsEnabled } from "@/features/discordUser";
 
 const formSchema = object({
   name: string().required("Workspace name is required").max(100, "Workspace name is too long"),
@@ -35,6 +36,7 @@ type FormData = InferType<typeof formSchema>;
 
 export const WorkspaceSettings = () => {
   const workspace = useCurrentWorkspace();
+  const redditAccountsEnabled = useRedditAccountsEnabled();
   const { isConfigured: isPaddleConfigured } = usePaddleContext();
   const navigate = useNavigate();
   const { createSuccessAlert } = usePageAlertContext();
@@ -182,12 +184,14 @@ export const WorkspaceSettings = () => {
             </Stack>
           </form>
         </SettingsSection>
-        <SettingsSection
-          title="Integrations"
-          description="Third-party connections that feeds in this workspace fetch with. Any member can manage them."
-        >
-          <WorkspaceRedditConnectionSetting workspaceSlug={workspace.slug} />
-        </SettingsSection>
+        {redditAccountsEnabled && (
+          <SettingsSection
+            title="Integrations"
+            description="Third-party connections that feeds in this workspace fetch with. Any member can manage them."
+          >
+            <WorkspaceRedditConnectionSetting workspaceSlug={workspace.slug} />
+          </SettingsSection>
+        )}
         {/* Absent entirely when Paddle is not configured (self-host posture). */}
         {isPaddleConfigured && (
           <SettingsSection

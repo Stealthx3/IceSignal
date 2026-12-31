@@ -13,6 +13,7 @@ import { generateTestId } from "./test-id";
 
 const DEFAULT_CONFIG = {
   BACKEND_API_ENCRYPTION_KEY_HEX: "test-encryption-key-hex",
+  BACKEND_API_ENABLE_REDDIT_ACCOUNTS: true,
 } as Config;
 
 export interface UserFeedRepositoryMockOptions {

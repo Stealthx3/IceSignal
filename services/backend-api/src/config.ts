@@ -93,6 +93,13 @@ const configSchema = z.object({
   BACKEND_API_SUBSCRIPTIONS_HOST: z.string().optional(),
   BACKEND_API_SUBSCRIPTIONS_ACCESS_TOKEN: z.string().optional(),
 
+  // Reddit account connections (OAuth), off by default: an operator turns
+  // them on after reading Reddit's current API terms (docs/sources/reddit.md).
+  // Off, Reddit feeds need no connection and fetch Reddit's public .rss.
+  BACKEND_API_ENABLE_REDDIT_ACCOUNTS: z
+    .string()
+    .default("false")
+    .transform((val) => val === "true"),
   // Supporters
   BACKEND_API_ENABLE_SUPPORTERS: z
     .string()

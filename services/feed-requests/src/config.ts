@@ -71,6 +71,9 @@ export const configSchema = z.object({
   FEED_REQUESTS_S3_ENDPOINT: z.string().optional(),
   // Optional GitHub token for the GitHub source adapter's API rate limit.
   FEED_REQUESTS_GITHUB_TOKEN: z.string().optional(),
+  // The User-Agent for Reddit requests, in the form Reddit asks for
+  // (docs/sources/reddit.md). Defaults to the service's user-agent.
+  FEED_REQUESTS_REDDIT_USER_AGENT: z.string().optional(),
   FEED_REQUESTS_S3_API_KEY_ID: z.string().optional(),
   FEED_REQUESTS_S3_API_KEY: z.string().optional(),
   FEED_REQUESTS_REDIS_URI: z.string().min(1),

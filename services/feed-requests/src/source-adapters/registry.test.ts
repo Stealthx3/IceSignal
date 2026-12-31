@@ -136,10 +136,10 @@ describe('createSourceAdapterRegistry', () => {
     );
   });
 
-  it('ships the GitHub adapter', () => {
+  it('ships the GitHub and Reddit adapters', () => {
     const shipped = buildSourceAdapterRegistry();
 
-    assert.deepStrictEqual(shipped.kinds, ['github']);
+    assert.deepStrictEqual(shipped.kinds, ['github', 'reddit']);
     assert.strictEqual(shipped.matchUrl('https://example.com/'), null);
   });
 });

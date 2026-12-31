@@ -110,10 +110,13 @@ COPY --chmod=755 docker/app/rootfs/ /
 ARG ICESIGNAL_VERSION=dev
 RUN printf '%s\n' "$ICESIGNAL_VERSION" > /etc/icesignal/version
 
+# S6_KILL_GRACETIME is a fixed wait after every service has already stopped,
+# before s6 kills what is left. Docker kills the container after 10 s, so the
+# whole stop has to fit well inside that.
 ENV NODE_ENV=production \
     S6_BEHAVIOUR_IF_STAGE2_FAILS=2 \
     S6_CMD_WAIT_FOR_SERVICES_MAXTIME=0 \
-    S6_KILL_GRACETIME=10000 \
+    S6_KILL_GRACETIME=1000 \
     ICESIGNAL_DATA_DIR=/data
 
 VOLUME ["/data"]

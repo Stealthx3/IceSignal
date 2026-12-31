@@ -168,3 +168,135 @@ describe("parseArticlesFromXml with JSON Feed", () => {
     assert.strictEqual(result.articles[0]!.flattened.id, "one");
   });
 });
+
+describe("switching a Reddit .rss feed to the Reddit source adapter", () => {
+  // A synthetic feed in the shape of Reddit's Atom listing: each entry's id
+  // is the post's fullname. The adapter's JSON Feed uses the same fullname as
+  // each item's id, so the switch must not change any article's ID.
+  const ATOM = `<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>example</title>
+  <id>/r/example/.rss</id>
+  <updated>2026-12-30T10:00:00+00:00</updated>
+  <entry>
+    <author><name>/u/example_poster</name><uri>https://www.reddit.com/user/example_poster</uri></author>
+    <category term="example" label="r/example"/>
+    <content type="html">&lt;div class="md"&gt;&lt;p&gt;Body&lt;/p&gt;&lt;/div&gt;</content>
+    <id>t3_abc123</id>
+    <link href="https://www.reddit.com/r/example/comments/abc123/first_post/" />
+    <updated>2026-12-30T09:00:00+00:00</updated>
+    <published>2026-12-30T09:00:00+00:00</published>
+    <title>First post</title>
+  </entry>
+  <entry>
+    <author><name>/u/example_poster</name><uri>https://www.reddit.com/user/example_poster</uri></author>
+    <category term="example" label="r/example"/>
+    <content type="html">&lt;a href="https://example.com/article"&gt;[link]&lt;/a&gt;</content>
+    <id>t3_def456</id>
+    <link href="https://www.reddit.com/r/example/comments/def456/second_post/" />
+    <updated>2026-12-30T08:00:00+00:00</updated>
+    <published>2026-12-30T08:00:00+00:00</published>
+    <title>Second post</title>
+  </entry>
+</feed>`;
+
+  const JSON_FEED = JSON.stringify({
+    version: "https://jsonfeed.org/version/1.1",
+    title: "r/example",
+    items: [
+      {
+        id: "t3_abc123",
+        url: "https://www.reddit.com/r/example/comments/abc123/first_post/",
+        title: "First post",
+        content_html: '<div class="md"><p>Body</p></div>',
+        date_published: "2026-12-30T09:00:00.000Z",
+        authors: [{ name: "/u/example_poster" }],
+        tags: ["example"],
+      },
+      {
+        id: "t3_def456",
+        url: "https://www.reddit.com/r/example/comments/def456/second_post/",
+        external_url: "https://example.com/article",
+        title: "Second post",
+        content_html: '<a href="https://example.com/article">[link]</a>',
+        date_published: "2026-12-30T08:00:00.000Z",
+        authors: [{ name: "/u/example_poster" }],
+        tags: ["example"],
+      },
+    ],
+  });
+
+  it("keeps every article's ID, title, link and author", async () => {
+    const fromAtom = await parseArticlesFromXml(ATOM);
+    const fromJson = await parseArticlesFromXml(JSON_FEED);
+    const pick = (result: typeof fromAtom) =>
+      result.articles.map((a) => ({
+        id: a.flattened.id,
+        idHash: a.flattened.idHash,
+        title: a.flattened.title,
+        link: a.flattened.link,
+        author: a.flattened.author,
+      }));
+
+    assert.deepStrictEqual(pick(fromJson), pick(fromAtom));
+    assert.deepStrictEqual(
+      fromJson.articles.map((a) => a.flattened.id),
+      ["t3_abc123", "t3_def456"]
+    );
+  });
+});
+
+describe("filtering on a source extension (_reddit.over_18)", () => {
+  it("leaves NSFW posts out with \"_reddit__over_18 does not contain true\"", async () => {
+    const {
+      getArticleFilterResults,
+      ExpressionType,
+      LogicalExpressionOperator,
+      RelationalExpressionLeft,
+      RelationalExpressionOperator,
+      RelationalExpressionRight,
+    } = await import("../filters");
+    const feed = JSON.stringify({
+      version: "https://jsonfeed.org/version/1.1",
+      title: "r/example",
+      items: [
+        {
+          id: "t3_nsfw",
+          url: "https://www.reddit.com/r/example/comments/nsfw/",
+          title: "NSFW post",
+          _reddit: { over_18: true },
+        },
+        {
+          id: "t3_sfw",
+          url: "https://www.reddit.com/r/example/comments/sfw/",
+          title: "Other post",
+          _reddit: { over_18: false },
+        },
+      ],
+    });
+    const { articles } = await parseArticlesFromXml(feed);
+    const byId = Object.fromEntries(articles.map((a) => [a.flattened.id, a]));
+
+    // The parser flattens the extension with the field delimiter and drops
+    // false values: the field is "true" on NSFW posts and missing otherwise.
+    assert.strictEqual(byId.t3_nsfw!.flattened[`_reddit${DL}over_18`], "true");
+    assert.strictEqual(byId.t3_sfw!.flattened[`_reddit${DL}over_18`], undefined);
+
+    const expression = {
+      type: ExpressionType.Logical,
+      op: LogicalExpressionOperator.And,
+      children: [
+        {
+          type: ExpressionType.Relational,
+          op: RelationalExpressionOperator.Contains,
+          not: true,
+          left: { type: RelationalExpressionLeft.Article, value: `_reddit${DL}over_18` },
+          right: { type: RelationalExpressionRight.String, value: "true" },
+        },
+      ],
+    } as const;
+
+    assert.strictEqual(getArticleFilterResults(expression as never, byId.t3_nsfw!).result, false);
+    assert.strictEqual(getArticleFilterResults(expression as never, byId.t3_sfw!).result, true);
+  });
+});
