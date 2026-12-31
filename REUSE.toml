@@ -29,6 +29,7 @@ path = [
   ".github/workflows/reuse.yml",
   ".icesuite.json",
   ".npmrc",
+  "CHANGELOG.md",
   "NOTICE",
   "docker/app/**",
   "docs/LAB.md",
