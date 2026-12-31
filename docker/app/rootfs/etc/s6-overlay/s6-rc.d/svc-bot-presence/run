@@ -5,4 +5,4 @@
 . /etc/icesignal/env.sh
 export OTEL_SERVICE_NAME="${OTEL_SERVICE_NAME:-icesignal-bot-presence}"
 cd /usr/src/app/services/bot-presence || exit 1
-exec node dist/main.js
+exec /usr/local/bin/icesignal-backoff run bot-presence node dist/main.js

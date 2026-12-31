@@ -5,4 +5,4 @@
 . /etc/icesignal/env.sh
 export OTEL_SERVICE_NAME="${OTEL_SERVICE_NAME:-icesignal-user-feeds}"
 cd /usr/src/app/services/user-feeds-next || exit 1
-exec node dist/index.js
+exec /usr/local/bin/icesignal-backoff run user-feeds node dist/index.js
