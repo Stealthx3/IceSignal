@@ -74,6 +74,13 @@ jobs:
           bash docker/app/ci/wait-healthy.sh
           after=$(docker compose exec -T app sha256sum /data/secrets/secrets.env)
           test "$before" = "$after"
+      - name: Check that it stops cleanly within Docker's default 10 s
+        run: |
+          app=$(docker compose ps -q app)
+          docker stop "$app"
+          code=$(docker inspect -f '{{.State.ExitCode}}' "$app")
+          echo "exit code $code"
+          test "$code" = 0
       - name: Show logs
         if: always()
         run: |
