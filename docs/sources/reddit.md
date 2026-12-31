@@ -12,7 +12,9 @@ IceSignal reads Reddit in two ways (`services/feed-requests/src/source-adapters/
 - the control panel offers no Reddit connection, in user or workspace settings;
 - adding a Reddit feed needs no connection;
 - no stored Reddit grant goes with a feed's requests, and stored grants aren't refreshed;
-- Reddit feeds read Reddit's public `.rss`, as they always have.
+- Reddit feeds read Reddit's public `.rss` like any other feed, in every scheduler path.
+
+Upstream idled Reddit feeds that had no grant, and its comments say Reddit "serves nothing anonymously anymore". That hasn't been checked here. If Reddit refuses anonymous `.rss` requests from your instance, those feeds fail and, after the backoff's expiry, get disabled like any failing feed.
 
 Set it to `true` only after reading Reddit's terms below, and with your own Reddit app configured. Removing a connection that was made earlier still works while it's off. (Decision: [2026-12-31-reddit-accounts-off-by-default](../decisions/2026-12-31-reddit-accounts-off-by-default.md).)
 
