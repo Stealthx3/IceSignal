@@ -19,7 +19,12 @@
 // the limit is 60 requests an hour per IP, which about 10 GitHub feeds on a
 // 10-minute refresh use up; with a token it is 5,000. A rate-limited response
 // becomes a 429 carrying Retry-After, which the retry backoff (ADR-011)
-// honours and which doesn't mark the feed as failing.
+// honours, which doesn't mark the feed as failing and which doesn't count
+// towards the feed's expiry.
+//
+// The token's access is every user's: if it can read private repositories,
+// anyone on the instance can subscribe to their releases. Use a token with
+// public-repository access only.
 
 import { RequestStatus } from '../../feed-fetcher/types';
 import {
@@ -229,10 +234,15 @@ export function gitHubRateLimitRetryAfter(
 }
 
 export function createGitHubAdapterDefinition(
-  options: { token?: string; cacheSize?: number } = {},
+  options: { token?: string; cacheSize?: number; cacheBytes?: number } = {},
 ): SourceAdapterDefinition {
   const token = options.token?.trim() || undefined;
   const cacheSize = options.cacheSize ?? 2000;
+  // Release notes can be long, so the cache is capped by size as well as by
+  // entry count. Documents are counted by UTF-16 length, a close enough
+  // stand-in for their memory.
+  const cacheBytes = options.cacheBytes ?? 32 * 1024 * 1024;
+  let cachedBytes = 0;
   // Last document per API URL, for conditional requests. It lives with the
   // definition, not the adapter: the router creates an adapter per fetch.
   // Insertion order gives a simple LRU when re-inserted on use.
@@ -328,12 +338,21 @@ export function createGitHubAdapterDefinition(
           const document = JSON.stringify(feed);
           const etag = res.headers.get('etag');
 
-          if (etag) {
-            cache.delete(apiUrl);
-            cache.set(apiUrl, { etag, document });
+          if (etag && document.length <= cacheBytes) {
+            const previous = cache.get(apiUrl);
 
-            if (cache.size > cacheSize) {
-              cache.delete(cache.keys().next().value as string);
+            if (previous) {
+              cache.delete(apiUrl);
+              cachedBytes -= previous.document.length;
+            }
+
+            cache.set(apiUrl, { etag, document });
+            cachedBytes += document.length;
+
+            while (cache.size > cacheSize || cachedBytes > cacheBytes) {
+              const oldestKey = cache.keys().next().value as string;
+              cachedBytes -= cache.get(oldestKey)!.document.length;
+              cache.delete(oldestKey);
             }
           }
 

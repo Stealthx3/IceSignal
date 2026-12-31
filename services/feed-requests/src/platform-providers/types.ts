@@ -93,6 +93,13 @@ export type PlatformHttpGet = (
  * maps into, so fetch failures surface through the existing failure taxonomy
  * (backoff, disable events, health status) unchanged.
  */
+/**
+ * Stored on the response row of a fetch a source adapter's provider
+ * rate-limited, so the scheduler can tell it from a host's own 429: such a
+ * fetch neither marks the feed failing nor counts towards its expiry.
+ */
+export const PROVIDER_RATE_LIMITED_HEADER = 'x-icesignal-provider-rate-limited';
+
 export class PlatformProviderFetchError extends Error {
   requestStatus: RequestStatus;
   // The provider's HTTP status when the failure was a provider response, so

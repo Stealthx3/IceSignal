@@ -17,6 +17,7 @@ import { resolveUserAgentForUrl } from './user-agent';
 import {
   NoProviderAvailableError,
   PlatformProviderFetchError,
+  PROVIDER_RATE_LIMITED_HEADER,
   type PlatformFeedDocument,
   type PlatformHttpGet,
   type PlatformProviderRouter,
@@ -701,9 +702,13 @@ export function createFeedFetcherService({
               createdAt: new Date(),
               responseHashKey: null,
               content: null,
-              // The retry backoff (ADR-011) reads Retry-After from the row.
+              // The retry backoff (ADR-011) reads Retry-After from the row,
+              // and the expiry check reads the marker.
               headers: err.rateLimit
-                ? { 'retry-after': String(err.rateLimit.retryAfterSeconds) }
+                ? {
+                    'retry-after': String(err.rateLimit.retryAfterSeconds),
+                    [PROVIDER_RATE_LIMITED_HEADER]: '1',
+                  }
                 : {},
               textHash: null,
               s3ObjectKey: null,

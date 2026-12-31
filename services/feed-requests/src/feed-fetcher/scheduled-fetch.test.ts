@@ -342,4 +342,34 @@ describe('createScheduledFetchProcessor', () => {
     assert.ok(!(await run(true)).includes('url-failing'));
     assert.ok((await run(false)).includes('url-failing'));
   });
+  it('does not expire a feed whose last attempt the provider rate-limited', async () => {
+    const decide = (headers: Record<string, string>) =>
+      createScheduledFetchPolicies({
+        backoffConfig: config,
+        partitionedRequestsStore: {
+          getLatestRequestWithOkStatus: async () => ({
+            createdAt: new Date(Date.now() - config.expiryMs - 60_000),
+            requestInitiatedAt: new Date(Date.now() - config.expiryMs - 60_000),
+            responseHeaders: {},
+          }),
+          getLatestAttempt: async () => ({
+            createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000),
+            statusCode: 429,
+            responseHeaders: headers,
+          }),
+          getEarliestRequestCreatedAt: async () => null,
+        },
+      }).getBackoffDecision({
+        url: 'https://github.com/example-org/example-app',
+        rateSeconds: RATE,
+      });
+
+    assert.strictEqual(
+      (await decide({ 'retry-after': '600', 'x-icesignal-provider-rate-limited': '1' }))
+        .expired,
+      false,
+    );
+    // A host's own 429 still expires as before.
+    assert.strictEqual((await decide({ 'retry-after': '600' })).expired, true);
+  });
 });
