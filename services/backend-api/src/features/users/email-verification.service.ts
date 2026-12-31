@@ -128,6 +128,10 @@ export class EmailVerificationService {
     return (recordPurpose ?? "verify-email") === expected;
   }
 
+  canSendCodes(): boolean {
+    return !!this.deps.smtpTransport;
+  }
+
   async sendCode(
     userId: string,
     rawEmail: string,

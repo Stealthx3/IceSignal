@@ -103,7 +103,7 @@ describe("GET /api/v1/users/@me", { concurrency: true }, () => {
           creditBalance: { availableFormatted: string };
           enableBilling: boolean;
           featureFlags: Record<string, unknown>;
-          capabilities: { workspaces: boolean; redditAccounts: boolean };
+          capabilities: { workspaces: boolean; redditAccounts: boolean; emailVerification: boolean };
           supporterFeatures: {
             exrternalProperties: { enabled: boolean };
           };
@@ -127,6 +127,7 @@ describe("GET /api/v1/users/@me", { concurrency: true }, () => {
       assert.deepStrictEqual(body.result.capabilities, {
         workspaces: false,
         redditAccounts: true,
+        emailVerification: false,
       });
       assert.ok(body.result.supporterFeatures);
       assert.strictEqual(
@@ -949,11 +950,12 @@ describe(
 
       assert.strictEqual(response.status, 200);
       const body = (await response.json()) as {
-        result: { capabilities: { workspaces: boolean; redditAccounts: boolean } };
+        result: { capabilities: { workspaces: boolean; redditAccounts: boolean; emailVerification: boolean } };
       };
       assert.deepStrictEqual(body.result.capabilities, {
         workspaces: true,
         redditAccounts: true,
+        emailVerification: false,
       });
     });
 
@@ -964,11 +966,12 @@ describe(
 
       assert.strictEqual(response.status, 200);
       const body = (await response.json()) as {
-        result: { capabilities: { workspaces: boolean; redditAccounts: boolean } };
+        result: { capabilities: { workspaces: boolean; redditAccounts: boolean; emailVerification: boolean } };
       };
       assert.deepStrictEqual(body.result.capabilities, {
         workspaces: false,
         redditAccounts: true,
+        emailVerification: false,
       });
     });
 
@@ -987,11 +990,12 @@ describe(
 
       assert.strictEqual(response.status, 200);
       const body = (await response.json()) as {
-        result: { capabilities: { workspaces: boolean; redditAccounts: boolean } };
+        result: { capabilities: { workspaces: boolean; redditAccounts: boolean; emailVerification: boolean } };
       };
       assert.deepStrictEqual(body.result.capabilities, {
         workspaces: true,
         redditAccounts: true,
+        emailVerification: false,
       });
     });
   },

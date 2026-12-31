@@ -74,6 +74,7 @@ derived one.
 | `ICESIGNAL_PRIVACY_URL`, `ICESIGNAL_TERMS_URL` | not set. Your own privacy policy and terms, shown in the control panel's footer and in emails |
 | `ICESIGNAL_SUPPORT_URL` | not set. Your own support page or Discord invite, shown in the footer, the account menu and the bot's `/help` reply |
 | `ICESIGNAL_SOURCE_URL` | IceSignal's repository, at this release's tag. The footer's "Source code" link. **Set it if you run a modified version:** see below |
+| `BACKEND_API_SMTP_*` | not set. Your email provider's settings, [listed in the main README](../../README.md#enable-email-notifications). Without them nobody can verify an email address, which creating or joining a workspace needs |
 | `ICESIGNAL_PORT` | `8000`, the published host port (compose only) |
 | `ICESIGNAL_BIND` | `127.0.0.1`, the host address the port is published on (compose only) |
 
