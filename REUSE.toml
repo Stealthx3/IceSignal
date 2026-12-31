@@ -80,12 +80,12 @@ SPDX-FileCopyrightText = "2018-present Artem Zakharchenko"
 SPDX-License-Identifier = "MIT"
 
 # 5. The IceSignal mark, copied unchanged from the IceSuite brand kit
-#    (brand/web of the IceRSS kit, which is still to be renamed). The kit's
-#    licence is the owner's decision; until then no licence is granted
-#    (LICENSES/LicenseRef-IceSuite-Brand.txt). Upstream's logo and favicons
-#    were removed with the brand rename.
+#    (brand/web of the IceRSS kit, which is still to be renamed). IceSuite
+#    brand art is CC BY-SA 4.0 in every repo (the owner's decision, brand
+#    system S-032). Upstream's logo and favicons were removed with the
+#    brand rename.
 [[annotations]]
 path = "services/backend-api/client/public/brand/**"
 precedence = "override"
-SPDX-FileCopyrightText = "2026 IceSignal contributors"
-SPDX-License-Identifier = "LicenseRef-IceSuite-Brand"
+SPDX-FileCopyrightText = "2026 IceSuite"
+SPDX-License-Identifier = "CC-BY-SA-4.0"

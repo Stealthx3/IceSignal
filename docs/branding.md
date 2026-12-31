@@ -13,7 +13,8 @@ IceSuite brand kit still carries the old name.
   error messages, email subjects, sender names and the email wordmark.
 - **The mark.** The control panel's favicon, ICO and Apple touch icon come
   from the brand kit's `brand/web/`, copied unchanged into
-  `services/backend-api/client/public/brand/`. Upstream's `logo.svg`,
+  `services/backend-api/client/public/brand/` and licensed CC BY-SA 4.0
+  (credit: IceSuite), like all IceSuite brand art. Upstream's `logo.svg`,
   `favicon.svg` and `images/favicon.ico` are removed. The header shows the
   bot's own avatar, set in Discord's developer portal from the kit's
   `deployment/discord/avatar-512.png`.
@@ -43,9 +44,10 @@ IceSuite brand kit still carries the old name.
 
 ## The brand kit still says IceRSS
 
-The kit is at `IceSuite/IceRSS/brand` (outside this repository). Renaming it is
-the owner's decision, so this change uses it as it is. These parts name
-IceRSS:
+The kit is at `IceSuite/IceRSS/brand` (outside this repository). The
+development plan renames it to IceSignal; that's brand work done in the kit,
+not here, so this change uses the kit as it is and redraws nothing. These
+parts still name IceRSS:
 
 | Kit part | What carries the old name |
 |---|---|
