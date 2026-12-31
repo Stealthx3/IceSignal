@@ -343,43 +343,48 @@ describe(
       delete feedRequestOverrides[feedUrl];
     });
 
-    it("clears disabledCode when fetch succeeds and feed was not disabled with InvalidFeed", async () => {
-      const discordUserId = generateSnowflake();
-      const user = await ctx.asUser(discordUserId);
+    for (const disabledCode of [
+      UserFeedDisabledCode.FailedRequests,
+      UserFeedDisabledCode.FeedTooLarge,
+    ]) {
+      it(`clears disabledCode ${disabledCode} when fetch succeeds`, async () => {
+        const discordUserId = generateSnowflake();
+        const user = await ctx.asUser(discordUserId);
 
-      const feed = await ctx.container.userFeedRepository.create({
-        title: "Disabled Manual Request Feed",
-        url: "https://example.com/disabled-manual-request.xml",
-        user: { id: generateTestId(), discordUserId },
+        const feed = await ctx.container.userFeedRepository.create({
+          title: "Disabled Manual Request Feed",
+          url: "https://example.com/disabled-manual-request.xml",
+          user: { id: generateTestId(), discordUserId },
+        });
+
+        await ctx.container.userFeedRepository.updateById(feed.id, {
+          $set: {
+            disabledCode,
+            healthStatus: UserFeedHealthStatus.Failed,
+          },
+        });
+
+        const response = await user.fetch(
+          `/api/v1/user-feeds/${feed.id}/manual-request`,
+          {
+            method: "POST",
+          },
+        );
+
+        assert.strictEqual(response.status, 200);
+        const body = (await response.json()) as {
+          result: { hasEnabledFeed: boolean };
+        };
+        assert.strictEqual(body.result.hasEnabledFeed, true);
+
+        const updatedFeed = await ctx.container.userFeedRepository.findById(
+          feed.id,
+        );
+        assert.ok(updatedFeed);
+        assert.strictEqual(updatedFeed.disabledCode, undefined);
+        assert.strictEqual(updatedFeed.healthStatus, UserFeedHealthStatus.Ok);
       });
-
-      await ctx.container.userFeedRepository.updateById(feed.id, {
-        $set: {
-          disabledCode: UserFeedDisabledCode.FailedRequests,
-          healthStatus: UserFeedHealthStatus.Failed,
-        },
-      });
-
-      const response = await user.fetch(
-        `/api/v1/user-feeds/${feed.id}/manual-request`,
-        {
-          method: "POST",
-        },
-      );
-
-      assert.strictEqual(response.status, 200);
-      const body = (await response.json()) as {
-        result: { hasEnabledFeed: boolean };
-      };
-      assert.strictEqual(body.result.hasEnabledFeed, true);
-
-      const updatedFeed = await ctx.container.userFeedRepository.findById(
-        feed.id,
-      );
-      assert.ok(updatedFeed);
-      assert.strictEqual(updatedFeed.disabledCode, undefined);
-      assert.strictEqual(updatedFeed.healthStatus, UserFeedHealthStatus.Ok);
-    });
+    }
 
     it("does not clear disabledCode when fetch fails", async () => {
       const discordUserId = generateSnowflake();

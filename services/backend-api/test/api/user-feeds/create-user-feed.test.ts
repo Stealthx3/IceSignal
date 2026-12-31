@@ -487,6 +487,31 @@ describe("POST /api/v1/user-feeds", () => {
     assert.strictEqual(body.code, "FEED_INVALID_SSL_CERT");
   });
 
+  it("returns 400 with FEED_TOO_LARGE when the feed is over the size limit", async () => {
+    const user = await ctx.asUser(generateSnowflake());
+
+    feedApiMockServer.registerRoute("POST", "/v1/user-feeds/get-articles", {
+      status: 200,
+      body: {
+        result: {
+          requestStatus: "REFUSED_LARGE_FEED",
+          articles: [],
+          totalArticles: 0,
+          selectedProperties: [],
+        },
+      },
+    });
+
+    const response = await user.fetch("/api/v1/user-feeds", {
+      method: "POST",
+      body: JSON.stringify({ url: "https://example.com/too-large.xml" }),
+    });
+
+    assert.strictEqual(response.status, 400);
+    const body = (await response.json()) as { code: string };
+    assert.strictEqual(body.code, "FEED_TOO_LARGE");
+  });
+
   it("returns 400 with NO_FEED_IN_HTML_PAGE when HTML page has no feed", async () => {
     const user = await ctx.asUser(generateSnowflake());
 

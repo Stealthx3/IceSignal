@@ -65,6 +65,24 @@ describe("UserFeedHealthAlert", () => {
     expect(screen.getByRole("button", { name: "Retry feed request" })).toBeInTheDocument();
   });
 
+  it("names the setting from the first time a feed is too large", () => {
+    mockRequestsReturn.mockReturnValue({
+      status: "success",
+      data: {
+        result: {
+          requests: [{ id: "req-1", status: "REFUSED_LARGE_FEED", response: {} }],
+          nextRetryAtIso: null,
+        },
+      },
+    });
+    mockUserFeed.mockReturnValue(baseUserFeed);
+
+    renderComponent();
+
+    expect(screen.getByText("Requests are currently failing")).toBeInTheDocument();
+    expect(screen.getByText(/FEED_REQUESTS_MAX_FEED_SIZE_MB/)).toBeInTheDocument();
+  });
+
   // A disabled feed is not polled, so the warning (and its retry CTA) would be
   // misleading regardless of WHY it was disabled; the disabled alert is the sole banner.
   it.each(Object.values(UserFeedDisabledCode))(

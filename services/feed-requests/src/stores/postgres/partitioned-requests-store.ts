@@ -48,6 +48,7 @@ export interface PartitionedRequestsStore {
   }>;
   getLatestAttempt(lookupKey: string): Promise<null | {
     createdAt: Date;
+    status: RequestStatus;
     statusCode: number | null;
     responseHeaders?: Record<string, string>;
   }>;
@@ -307,7 +308,7 @@ export function createPartitionedRequestsStore(
 
     async getLatestAttempt(lookupKey) {
       const rows = await query(
-        `SELECT created_at, response_status_code, response_headers FROM request_partitioned
+        `SELECT created_at, status, response_status_code, response_headers FROM request_partitioned
        WHERE lookup_key = ?
        ORDER BY created_at DESC
        LIMIT 1`,
@@ -317,6 +318,7 @@ export function createPartitionedRequestsStore(
       const result = rows[0] as
         | {
             created_at: Date;
+            status: RequestStatus;
             response_status_code: number | null;
             response_headers: Record<string, string> | null;
           }
@@ -328,6 +330,7 @@ export function createPartitionedRequestsStore(
 
       return {
         createdAt: new Date(result.created_at),
+        status: result.status,
         statusCode: result.response_status_code,
         responseHeaders: result.response_headers ?? undefined,
       };

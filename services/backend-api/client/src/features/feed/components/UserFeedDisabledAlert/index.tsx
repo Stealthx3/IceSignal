@@ -170,6 +170,7 @@ export const UserFeedDisabledAlert = () => {
           <Alert.Title>{t("pages.userFeed.feedTooLargeTitle")}</Alert.Title>
           <Alert.Description display="block">
             <span>{t("pages.userFeed.feedTooLargeText")}</span>
+            <Box marginTop="1rem">{retryAction}</Box>
           </Alert.Description>
         </Alert.Content>
       </Alert.Root>

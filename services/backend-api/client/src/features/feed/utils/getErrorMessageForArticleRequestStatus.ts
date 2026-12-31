@@ -44,6 +44,15 @@ export const getErrorMessageForArticleRequestStatus = (
   }
 
   if (
+    status === UserFeedArticleRequestStatus.RefusedLargeFeed ||
+    status === UserFeedUrlRequestStatus.RefusedLargeFeed
+  ) {
+    return {
+      ref: "common.apiErrors.feedTooLarge",
+    };
+  }
+
+  if (
     status === UserFeedArticleRequestStatus.BadStatusCode ||
     status === UserFeedUrlRequestStatus.BadStatusCode
   ) {

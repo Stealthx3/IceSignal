@@ -21,7 +21,7 @@ export const USER_FEED_DISABLED_REASONS: Partial<
     reason: "Too large to be processed",
     action:
       "Consider an alternative feed with fewer articles. If you are the feed owner, consider reducing the number of items in the feed." +
-      " If you believe this is a mistake, please contact support.",
+      " The person who runs this IceSignal can raise the limit with the FEED_REQUESTS_MAX_FEED_SIZE_MB setting. After that, re-enable the feed in the control panel.",
   },
   [UserFeedDisabledCode.InvalidFeed]: {
     reason: "Not a valid RSS XML feed",

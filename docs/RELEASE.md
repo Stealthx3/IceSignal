@@ -7,6 +7,7 @@ Pushing the tag starts [`release.yml`](../.github/workflows/release.yml). It bui
 ## Before the tag
 
 - [ ] Every check on the release commit in `main` has passed, the all-in-one image's smoke test and the e2e jobs included.
+- [ ] **No release between two changes:** a release must not hold [#35](https://github.com/Stealthx3/IceSignal/pull/35) (the web app offers every feature to everyone) without the backend change that ends supporter plans. With supporters switched on and Paddle set up, the web app would offer webhook names and avatars, placeholders and external properties that the backend refuses or drops without a word. That backend change removes this line.
 - [ ] A release candidate has run in the lab, updated from the previous release (if there is one).
 - [ ] A fresh start with a custom PostgreSQL password works: set it before the first start as the README describes, then check that the migrations finish and the control panel opens.
 - [ ] No secrets are published. Nothing in the repository, its history since the last release, the example files or the image holds a real token, password or key. The example session secret is refused at start-up.

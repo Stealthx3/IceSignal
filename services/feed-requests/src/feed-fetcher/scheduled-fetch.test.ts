@@ -354,6 +354,7 @@ describe('createScheduledFetchProcessor', () => {
           }),
           getLatestAttempt: async () => ({
             createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000),
+            status: RequestStatus.BAD_STATUS_CODE,
             statusCode: 429,
             responseHeaders: headers,
           }),

@@ -1,6 +1,6 @@
 /* eslint-disable max-len */
 import contextLogger from '../shared/utils/log-context';
-import { deflate, inflate, gunzip } from 'zlib';
+import { deflate, inflate } from 'zlib';
 import { promisify } from 'util';
 import { createHash, randomUUID } from 'crypto';
 import iconv from 'iconv-lite';
@@ -14,6 +14,7 @@ import {
 import type { ObjectFileStorageService } from '../object-file-storage/object-file-storage';
 import type { CacheStorageService } from '../cache-storage/cache-storage';
 import { resolveUserAgentForUrl } from './user-agent';
+import { readBody, ResponseTooLargeError } from './read-body';
 import {
   NoProviderAvailableError,
   PlatformProviderFetchError,
@@ -33,7 +34,6 @@ import {
 
 const deflatePromise = promisify(deflate);
 const inflatePromise = promisify(inflate);
-const gunzipPromise = promisify(gunzip);
 
 const sha1 = createHash('sha1');
 
@@ -232,6 +232,11 @@ export interface FeedFetcherService {
   ): Promise<FetchResponse>;
 }
 
+// The defaults of FEED_REQUESTS_MAX_FEED_SIZE_MB and
+// FEED_REQUESTS_MAX_ARTICLE_PAGE_SIZE_MB.
+const DEFAULT_MAX_FEED_BYTES = 10 * 1024 * 1024;
+const DEFAULT_MAX_ARTICLE_PAGE_BYTES = 5 * 1024 * 1024;
+
 class RequestBudgetFailure extends Error {
   constructor(readonly originalCause: unknown) {
     super('Request budget failed');
@@ -244,6 +249,8 @@ export function createFeedFetcherService({
   allowedFeedIpRanges = '',
   allowedExternalIpRanges = '',
   blockedIpRanges = '',
+  maxFeedBytes = DEFAULT_MAX_FEED_BYTES,
+  maxArticlePageBytes = DEFAULT_MAX_ARTICLE_PAGE_BYTES,
   platformResponseFreshnessSeconds,
   objectFileStorage,
   cacheStorage,
@@ -255,6 +262,8 @@ export function createFeedFetcherService({
   allowedFeedIpRanges?: string;
   allowedExternalIpRanges?: string;
   blockedIpRanges?: string;
+  maxFeedBytes?: number;
+  maxArticlePageBytes?: number;
   platformResponseFreshnessSeconds?: number;
   objectFileStorage: ObjectFileStorageService;
   cacheStorage: CacheStorageService;
@@ -722,6 +731,9 @@ export function createFeedFetcherService({
               hasCompressedText: false,
             };
           }
+        } else if (err instanceof ResponseTooLargeError) {
+          requestModel.status = err.requestStatus;
+          requestModel.errorMessage = err.message;
         } else if (
           errorCode === 'UNABLE_TO_VERIFY_LEAF_SIGNATURE' ||
           fetchError.message?.includes('unable to get local issuer certificate')
@@ -740,6 +752,16 @@ export function createFeedFetcherService({
         } else {
           requestModel.status = RequestStatus.FETCH_ERROR;
           requestModel.errorMessage = `${fetchError.message} | cause: ${fetchError.cause?.message}`;
+        }
+
+        if (requestModel.status === RequestStatus.REFUSED_LARGE_FEED) {
+          contextLogger.warn(`Refused ${url}: ${requestModel.errorMessage}`, {
+            url,
+            setting:
+              options?.outboundPurpose === 'external'
+                ? 'FEED_REQUESTS_MAX_ARTICLE_PAGE_SIZE_MB'
+                : 'FEED_REQUESTS_MAX_FEED_SIZE_MB',
+          });
         }
 
         const partitionedRequest: PartitionedRequestInsert = {
@@ -810,6 +832,8 @@ export function createFeedFetcherService({
         signal: useOptions.signal,
       };
       let r: Awaited<ReturnType<typeof request>>;
+      let body: Buffer | undefined;
+      let bodyError: unknown;
 
       try {
         {
@@ -867,6 +891,33 @@ export function createFeedFetcherService({
               body: removeBody ? undefined : requestOptions.body,
             };
             current = next;
+          }
+        }
+
+        // Read here, not in text(), so that the timeout covers the body too.
+        try {
+          body = await readBody(r.body, {
+            gzip: !!r.headers['content-encoding']?.includes('gzip'),
+            maxBytes:
+              options?.outboundPurpose === 'external'
+                ? maxArticlePageBytes
+                : maxFeedBytes,
+          });
+        } catch (err) {
+          if (r.statusCode < 200 || r.statusCode >= 300) {
+            // An error page's status says more than its body: a server that is
+            // down must not look like a feed that is too large.
+            body = Buffer.alloc(0);
+          } else if (controller.signal.aborted) {
+            throw Object.assign(new Error('Request timed out'), {
+              name: 'AbortError',
+            });
+          } else if (err instanceof ResponseTooLargeError) {
+            throw err;
+          } else {
+            // A body that breaks off or doesn't unpack is reported by text(),
+            // so that the status code is still known.
+            bodyError = err;
           }
         }
       } finally {
@@ -927,20 +978,15 @@ export function createFeedFetcherService({
             ?.split('=')[1]
             .trim();
 
-          let responseBuffer: Buffer;
-
-          // handle gzip
-          if (r.headers['content-encoding']?.includes('gzip')) {
-            responseBuffer = await gunzipPromise(await r.body.arrayBuffer());
-          } else {
-            responseBuffer = Buffer.from(await r.body.arrayBuffer());
+          if (!body) {
+            throw bodyError;
           }
 
           if (!charset || /utf-*8/i.test(charset)) {
-            return responseBuffer.toString();
+            return body.toString();
           }
 
-          const decoded = iconv.decode(responseBuffer, charset).toString();
+          const decoded = iconv.decode(body, charset).toString();
 
           return decoded;
         },

@@ -763,6 +763,7 @@ describe("MessageBrokerEventsService", { concurrency: true }, () => {
       const ctx = harness.createContext({
         userFeedRepository: {
           disableFeedsByFilterIfNotDisabledResult: 2,
+          findIdsWithoutDisabledCodeResult: ["feed-1", "feed-2"],
         },
       });
 
@@ -783,6 +784,17 @@ describe("MessageBrokerEventsService", { concurrency: true }, () => {
         [
           { url: "https://example.com/feed.xml" },
           UserFeedDisabledCode.FeedTooLarge,
+        ],
+      );
+      assert.deepStrictEqual(
+        ctx.notificationsService.sendDisabledFeedsAlert.mock.calls.map(
+          (call) => call.arguments,
+        ),
+        [
+          [
+            ["feed-1", "feed-2"],
+            { disabledCode: UserFeedDisabledCode.FeedTooLarge },
+          ],
         ],
       );
     });

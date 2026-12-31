@@ -43,6 +43,9 @@ describe('external content cache', () => {
       feedFetcher: feedFetcher as never,
       partitionedRequestsStore: { flushInserts: async () => {} } as never,
       cacheNamespaceSecret: 'test-secret',
+      hostRateLimiter: {
+        incrementUrlCount: async () => ({ isRateLimited: false }),
+      },
     });
     const input = fetchFeedInputSchema.parse({
       url: 'https://example.com/',
@@ -76,6 +79,9 @@ it('does not use an unguarded cached body for a guarded 304 response', async () 
   };
   const flow = createFetchFeedFlow({
     cacheNamespaceSecret: 'test-secret',
+    hostRateLimiter: {
+      incrementUrlCount: async () => ({ isRateLimited: false }),
+    },
     feedFetcher: {
       canReuseCachedResponse: (request: {
         fetchOptions?: { networkPolicyId?: string };

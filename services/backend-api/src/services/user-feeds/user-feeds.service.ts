@@ -34,6 +34,7 @@ import {
   FeedParseException,
   FeedRequestException,
   FeedInvalidSslCertException,
+  FeedTooLargeException,
   FeedChangedHandsException,
   FeedLimitReachedException,
   WorkspaceNotSubscribedException,
@@ -95,12 +96,13 @@ const HOST_CACHE_CADENCE_MARGIN_MS = 60_000;
 const BULK_DELETE_PUBLISH_CONCURRENCY = 10;
 
 // The only disable states a successful manual request proves recovery from.
-// Other codes (Manual, ExceededFeedLimit, ExcessivelyActive, FeedTooLarge)
+// Other codes (Manual, ExceededFeedLimit, ExcessivelyActive)
 // are deliberate or limit-driven and have their own re-enable paths.
 const MANUALLY_RETRYABLE_DISABLED_CODES = [
   UserFeedDisabledCode.FailedRequests,
   UserFeedDisabledCode.InvalidFeed,
   UserFeedDisabledCode.BadFormat,
+  UserFeedDisabledCode.FeedTooLarge,
 ];
 
 interface WorkspaceLimitEnforcementOutcome {
@@ -2501,6 +2503,10 @@ export class UserFeedsService {
       throw new FeedInvalidSslCertException(
         "Issue encountered with SSL certificate",
       );
+    } else if (
+      requestStatus === GetArticlesResponseRequestStatus.RefusedLargeFeed
+    ) {
+      throw new FeedTooLargeException("Feed is over the size limit");
     }
 
     throw new Error(`Unhandled request status ${requestStatus}`);

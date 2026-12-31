@@ -107,7 +107,7 @@ function createMockDeps() {
   };
   const hostRateLimiter = {
     getLimitForUrl: mock.fn<any>(() => null),
-    incrementUrlCount: mock.fn<any>(),
+    incrementUrlCount: mock.fn<any>(async () => ({ isRateLimited: false })),
   };
 
   const platformUrlMatcher = mock.fn<any>(() => false);

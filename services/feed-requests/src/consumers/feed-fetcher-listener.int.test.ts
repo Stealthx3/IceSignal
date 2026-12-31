@@ -213,6 +213,72 @@ describe('FeedFetcherListener (Integration)', () => {
       ]);
     });
 
+    describe('a feed over the size limit', () => {
+      const hourAgo = () => dayjs().subtract(1, 'hour').toDate();
+      const tooLarge = (createdAt: Date) =>
+        buildInsert({ status: RequestStatus.REFUSED_LARGE_FEED, createdAt });
+
+      it('is only failing at first, and recovers when it is normal again', async () => {
+        fetchAndSaveResponse.mock.mockImplementation(async () => ({
+          request: tooLarge(hourAgo()),
+        }));
+        await runBatch([{ url: feedUrl }]);
+
+        assert.deepStrictEqual(
+          publish.mock.calls.map((call) => call.arguments[0]),
+          ['url.failing'],
+        );
+        const [row] = await getAllRows();
+        assert.strictEqual(row.status, RequestStatus.REFUSED_LARGE_FEED);
+        assert.ok(row.next_retry_date);
+
+        publish.mock.resetCalls();
+        fetchAndSaveResponse.mock.mockImplementation(async () => ({
+          request: buildInsert({ status: RequestStatus.OK }),
+        }));
+        await runBatch([{ url: feedUrl }]);
+
+        assert.deepStrictEqual(
+          publish.mock.calls.map((call) => call.arguments[0]),
+          ['url.fetch.completed'],
+        );
+      });
+
+      const expire = async () =>
+        createShortBackoffListener().onBrokerFetchRequestBatchHandler({
+          timestamp: Date.now(),
+          rateSeconds: 1800,
+          data: [{ url: feedUrl }],
+        } as unknown as Parameters<
+          typeof listener.onBrokerFetchRequestBatchHandler
+        >[0]);
+
+      it('is turned off as too large once the backoff expires', async () => {
+        await seedRequests([tooLarge(hourAgo())]);
+        await expire();
+
+        assert.strictEqual(fetchAndSaveResponse.mock.callCount(), 0);
+        assert.strictEqual(publish.mock.callCount(), 1);
+        assert.partialDeepStrictEqual(publish.mock.calls[0].arguments, [
+          'url.rejected.disable-feeds',
+          { data: { url: feedUrl, status: 'REFUSED_LARGE_FEED' } },
+        ]);
+      });
+
+      it('is turned off for the latest reason when that is another one', async () => {
+        await seedRequests([
+          tooLarge(hourAgo()),
+          buildInsert({ createdAt: dayjs().subtract(50, 'minute').toDate() }),
+        ]);
+        await expire();
+
+        assert.deepStrictEqual(
+          publish.mock.calls.map((call) => call.arguments[0]),
+          ['url.failed.disable-feeds'],
+        );
+      });
+    });
+
     // Regression: a scheduled fetch for a URL with prior OK history must not
     // throw when reading the cached response's timestamps back from raw SQL
     // (the previous ORM returned timestamptz as strings). A throw here

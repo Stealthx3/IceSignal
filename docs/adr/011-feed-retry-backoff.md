@@ -48,6 +48,8 @@ Crossing the suspension threshold changes nothing user-facing: no disable, no al
 
 ### 5. Expiry reuses the existing event and status
 
+*IceSignal, 31 December 2026: a feed over the size limit (`REFUSED_LARGE_FEED`) follows this schedule too. If its last answer before expiry was too large, feed-requests emits `url.rejected.disable-feeds` instead, so that the feed is disabled as `FEED_TOO_LARGE` and the panel can name the setting.*
+
 `url.failed.disable-feeds` keeps its name, payload shape (`{url, lookupKey?}`), queue, and consumer behavior (`disableFeedsAndSetHealthStatus(FAILED_REQUESTS, Failed)` + one alert via `findIdsWithoutDisabledCode` transition dedup — repeat emissions post-expiry are no-ops downstream). Only its trigger inside feed-requests changes: 14 days of continuous failure instead of 11 counted failures. The `recovery` epoch marker on fetch messages stops being populated (field retained in contracts for skew safety; ADR-007 consumer-side Zod validation makes both skew directions safe: old feed-requests + new backend-api = today's behavior; new feed-requests + old backend-api = expiry simply fires later).
 
 The one contract addition is an optional `force` flag on `url.fetch-batch` items: bulk retry's fetch-now must bypass the backoff skip, the fresh-cache skip, and the dedupe window, which the retained `recovery` marker cannot express. It is additive and skew-safe (old consumers strip unknown fields).

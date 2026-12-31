@@ -9,6 +9,7 @@ import type {
   FetchFeedInput,
 } from './schemas';
 import { RequestStatus } from './types';
+import type { HostRateLimiterService } from '../host-rate-limiter/host-rate-limiter';
 import type { PartitionedRequestsStore } from '../stores/postgres/partitioned-requests-store';
 
 const HTTP_STATUS_NOT_MODIFIED = 304;
@@ -94,6 +95,8 @@ function buildFetchAndSaveOptions(
   };
 }
 
+class SiteLimitReachedError extends Error {}
+
 async function fetchAndFlush(
   deps: {
     feedFetcher: Pick<FeedFetcherService, 'fetchAndSaveResponse'>;
@@ -121,8 +124,10 @@ export function createFetchFeedFlow({
   feedFetcher,
   partitionedRequestsStore,
   requestBudgetLimiter,
+  hostRateLimiter,
   cacheNamespaceSecret,
 }: {
+  hostRateLimiter: Pick<HostRateLimiterService, 'incrementUrlCount'>;
   cacheNamespaceSecret: string;
   feedFetcher: Pick<
     FeedFetcherService,
@@ -175,6 +180,17 @@ export function createFetchFeedFlow({
       Parameters<FeedFetcherService['fetchAndSaveResponse']>[1]
     >,
   ) {
+    // Article pages count towards the same per-site limit as scheduled feeds.
+    // A page over the limit is skipped, not queued: its article is sent without
+    // the external property. Nothing is stored, so the next article tries again.
+    if (options.outboundPurpose === 'external') {
+      const { isRateLimited } = await hostRateLimiter.incrementUrlCount(url);
+
+      if (isRateLimited) {
+        throw new SiteLimitReachedError();
+      }
+    }
+
     if (!scope || scope.mode === 'unlimited') {
       return fetchAndFlush(deps, url, options);
     }
@@ -452,7 +468,24 @@ export function createFetchFeedFlow({
 
   return {
     fetchFeed: (data) => fetchFeedWithPurpose(data, 'feed'),
-    fetchExternalContent: (data) => fetchFeedWithPurpose(data, 'external'),
+    async fetchExternalContent(data) {
+      try {
+        return await fetchFeedWithPurpose(data, 'external');
+      } catch (err) {
+        if (!(err instanceof SiteLimitReachedError)) {
+          throw err;
+        }
+
+        logger.warn(
+          `Skipped an article page: the request limit for` +
+            ` ${new URL(data.url).host} is reached. The article is sent` +
+            ` without its external properties.`,
+          { url: data.url },
+        );
+
+        return { requestStatus: 'FETCH_ERROR' as const };
+      }
+    },
     fetchFeedDeliveryPreview,
   };
 }

@@ -351,10 +351,25 @@ export class MessageBrokerEventsService {
 
     if (status === FeedFetcherFetchStatus.RefusedLargeFeed) {
       const filter = lookupKey ? { lookupKey } : { url };
+      const feedIds =
+        await this.deps.userFeedRepository.findIdsWithoutDisabledCode(filter);
+
       await this.deps.userFeedRepository.disableFeedsByFilterIfNotDisabled(
         filter,
         UserFeedDisabledCode.FeedTooLarge,
       );
+
+      if (feedIds.length > 0) {
+        try {
+          await this.deps.notificationsService.sendDisabledFeedsAlert(feedIds, {
+            disabledCode: UserFeedDisabledCode.FeedTooLarge,
+          });
+        } catch (err) {
+          logger.error(`Failed to send disabled feeds alert`, {
+            stack: (err as Error).stack,
+          });
+        }
+      }
     }
   }
 

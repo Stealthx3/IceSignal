@@ -10,6 +10,7 @@ import {
   FeedRequestTimedOutException,
   FeedArticleNotFoundException,
   FeedRequestInvalidSslCertificateException,
+  FeedRequestTooLargeException,
 } from "../../feed-fetcher/exceptions";
 import {
   CustomPlaceholderRegexEvalException,
@@ -32,7 +33,8 @@ export enum GetFeedArticlesRequestStatus {
   FetchError = "FETCH_ERROR",
   BadStatusCode = "BAD_STATUS_CODE",
   TimedOut = "TIMED_OUT",
-  InvalidSslCertificate = "INVALID_SSL_CERTIFICATE"
+  InvalidSslCertificate = "INVALID_SSL_CERTIFICATE",
+  RefusedLargeFeed = "REFUSED_LARGE_FEED",
 }
 
 /**
@@ -201,6 +203,20 @@ export function handleGetArticlesError(err: unknown, url: string): Response {
         feedTitle: null,
       }
     })
+  }
+
+  if (err instanceof FeedRequestTooLargeException) {
+    return jsonResponse({
+      result: {
+        requestStatus: GetFeedArticlesRequestStatus.RefusedLargeFeed,
+        articles: [],
+        totalArticles: 0,
+        selectedProperties: [],
+        url,
+        attemptedToResolveFromHtml: false,
+        feedTitle: null,
+      },
+    });
   }
 
   // Fall through to generic error handler

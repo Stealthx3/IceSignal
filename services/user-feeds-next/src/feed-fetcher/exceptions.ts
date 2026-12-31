@@ -63,6 +63,13 @@ export class FeedRequestInvalidSslCertificateException extends Error {
   }
 }
 
+export class FeedRequestTooLargeException extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "FeedRequestTooLargeException";
+  }
+}
+
 export class FeedArticleNotFoundException extends Error {
   constructor(message: string) {
     super(message);

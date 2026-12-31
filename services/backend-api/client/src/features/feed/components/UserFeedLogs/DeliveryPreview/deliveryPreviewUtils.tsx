@@ -284,6 +284,18 @@ export function getGenericErrorMessage(feedState: string, errorType?: string): F
           badgeVariant: "outline",
           icon: FaCircleQuestion,
         };
+      case "too-large":
+        return {
+          title: "Feed Too Large",
+          explanation: "The feed is larger than this IceSignal accepts.",
+          action:
+            "The person who runs this IceSignal can raise the FEED_REQUESTS_MAX_FEED_SIZE_MB setting. Otherwise, use a feed with fewer articles.",
+          severity: "blocking",
+          colorScheme: "orange",
+          badgeText: "TOO LARGE",
+          badgeVariant: "solid",
+          icon: FaTriangleExclamation,
+        };
       case "invalid-ssl-certificate":
         return {
           title: "Invalid SSL Certificate",

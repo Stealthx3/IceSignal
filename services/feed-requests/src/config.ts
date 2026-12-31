@@ -32,6 +32,18 @@ const numberWithDefault = (def: number) =>
     .transform((val) => Number(val ?? def))
     .pipe(z.number());
 
+// Refuses 0, negative values, text and "Infinity" (Zod numbers are finite):
+// each would switch a limit off, or refuse every request.
+const positiveWithDefault = (def: number, max = Number.MAX_SAFE_INTEGER) =>
+  z
+    .string()
+    .optional()
+    .transform((val) => Number(val || def))
+    .pipe(z.number().positive().max(max));
+
+// Node fires a longer timer at once.
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
 const environmentSchema = z.enum([
   'development',
   'production',
@@ -78,7 +90,12 @@ export const configSchema = z.object({
   FEED_REQUESTS_S3_API_KEY: z.string().optional(),
   FEED_REQUESTS_REDIS_URI: z.string().min(1),
   FEED_REQUESTS_REDIS_DISABLE_CLUSTER: booleanFromString,
-  FEED_REQUESTS_REQUEST_TIMEOUT_MS: numberWithDefault(15000),
+  // Total time for one request, the body included.
+  FEED_REQUESTS_REQUEST_TIMEOUT_MS: positiveWithDefault(15000, MAX_TIMER_MS),
+  // The most a feed, or a page an article links to, may hold: as downloaded
+  // and as unpacked.
+  FEED_REQUESTS_MAX_FEED_SIZE_MB: positiveWithDefault(10),
+  FEED_REQUESTS_MAX_ARTICLE_PAGE_SIZE_MB: positiveWithDefault(5),
   FEED_REQUESTS_ALLOWED_FEED_IP_RANGES: z.string().default(''),
   FEED_REQUESTS_ALLOWED_EXTERNAL_IP_RANGES: z.string().default(''),
   FEED_REQUESTS_BLOCKED_IP_RANGES: z.string().default(''),
@@ -143,6 +160,8 @@ export function testConfig(): Config {
     FEED_REQUESTS_BACKOFF_RATE_LIMIT_FLOOR_MINUTES: 60,
     FEED_REQUESTS_BACKOFF_RETRY_AFTER_MAX_HOURS: 24,
     FEED_REQUESTS_REQUEST_TIMEOUT_MS: 15000,
+    FEED_REQUESTS_MAX_FEED_SIZE_MB: 10,
+    FEED_REQUESTS_MAX_ARTICLE_PAGE_SIZE_MB: 5,
     FEED_REQUESTS_ALLOWED_FEED_IP_RANGES: '',
     FEED_REQUESTS_ALLOWED_EXTERNAL_IP_RANGES: '',
     FEED_REQUESTS_BLOCKED_IP_RANGES: '',
