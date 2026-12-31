@@ -224,6 +224,10 @@ export class WorkspacesService {
     name: string,
     slug: string,
   ): Promise<IWorkspace> {
+    if (!(await this.deps.workspaceRepository.canCreateWorkspaces())) {
+      throw new ServiceUnavailableError(ApiErrorCode.WORKSPACES_NOT_SET_UP);
+    }
+
     const user = await this.deps.userRepository.findById(userId);
 
     if (!user?.verifiedEmail) {

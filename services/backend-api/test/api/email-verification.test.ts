@@ -99,6 +99,17 @@ describe("Email verification API", () => {
     assert.strictEqual(updated?.verifiedEmail, email.toLowerCase());
   });
 
+  it("tells the web app that codes can be sent when a mailer is set up", async () => {
+    const { user } = await makeUser();
+
+    const res = await user.fetch("/api/v1/users/@me");
+    const body = (await res.json()) as {
+      result: { capabilities: { emailVerification: boolean } };
+    };
+
+    assert.strictEqual(body.result.capabilities.emailVerification, true);
+  });
+
   it("leaves the owned workspace's billing email unchanged on confirm", async () => {
     const { user, internalId } = await makeUser();
     const email = `${randomUUID()}@example.com`;

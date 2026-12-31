@@ -67,4 +67,17 @@ describe("fetchRest", () => {
       fetchRest("/api/v1/user-feeds", { requestOptions: { method: "POST", body: "{}" } }),
     ).rejects.toMatchObject({ errorCode: "FEED_LIMIT_REACHED", message });
   });
+
+  it("shows the server's own text when the database isn't set up for workspaces", async () => {
+    const message = "This IceSignal's database isn't set up for workspaces yet.";
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ isStandardized: true, code: "WORKSPACES_NOT_SET_UP", message }), {
+        status: 503,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    await expect(
+      fetchRest("/api/v1/workspaces", { requestOptions: { method: "POST", body: "{}" } }),
+    ).rejects.toMatchObject({ errorCode: "WORKSPACES_NOT_SET_UP", message });
+  });
 });

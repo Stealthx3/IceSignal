@@ -32,6 +32,13 @@ describe("SetupChecklistCard", () => {
     expect(screen.getByText("example.com")).toBeInTheDocument();
   });
 
+  it("shows the domain's first letter and loads no picture", () => {
+    renderWithChakra(<SetupChecklistCard feed={baseFeed} onAddConnection={vi.fn()} />);
+
+    expect(screen.getByText("E")).toBeInTheDocument();
+    expect(document.querySelector("img")).toBeNull();
+  });
+
   it("shows 'No connection — not delivering' when connectionCount is 0", () => {
     renderWithChakra(
       <SetupChecklistCard feed={{ ...baseFeed, connectionCount: 0 }} onAddConnection={vi.fn()} />,

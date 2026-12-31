@@ -13,6 +13,10 @@ const h = vi.hoisted(() => ({
   workspaces: [] as Array<{ role: string }>,
 }));
 
+vi.mock("@/features/discordUser", () => ({
+  useUserMe: () => ({ data: undefined }),
+}));
+
 vi.mock("../../hooks", () => ({
   useSendEmailVerification: () => ({
     mutateAsync: h.sendCode,

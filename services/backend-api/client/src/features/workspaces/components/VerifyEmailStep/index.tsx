@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Box, chakra, Input, Stack, Text, VisuallyHidden } from "@chakra-ui/react";
+import { Alert, Box, chakra, Input, Stack, Text, VisuallyHidden } from "@chakra-ui/react";
 import { InlineErrorAlert } from "@/components/InlineErrorAlert";
 import { PrimaryActionButton } from "@/components/PrimaryActionButton";
 import { Field } from "@/components/ui/field";
+import { useUserMe } from "@/features/discordUser";
 import { getStandardErrorCodeMessage, ApiErrorCode } from "@/utils/getStandardErrorCodeMessage";
 import type ApiAdapterError from "@/utils/ApiAdapterError";
 import { useSendEmailVerification, useConfirmEmailVerification } from "../../hooks";
@@ -94,6 +95,9 @@ export const VerifyEmailStep = ({
   // instead of rendered in the body. A full-page host (the invite page) has no
   // such context, so the button stays in the body.
   const footer = useVerifyEmailFooter();
+  const { data: userMe } = useUserMe();
+  // Only an explicit false: an answer that hasn't loaded yet isn't a "no".
+  const cannotSendEmail = userMe?.result.capabilities?.emailVerification === false;
   const [email, setEmail] = useState(defaultEmail ?? "");
   const [code, setCode] = useState("");
   const [codeSent, setCodeSent] = useState(false);
@@ -390,6 +394,24 @@ export const VerifyEmailStep = ({
       </Stack>
     </form>
   );
+
+  if (cannotSendEmail) {
+    return (
+      <FooterPublisher footer={footer} button={null} signature="unavailable">
+        <Alert.Root status="info">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Title display="block">Email isn&apos;t set up yet</Alert.Title>
+            <Alert.Description display="block">
+              This needs a verified email address, and this IceSignal can&apos;t send the code for
+              it. The person who runs it finds the steps in the README, under &quot;Enable Email
+              Notifications&quot;.
+            </Alert.Description>
+          </Alert.Content>
+        </Alert.Root>
+      </FooterPublisher>
+    );
+  }
 
   return (
     <FooterPublisher footer={footer} button={primaryButton} signature={primarySignature}>

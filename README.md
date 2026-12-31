@@ -50,6 +50,7 @@ Docker is required to easily coordinate and run multiple services at once.
    6. Set `BACKEND_API_SESSION_SECRET` to the output of `openssl rand -hex 32`
    7. Set `BACKEND_API_SESSION_SALT` to the output of `openssl rand -hex 8`
    8. Add `http://localhost:8000/api/v1/discord/callback-v2` to the list of redirect URIs in your Discord application in the OAuth2 page
+   9. To let people create workspaces, [set up email](#enable-email-notifications) too: creating or joining one needs a verified email address, and IceSignal sends the code for it
 7. Run `docker compose up -d` (to use your own database password, [set it first](#database-password-and-ports)). Make sure all containers, except `mongo-replica-set` and those with "migration" in it, are running via `docker ps`.
    - If you run into issues with network timeouts, pass the parallel flag to only build 1 container at once: `docker compose --parallel 1 up -d`
    - `mongo-replica-set` and any containers ending in `-migration` finish and stop, so they do not need to be running
@@ -83,7 +84,11 @@ The Compose files run MongoDB as a replica set with one member, because workspac
 
 **To go back to an older Compose file**, run `docker compose down` first, then start with the older file. Your data opens as before, but MongoDB no longer deletes expired records, such as old delivery records, until it runs as a replica set again.
 
-If you use your own MongoDB instance without a replica set, IceSignal still runs, but nobody can create a workspace, and only one backend process may run or feed limits can be exceeded.
+**If you use your own MongoDB instance** without a replica set, IceSignal still runs, but nobody can create a workspace, and only one backend process may run or feed limits can be exceeded. The control panel then says that the database isn't set up for workspaces yet. To change that:
+
+1. Back up your MongoDB data
+2. Turn your MongoDB into a replica set with [MongoDB's own guide](https://www.mongodb.com/docs/manual/tutorial/convert-standalone-to-replica-set/). One member is enough
+3. Restart IceSignal with `docker compose restart`. It checks for the replica set when it starts
 
 #### Configure Feed Network Access
 
@@ -110,7 +115,12 @@ These settings accept comma-separated CIDR ranges. If your network uses public I
 
 #### Enable Email Notifications
 
-While email notifications are available so that you may get notified when feeds are disabled for various reasons (permission erorrs, request errors, etc), credentials must be set to be able to send them out. Set the three variables below with your email provider's SMTP settings in your env file:
+IceSignal sends email for two things:
+
+- codes that verify an email address. Without them nobody can create a workspace or accept an invitation to one, and the control panel says that email isn't set up yet
+- notifications when feeds are disabled for various reasons (permission errors, request errors, etc)
+
+Both need the credentials of an email provider. Set the three variables below with your email provider's SMTP settings in your env file:
 
 - `BACKEND_API_SMTP_HOST`
 - `BACKEND_API_SMTP_USERNAME`
@@ -121,7 +131,7 @@ Plus exactly one of the following (config validation fails on boot if SMTP is co
 - `BACKEND_API_SMTP_FROM_DOMAIN`: your sending domain only (e.g. `mydomain.com`). MonitoRSS will send from distinct per-purpose addresses on this domain such as `alerts@mydomain.com` (feed/connection alerts) and `noreply@mydomain.com` (email verification). Recommended.
 - `BACKEND_API_SMTP_FROM`: a full RFC 5322 sender (e.g. `"MyService" <mail@mydomain.com>`). Used verbatim for every outbound email. Use this only if your SMTP provider restricts you to a single fixed sender address. Takes precedence over `BACKEND_API_SMTP_FROM_DOMAIN`.
 
-Make sure to opt into email notifications in the control panel's user settings page afterwards.
+Run `docker compose up -d` afterwards, so the new values are used. To get the notifications, opt into them in the control panel's user settings page.
 
 #### Link to Your Own Pages
 
@@ -130,6 +140,12 @@ If you run IceSignal for other people, these optional settings in `.env` add lin
 - `BACKEND_API_PRIVACY_POLICY_URL` and `BACKEND_API_TERMS_URL`: also shown in emails.
 - `BACKEND_API_SUPPORT_URL`: also shown in the account menu and the bot's `/help` reply.
 - `BACKEND_API_SOURCE_URL`: where the "Source code" link goes. It defaults to IceSignal's repository. If you run a modified version, publish your source and set this to it: section 13 of the AGPL has you offer it to the people who use your instance.
+
+#### Privacy
+
+The control panel shows the first letter of a feed's site instead of its icon. No icon service learns which sites people follow.
+
+The article preview is different: the browser loads an article's pictures straight from the site that hosts them, and emoji pictures from Discord and `twemoji.maxcdn.com`. Those servers see the reader's IP address, but not the page the request came from.
 
 #### Enable Reddit Authorizations
 
