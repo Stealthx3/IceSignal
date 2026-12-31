@@ -3,6 +3,7 @@
 # SPDX-FileCopyrightText: 2026 IceSignal contributors
 # shellcheck source=/dev/null
 . /etc/icesignal/env.sh
+/usr/local/bin/icesignal-backoff wait feed-requests
 export OTEL_SERVICE_NAME="${OTEL_SERVICE_NAME:-icesignal-feed-requests}"
 cd /usr/src/app/services/feed-requests || exit 1
 exec node dist/main.js

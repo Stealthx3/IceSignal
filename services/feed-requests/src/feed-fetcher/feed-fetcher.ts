@@ -143,6 +143,12 @@ interface FetchOptions {
   method?: string;
   body?: string;
   timeoutMs?: number;
+  /**
+   * Return every response header, not only the ones a stored response
+   * keeps. Source adapters need their provider's own headers, such as
+   * x-ratelimit-remaining.
+   */
+  allHeaders?: boolean;
 }
 
 interface FetchResponse {
@@ -862,6 +868,12 @@ export function createFeedFetcherService({
 
       const headers: FetchResponse['headers'] = new Map();
 
+      if (options?.allHeaders) {
+        normalizedHeaders.forEach((value, name) => {
+          headers.set(name, convertHeaderValue(value));
+        });
+      }
+
       // Only these headers are persisted; insertion order is preserved into
       // the JSON stored in the database.
       for (const headerName of [
@@ -877,7 +889,7 @@ export function createFeedFetcherService({
       ]) {
         const value = normalizedHeaders.get(headerName);
 
-        if (value) {
+        if (value && !options?.allHeaders) {
           headers.set(headerName, convertHeaderValue(value));
         }
       }
@@ -915,7 +927,7 @@ export function createFeedFetcherService({
 
   if (platformSourceRouterFactory) {
     platformSourceRouter = platformSourceRouterFactory((url, options) =>
-      service.fetchFeedResponse(url, options),
+      service.fetchFeedResponse(url, { ...options, allHeaders: true }),
     );
   }
 

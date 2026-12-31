@@ -3,6 +3,7 @@
 # SPDX-FileCopyrightText: 2026 IceSignal contributors
 # shellcheck source=/dev/null
 . /etc/icesignal/env.sh
+/usr/local/bin/icesignal-backoff wait discord-rest-listener
 export OTEL_SERVICE_NAME="${OTEL_SERVICE_NAME:-icesignal-discord-rest-listener}"
 cd /usr/src/app/services/discord-rest-listener || exit 1
 exec node build/app.js

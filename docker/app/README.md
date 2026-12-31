@@ -93,9 +93,16 @@ The container is healthy when the control panel's API, `user-feeds` and
 their own health checks, and the app waits for them. Logs from every service
 go to the container's output (`docker compose logs app`).
 
-If a service exits, s6 restarts it. If the startup step fails (a missing
-setting, or a database that never came up), the container stops and the
-reason is in its log.
+If a service exits, s6 restarts it. A service that keeps failing at once (a
+wrong Discord bot token, for example) waits longer before each restart: 2, 4,
+8 seconds and so on, up to 5 minutes, so it doesn't flood Discord with
+invalid requests. The log says how long it waits.
+
+If the startup step fails, the container stops and the reason is in its log.
+That covers a missing or malformed setting (a public URL without `http://` or
+`https://`, a domain with a scheme or path, a contact address without `@`, a
+Discord client ID that isn't digits), a database that never came up, and a
+Postgres password that Postgres refuses.
 
 ## Moving existing data in
 

@@ -1,0 +1,50 @@
+#!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 IceSignal contributors
+#
+# Restart backoff for the s6 services. s6 restarts a service the moment it
+# exits; a service that fails at once (a wrong Discord bot token, say) would
+# then retry every second, and Discord bans IPs that send too many invalid
+# requests. Each run script calls "wait" before starting and each finish
+# script calls "exited": after N quick failures in a row the next start waits
+# 2^N seconds, up to 5 minutes. A run that lasted two minutes resets the count.
+#
+#   icesignal-backoff wait <service>
+#   icesignal-backoff exited <service> <exit code from s6>
+set -u
+
+state=/run/icesignal-backoff
+mkdir -p "$state"
+file="$state/$2"
+
+case "$1" in
+  wait)
+    count=$(cat "$file.count" 2>/dev/null || echo 0)
+    if [ "$count" -gt 0 ]; then
+      shift_by=$(( count < 9 ? count : 9 ))
+      delay=$(( 1 << shift_by ))
+      [ "$delay" -gt 300 ] && delay=300
+      echo "icesignal: $2 failed $count time(s) in a row; starting it again in ${delay}s" >&2
+      sleep "$delay"
+    fi
+    date +%s >"$file.started"
+    ;;
+  exited)
+    code="${3:-0}"
+    started=$(cat "$file.started" 2>/dev/null || echo 0)
+    now=$(date +%s)
+    count=$(cat "$file.count" 2>/dev/null || echo 0)
+    if [ $(( now - started )) -ge 120 ]; then
+      count=0
+    fi
+    # 256: stopped by a signal, as when s6 brings the service down.
+    if [ "$code" != 0 ] && [ "$code" != 256 ]; then
+      count=$(( count + 1 ))
+    fi
+    echo "$count" >"$file.count"
+    ;;
+  *)
+    echo "usage: icesignal-backoff wait|exited <service> [exit code]" >&2
+    exit 2
+    ;;
+esac
