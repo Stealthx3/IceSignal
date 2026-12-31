@@ -313,7 +313,9 @@ test("moves a constrained batch into a populated workspace and preserves disable
   await expect(manualRow.getByLabel("Manually disabled")).toBeVisible({
     timeout: 15_000,
   });
-  await expect(limitRow.getByLabel("Ok")).toBeVisible();
+  await expect(
+    limitRow.getByLabel("Turned off by an earlier limit"),
+  ).toBeVisible();
   await page.getByRole("button", { name: "More ways to add feeds" }).click();
   await expect(
     page.getByRole("menuitem", {

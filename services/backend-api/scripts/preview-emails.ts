@@ -15,7 +15,6 @@ import WORKSPACE_INVITE_TEMPLATE from "../src/features/workspaces/workspace-invi
 import WORKSPACE_OWNERSHIP_TRANSFERRED_TEMPLATE from "../src/features/workspaces/workspace-ownership-transferred.template";
 import WORKSPACE_REDDIT_CONNECTION_LOST_TEMPLATE from "../src/features/workspaces/workspace-reddit-connection-lost.template";
 import DISABLED_FEED_TEMPLATE from "../src/services/notifications/disabled-feed.template";
-import WORKSPACE_FEEDS_DISABLED_DIGEST_TEMPLATE from "../src/services/notifications/workspace-feeds-disabled-digest.template";
 import LEGAL_POLICY_UPDATE_TEMPLATE from "../src/features/legal-notices/legal-policy-update.template";
 
 // Configure the footer so the preview shows every optional line.
@@ -110,21 +109,6 @@ const emails: Array<{ name: string; html: string }> = [
       actionRequired: "Shorten the message content, then re-enable the connection.",
       controlPanelUrl: "https://signal.example.com",
       manageNotificationsUrl: "https://signal.example.com/settings",
-    }),
-  },
-  {
-    name: "07-workspace-feeds-disabled-digest",
-    html: renderEmail(compile(WORKSPACE_FEEDS_DISABLED_DIGEST_TEMPLATE), {
-      workspaceName: "Acme News Team",
-      feedCount: 3,
-      multipleFeeds: true,
-      controlPanelUrl: "https://signal.example.com",
-      manageNotificationsUrl: "https://signal.example.com/settings",
-      feeds: [
-        { name: "TechCrunch", urlDisplay: "techcrunch.com/feed", urlLink: "https://techcrunch.com/feed/" },
-        { name: "The Verge", urlDisplay: "theverge.com/rss", urlLink: "https://www.theverge.com/rss/index.xml" },
-        { name: "Ars Technica", urlDisplay: "arstechnica.com/feed", urlLink: "https://arstechnica.com/feed/" },
-      ],
     }),
   },
   {

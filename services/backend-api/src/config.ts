@@ -2,6 +2,10 @@ import { z } from "zod";
 import dotenv from "dotenv";
 import premiumFeedPolicy from "./shared/premium-feed-policy.json";
 import { isHttpUrl } from "./shared/utils/instance-links";
+import {
+  sessionSaltSchema,
+  sessionSecretSchema,
+} from "./shared/utils/session-secrets";
 
 dotenv.config();
 
@@ -40,8 +44,8 @@ const configSchema = z.object({
   BACKEND_API_MONGODB_URI: z.string().min(1),
 
   // Session
-  BACKEND_API_SESSION_SECRET: z.string().min(1),
-  BACKEND_API_SESSION_SALT: z.string().min(1),
+  BACKEND_API_SESSION_SECRET: sessionSecretSchema,
+  BACKEND_API_SESSION_SALT: sessionSaltSchema,
   BACKEND_API_SESSION_COOKIE_SECURE: z
     .string()
     .default("false")

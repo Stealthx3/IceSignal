@@ -28,7 +28,7 @@ export function withExceptionFilter<T>(
           throw new HttpError(
             match.status,
             match.code,
-            undefined,
+            err.userMessage,
             err.subErrors.length > 0 ? err.subErrors : undefined,
           );
         }

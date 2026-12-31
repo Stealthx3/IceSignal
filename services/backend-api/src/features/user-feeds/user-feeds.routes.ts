@@ -114,7 +114,10 @@ export async function userFeedsRoutes(app: FastifyInstance): Promise<void> {
 
   app.patch<{ Body: UpdateUserFeedsBody }>("/", {
     schema: { body: UpdateUserFeedsBodySchema },
-    handler: updateUserFeedsHandler,
+    handler: withExceptionFilter(
+      FEED_EXCEPTION_ERROR_CODES,
+      updateUserFeedsHandler,
+    ),
   });
 
   app.post<{ Params: GetUserFeedParams; Body: CloneUserFeedBody }>(

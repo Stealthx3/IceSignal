@@ -1,6 +1,11 @@
 export class StandardException extends Error {
   subErrors: StandardException[];
 
+  // Set by exceptions whose message is written for the person who made the
+  // request. Other messages stay in the logs and the API sends the generic
+  // text of the error code.
+  userMessage?: string;
+
   constructor(
     message?: string | StandardException[],
     options?: {

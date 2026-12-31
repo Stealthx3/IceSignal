@@ -9,6 +9,7 @@ import {
 } from "@chakra-ui/react";
 import { FaTriangleExclamation } from "react-icons/fa6";
 import { useUserFeeds } from "../../hooks";
+import { feedLimitCountInput } from "../../utils/feedLimitCountInput";
 import { useFeedScope } from "../../contexts/FeedScopeContext";
 import { useDiscordUserMe } from "../../../discordUser";
 import { PricingDialogContext } from "@/features/subscriptionProducts";
@@ -25,7 +26,9 @@ export const FeedLimitBar = ({
   // (personal Paddle) is hidden in workspace scope — no workspace plan exists yet.
   const scope = useFeedScope();
   const isWorkspaceScope = !!scope.workspaceId;
-  const { data: userFeedsData } = useUserFeeds({ limit: 1, offset: 0 });
+  const { data: userFeedsData } = useUserFeeds(
+    feedLimitCountInput(scope.workspaceId),
+  );
   const { data: discordUserMe } = useDiscordUserMe();
   const { onOpen } = useContext(PricingDialogContext);
 

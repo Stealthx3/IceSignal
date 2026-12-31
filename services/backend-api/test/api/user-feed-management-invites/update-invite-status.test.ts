@@ -325,7 +325,7 @@ describe(
       );
     });
 
-    it("returns FEED_LIMIT_REACHED when invitee is at feed limit", async () => {
+    it("returns FEED_LIMIT_REACHED when the invitee of a transfer is at the feed limit", async () => {
       const ownerDiscordUserId = generateSnowflake();
       const inviteeDiscordUserId = generateSnowflake();
       const user = await ctx.asUser(inviteeDiscordUserId);
@@ -347,7 +347,7 @@ describe(
             {
               discordUserId: inviteeDiscordUserId,
               status: UserFeedManagerStatus.Pending,
-              type: UserFeedManagerInviteType.CoManage,
+              type: UserFeedManagerInviteType.Transfer,
             },
           ],
         },
@@ -366,6 +366,93 @@ describe(
       assert.strictEqual(response.status, 400);
       const body = (await response.json()) as ErrorResponse;
       assert.strictEqual(body.code, "FEED_LIMIT_REACHED");
+    });
+
+    it("gives the last slot to one of two transfers accepted at once", async () => {
+      const inviteeDiscordUserId = generateSnowflake();
+      const user = await ctx.asUser(inviteeDiscordUserId);
+
+      for (let i = 0; i < 4; i++) {
+        await ctx.container.userFeedRepository.create({
+          title: `Existing Feed ${i}`,
+          url: `https://example.com/existing-${generateSnowflake()}.xml`,
+          user: { id: generateTestId(), discordUserId: inviteeDiscordUserId },
+        });
+      }
+
+      const feeds = await Promise.all(
+        ["first", "second"].map((name) =>
+          ctx.container.userFeedRepository.create({
+            title: `Offered ${name}`,
+            url: `https://example.com/offered-${generateSnowflake()}.xml`,
+            user: { id: generateTestId(), discordUserId: generateSnowflake() },
+            shareManageOptions: {
+              invites: [
+                {
+                  discordUserId: inviteeDiscordUserId,
+                  status: UserFeedManagerStatus.Pending,
+                  type: UserFeedManagerInviteType.Transfer,
+                },
+              ],
+            },
+          }),
+        ),
+      );
+
+      const responses = await Promise.all(
+        feeds.map((feed) =>
+          user.fetch(
+            `/api/v1/user-feed-management-invites/${feed.shareManageOptions!.invites[0]!.id}/status`,
+            {
+              method: "PATCH",
+              body: JSON.stringify({ status: "ACCEPTED" }),
+            },
+          ),
+        ),
+      );
+
+      assert.deepStrictEqual(responses.map((r) => r.status).sort(), [200, 400]);
+      assert.strictEqual(
+        await ctx.container.userFeedRepository.countByOwnership(
+          inviteeDiscordUserId,
+        ),
+        5,
+      );
+    });
+
+    it("lets a person at the limit decline an invite", async () => {
+      const inviteeDiscordUserId = generateSnowflake();
+      const user = await ctx.asUser(inviteeDiscordUserId);
+
+      for (let i = 0; i < 5; i++) {
+        await ctx.container.userFeedRepository.create({
+          title: `Existing Feed ${i}`,
+          url: `https://example.com/existing-${generateSnowflake()}.xml`,
+          user: { id: generateTestId(), discordUserId: inviteeDiscordUserId },
+        });
+      }
+
+      const feed = await ctx.container.userFeedRepository.create({
+        title: "Declined at the limit",
+        url: `https://example.com/declined-${generateSnowflake()}.xml`,
+        user: { id: generateTestId(), discordUserId: generateSnowflake() },
+        shareManageOptions: {
+          invites: [
+            {
+              discordUserId: inviteeDiscordUserId,
+              status: UserFeedManagerStatus.Pending,
+              type: UserFeedManagerInviteType.CoManage,
+            },
+          ],
+        },
+      });
+
+      const response = await user.fetch(
+        `/api/v1/user-feed-management-invites/${feed.shareManageOptions!.invites[0]!.id}/status`,
+        { method: "PATCH", body: JSON.stringify({ status: "DECLINED" }) },
+      );
+
+      assert.strictEqual(response.status, 200);
     });
 
     it("returns 400 when status is PENDING", async () => {

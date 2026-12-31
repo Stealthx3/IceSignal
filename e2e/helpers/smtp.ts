@@ -110,33 +110,6 @@ export async function waitForMail(
 }
 
 /**
- * Non-throwing counterpart to waitForMail: polls for a short, fixed window and
- * returns the captured message if one arrives, or null if none does. Used to
- * ASSERT NON-DELIVERY without paying a long timeout for the expected-empty case.
- */
-export async function peekMail(
-  email: string,
-  { windowMs = 3000, intervalMs = 250 }: { windowMs?: number; intervalMs?: number } = {},
-): Promise<CapturedMailMessage | null> {
-  const deadline = Date.now() + windowMs;
-  const to = encodeURIComponent(email.trim().toLowerCase());
-
-  while (Date.now() < deadline) {
-    const res = await fetch(`${SMTP_HTTP_URL}/message?to=${to}`);
-    if (res.ok) {
-      const { subject, body } = (await res.json()) as {
-        subject: string | null;
-        body: string | null;
-      };
-      if (body !== null) return { subject, body };
-    }
-    await new Promise((resolve) => setTimeout(resolve, intervalMs));
-  }
-
-  return null;
-}
-
-/**
  * Clear captured mail before triggering a fresh send. Always pass the addresses
  * the test is about to assert on: specs run in parallel workers against ONE
  * shared catcher, so a global reset deletes mail that sibling specs are still

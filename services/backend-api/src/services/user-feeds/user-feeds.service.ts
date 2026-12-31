@@ -34,6 +34,7 @@ import {
   FeedParseException,
   FeedRequestException,
   FeedInvalidSslCertException,
+  FeedChangedHandsException,
   FeedLimitReachedException,
   WorkspaceNotSubscribedException,
   RefreshRateNotAllowedException,
@@ -67,7 +68,10 @@ import type {
   CreateUserFeedInput as CreateUserFeedRepoInput,
   WorkspaceFeedLimitEnforcementQuery,
 } from "../../repositories/interfaces/user-feed.types";
-import { FeedLimitExceededError } from "../../repositories/interfaces/user-feed.types";
+import {
+  FeedLimitExceededError,
+  FeedLimitScopeChangedError,
+} from "../../repositories/interfaces/user-feed.types";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import timezone from "dayjs/plugin/timezone";
@@ -310,40 +314,57 @@ export class UserFeedsService {
   }
 
   // Translates the repository's limit sentinel into the exception callers handle.
-  private async createWithFeedLimit(
-    input: CreateUserFeedRepoInput,
-    scope: FeedLimitScope,
-  ): Promise<IUserFeed> {
+  // The figures of a personal limit are for the feeds' owner only, not for a
+  // co-manager who acts on them.
+  private async withFeedLimitErrors<T>(
+    action: "add" | "enable",
+    actorDiscordUserId: string,
+    operation: () => Promise<T>,
+  ): Promise<T> {
     try {
-      return await this.deps.userFeedRepository.createWithLimitEnforcement(
-        input,
-        scope,
-      );
+      return await operation();
     } catch (err) {
       if (err instanceof FeedLimitExceededError) {
-        throw new FeedLimitReachedException("Max feeds reached");
+        const { limit, feedCount, feedTitles } = err;
+        const maySeeUsage =
+          limit.scope === "workspace" ||
+          limit.discordUserId === actorDiscordUserId;
+
+        throw new FeedLimitReachedException({
+          action,
+          usage: maySeeUsage
+            ? { maxFeeds: limit.maxFeeds, feedCount }
+            : undefined,
+          feedTitles,
+        });
+      }
+
+      if (err instanceof FeedLimitScopeChangedError) {
+        throw new FeedChangedHandsException(err.message);
       }
 
       throw err;
     }
   }
 
-  private async cloneWithFeedLimit(
+  private createWithFeedLimit(
+    input: CreateUserFeedRepoInput,
+    scope: FeedLimitScope,
+    actorDiscordUserId: string,
+  ): Promise<IUserFeed> {
+    return this.withFeedLimitErrors("add", actorDiscordUserId, () =>
+      this.deps.userFeedRepository.createWithLimitEnforcement(input, scope),
+    );
+  }
+
+  private cloneWithFeedLimit(
     input: CloneUserFeedInput,
     scope: FeedLimitScope,
+    actorDiscordUserId: string,
   ): Promise<IUserFeed> {
-    try {
-      return await this.deps.userFeedRepository.cloneWithLimitEnforcement(
-        input,
-        scope,
-      );
-    } catch (err) {
-      if (err instanceof FeedLimitExceededError) {
-        throw new FeedLimitReachedException("Max feeds reached");
-      }
-
-      throw err;
-    }
+    return this.withFeedLimitErrors("add", actorDiscordUserId, () =>
+      this.deps.userFeedRepository.cloneWithLimitEnforcement(input, scope),
+    );
   }
 
   async addFeed(
@@ -514,6 +535,7 @@ export class UserFeedsService {
         ownerDiscordUserId: discordUserId,
         maxFeeds,
       }),
+      discordUserId,
     );
 
     if (workspaceId) {
@@ -725,6 +747,7 @@ export class UserFeedsService {
         ownerDiscordUserId: sourceFeed.user.discordUserId,
         maxFeeds,
       }),
+      user.discordUserId,
     );
 
     await this.deps.feedCredentialsService.syncLookupKeys({
@@ -1066,11 +1089,9 @@ export class UserFeedsService {
   async updateFeedById(
     {
       id,
-      disabledCode,
       user: existingUser,
     }: {
       id: string;
-      disabledCode?: UserFeedDisabledCode;
       user?: IUser;
     },
     updates: UpdateFeedInput,
@@ -1078,6 +1099,9 @@ export class UserFeedsService {
     let feedBenefits: Awaited<
       ReturnType<typeof this.deps.supportersService.resolveFeedBenefits>
     > | null = null;
+
+    // Set when the update turns the feed on and so takes a slot.
+    let enableLimit: FeedLimitScope | null = null;
 
     const feed = await this.deps.userFeedRepository.findById(id);
 
@@ -1239,34 +1263,14 @@ export class UserFeedsService {
 
       if (
         updates.disabledCode === null &&
-        disabledCode &&
-        DISABLED_CODES_FOR_EXCEEDED_FEED_LIMITS.includes(disabledCode)
+        feed.disabledCode &&
+        DISABLED_CODES_FOR_EXCEEDED_FEED_LIMITS.includes(feed.disabledCode)
       ) {
-        if (feed.workspaceId) {
-          const currentFeedCount =
-            await this.deps.userFeedRepository.countByWorkspaceExcludingDisabled(
-              feed.workspaceId,
-              DISABLED_CODES_FOR_EXCEEDED_FEED_LIMITS,
-            );
-
-          if (feedBenefits.maxFeeds <= currentFeedCount) {
-            throw new FeedLimitReachedException(
-              `Cannot enable feed ${id} because workspace ${feed.workspaceId} has reached the feed limit`,
-            );
-          }
-        } else {
-          const currentFeedCount =
-            await this.deps.userFeedRepository.countByOwnershipExcludingDisabled(
-              user.discordUserId,
-              DISABLED_CODES_FOR_EXCEEDED_FEED_LIMITS,
-            );
-
-          if (feedBenefits.maxFeeds <= currentFeedCount) {
-            throw new FeedLimitReachedException(
-              `Cannot enable feed ${id} because user ${user.discordUserId} has reached the feed limit`,
-            );
-          }
-        }
+        enableLimit = this.feedLimitScope({
+          workspaceId: feed.workspaceId ?? null,
+          ownerDiscordUserId: feed.user.discordUserId,
+          maxFeeds: feedBenefits.maxFeeds,
+        });
       }
 
       if (updates.disabledCode !== null) {
@@ -1433,34 +1437,29 @@ export class UserFeedsService {
       useUpdateObject.$unset!.schedule = "";
     }
 
-    const u = await this.deps.userFeedRepository.findOneAndUpdate(
-      {
-        _id: new Types.ObjectId(id),
-      },
-      useUpdateObject,
-      {
-        new: true,
-      },
-    );
+    const slotLimit = enableLimit;
+    const u = slotLimit
+      ? await this.withFeedLimitErrors("enable", user.discordUserId, () =>
+          this.deps.userFeedRepository.enableWithLimitEnforcement(
+            id,
+            useUpdateObject,
+            slotLimit,
+          ),
+        )
+      : await this.deps.userFeedRepository.findOneAndUpdate(
+          {
+            _id: new Types.ObjectId(id),
+          },
+          useUpdateObject,
+          {
+            new: true,
+          },
+        );
 
     if (updates.url) {
       // A url change can flip the feed's credential requirement (e.g. to/from a
       // Reddit url), so resync the lookup key or delivery fetches with a stale key.
       await this.deps.feedCredentialsService.syncLookupKeys({ feedIds: [id] });
-    }
-    if (
-      u &&
-      (updates.disabledCode === null ||
-        (updates.disabledCode &&
-          DISABLED_CODES_FOR_EXCEEDED_FEED_LIMITS.includes(
-            updates.disabledCode,
-          )))
-    ) {
-      if (u.workspaceId) {
-        await this.enforceWorkspaceFeedLimit(u.workspaceId);
-      } else {
-        await this.enforceUserFeedLimit(u.user.discordUserId);
-      }
     }
 
     return u;
@@ -1489,21 +1488,6 @@ export class UserFeedsService {
     await this.deps.publishMessage(MessageBrokerQueue.FeedDeleted, {
       data: { feedId: id },
     });
-
-    try {
-      if (feed.workspaceId) {
-        await this.enforceWorkspaceFeedLimit(feed.workspaceId);
-      } else {
-        await this.enforceUserFeedLimit(feed.user.discordUserId);
-      }
-    } catch (err) {
-      logger.error("Failed to enforce feed limit after deleting feed", {
-        feedId: id,
-        discordUserId: feed.user.discordUserId,
-        workspaceId: feed.workspaceId,
-        error: (err as Error).stack,
-      });
-    }
 
     return feed;
   }
@@ -1554,50 +1538,22 @@ export class UserFeedsService {
       );
     }
 
-    // A successful request would re-enable the feed, so the scope must be
-    // within its feed limit first. Checked before fetching so a doomed retry
-    // does not consume the rate-limited manual attempt.
+    // No feed limit applies: a failed feed still holds its place. Checked before
+    // fetching so a doomed retry does not consume the rate-limited attempt.
     if (
+      feed.workspaceId &&
       feed.disabledCode &&
       MANUALLY_RETRYABLE_DISABLED_CODES.includes(feed.disabledCode)
     ) {
-      const { maxFeeds, dormant } =
+      const { dormant } =
         await this.deps.supportersService.resolveFeedBenefits(
           getFeedBenefitsScope(feed.workspaceId, feed.user.discordUserId),
         );
 
-      if (feed.workspaceId) {
-        if (dormant) {
-          throw new WorkspaceNotSubscribedException(
-            `Workspace ${feed.workspaceId} has no active subscription`,
-          );
-        }
-
-        const currentFeedCount =
-          await this.deps.userFeedRepository.countByWorkspaceExcludingDisabled(
-            feed.workspaceId,
-            DISABLED_CODES_FOR_EXCEEDED_FEED_LIMITS,
-          );
-
-        // The count includes this feed (failure codes still hold a limit
-        // slot), so only a scope strictly over its limit is blocked.
-        if (currentFeedCount > maxFeeds) {
-          throw new FeedLimitReachedException(
-            `Cannot re-enable feed ${feed.id} because workspace ${feed.workspaceId} has reached the feed limit`,
-          );
-        }
-      } else {
-        const currentFeedCount =
-          await this.deps.userFeedRepository.countByOwnershipExcludingDisabled(
-            feed.user.discordUserId,
-            DISABLED_CODES_FOR_EXCEEDED_FEED_LIMITS,
-          );
-
-        if (currentFeedCount > maxFeeds) {
-          throw new FeedLimitReachedException(
-            `Cannot re-enable feed ${feed.id} because user ${feed.user.discordUserId} has reached the feed limit`,
-          );
-        }
+      if (dormant) {
+        throw new WorkspaceNotSubscribedException(
+          `Workspace ${feed.workspaceId} has no active subscription`,
+        );
       }
     }
 
@@ -1660,14 +1616,26 @@ export class UserFeedsService {
       },
     };
 
-    if (canBeEnabled) {
-      updateDoc.$unset = { disabledCode: "" };
-    }
-
     await this.deps.userFeedRepository.findOneAndUpdate(
       { _id: new Types.ObjectId(feed.id) },
       updateDoc,
     );
+
+    if (canBeEnabled && feed.disabledCode) {
+      // Someone may have turned the feed off during the request. It then gave up
+      // its place, and only the feed limit check may give it one again.
+      const enabled = await this.deps.userFeedRepository.findOneAndUpdate(
+        {
+          _id: new Types.ObjectId(feed.id),
+          disabledCode: {
+            $nin: DISABLED_CODES_FOR_EXCEEDED_FEED_LIMITS,
+          },
+        },
+        { $unset: { disabledCode: "" } },
+      );
+
+      canBeEnabled = !!enabled;
+    }
 
     return {
       requestStatus: res.requestStatus,
@@ -1851,32 +1819,6 @@ export class UserFeedsService {
       await this.deps.userFeedRepository.deleteByIds(feeds.map((f) => f.id));
     }
 
-    const userIds = [
-      ...new Set(
-        feeds.filter((f) => !f.workspaceId).map((f) => f.user.discordUserId),
-      ),
-    ];
-    const workspaceIds = [
-      ...new Set(
-        feeds.map((f) => f.workspaceId).filter((id): id is string => !!id),
-      ),
-    ];
-
-    try {
-      await Promise.all([
-        ...userIds.map((userId) => this.enforceUserFeedLimit(userId)),
-        ...workspaceIds.map((workspaceId) =>
-          this.enforceWorkspaceFeedLimit(workspaceId),
-        ),
-      ]);
-    } catch (err) {
-      logger.error("Failed to enforce feed limits after bulk delete", {
-        userIds,
-        workspaceIds,
-        error: (err as Error).stack,
-      });
-    }
-
     for (
       let index = 0;
       index < feeds.length;
@@ -1902,14 +1844,11 @@ export class UserFeedsService {
   async bulkDisable(
     feedIds: string[],
   ): Promise<Array<{ id: string; disabled: boolean }>> {
-    const [eligibleFeeds, userIds, workspaceIds] = await Promise.all([
-      this.deps.userFeedRepository.findEligibleFeedsForDisable(
+    const eligibleFeeds =
+      await this.deps.userFeedRepository.findEligibleFeedsForDisable(
         feedIds,
         DISABLED_CODES_FOR_EXCEEDED_FEED_LIMITS,
-      ),
-      this.deps.userFeedRepository.findDiscordUserIdsByFeedIds(feedIds),
-      this.deps.userFeedRepository.findWorkspaceIdsByFeedIds(feedIds),
-    ]);
+      );
     const eligibleIds = new Set(eligibleFeeds.map((f) => f.id));
 
     if (eligibleIds.size > 0) {
@@ -1919,62 +1858,46 @@ export class UserFeedsService {
       );
     }
 
-    try {
-      await Promise.all([
-        ...userIds.map((userId) => this.enforceUserFeedLimit(userId)),
-        ...workspaceIds.map((workspaceId) =>
-          this.enforceWorkspaceFeedLimit(workspaceId),
-        ),
-      ]);
-    } catch (err) {
-      logger.error("Failed to enforce feed limits after bulk disable", {
-        userIds,
-        workspaceIds,
-        error: (err as Error).stack,
-      });
-    }
-
     return feedIds.map((id) => ({
       id,
       disabled: eligibleIds.has(id),
     }));
   }
 
+  // Turns on every feed that a person may turn on, or none of them when they do
+  // not all fit within the feed limit.
   async bulkEnable(
     feedIds: string[],
+    actorDiscordUserId: string,
   ): Promise<Array<{ id: string; enabled: boolean }>> {
-    const [eligibleFeeds, userIds, workspaceIds] = await Promise.all([
-      this.deps.userFeedRepository.findEligibleFeedsForEnable(feedIds),
-      this.deps.userFeedRepository.findDiscordUserIdsByFeedIds(feedIds),
-      this.deps.userFeedRepository.findWorkspaceIdsByFeedIds(feedIds),
-    ]);
-    const eligibleIds = new Set(eligibleFeeds.map((f) => f.id));
+    const scopes =
+      await this.deps.userFeedRepository.findLimitScopesByFeedIds(feedIds);
+    const limits = await Promise.all(
+      scopes.map(async ({ workspaceId, discordUserId }) => {
+        const { maxFeeds } =
+          await this.deps.supportersService.resolveFeedBenefits(
+            getFeedBenefitsScope(workspaceId, discordUserId),
+          );
 
-    if (eligibleIds.size > 0) {
-      await this.deps.userFeedRepository.updateManyByFilter(
-        { _id: { $in: Array.from(eligibleIds) } },
-        { $unset: { disabledCode: 1 } },
-      );
-    }
-
-    try {
-      await Promise.all([
-        ...userIds.map((userId) => this.enforceUserFeedLimit(userId)),
-        ...workspaceIds.map((workspaceId) =>
-          this.enforceWorkspaceFeedLimit(workspaceId),
+        return this.feedLimitScope({
+          workspaceId: workspaceId ?? null,
+          ownerDiscordUserId: discordUserId,
+          maxFeeds,
+        });
+      }),
+    );
+    const enabledIds = new Set(
+      await this.withFeedLimitErrors("enable", actorDiscordUserId, () =>
+        this.deps.userFeedRepository.bulkEnableWithLimitEnforcement(
+          feedIds,
+          limits,
         ),
-      ]);
-    } catch (err) {
-      logger.error("Failed to enforce feed limits after bulk enable", {
-        userIds,
-        workspaceIds,
-        error: (err as Error).stack,
-      });
-    }
+      ),
+    );
 
     return feedIds.map((id) => ({
       id,
-      enabled: eligibleIds.has(id),
+      enabled: enabledIds.has(id),
     }));
   }
 
@@ -2428,36 +2351,6 @@ export class UserFeedsService {
     await this.deps.userFeedRepository.enableFeedsByIds(
       results.flatMap((r) => r.feedIdsToEnable),
     );
-
-    for (const { workspaceId, feedIdsToDisable } of results) {
-      if (feedIdsToDisable.length === 0) {
-        continue;
-      }
-
-      try {
-        const feeds =
-          await this.deps.userFeedRepository.findByIdsForNotification(
-            feedIdsToDisable,
-          );
-
-        await this.deps.notificationsService.sendWorkspaceFeedsDisabledDigest({
-          workspaceId,
-          disabledFeeds: feeds.map((feed) => ({
-            id: feed.id,
-            title: feed.title,
-            url: feed.url,
-          })),
-        });
-      } catch (err) {
-        logger.error(
-          "Failed to send disabled feeds digest after workspace limit enforcement",
-          {
-            workspaceId,
-            error: (err as Error).stack,
-          },
-        );
-      }
-    }
   }
 
   async getDeliveryPreview({

@@ -6,13 +6,13 @@ services:
       file: docker-compose.base.yml
       service: feed-requests-redis-cache
     ports:
-      - 6379:6379
+      - "127.0.0.1:6379:6379"
 
   seaweed-fs:
     image: chrislusf/seaweedfs
     container_name: "seaweed-fs"
     ports:
-      - 8333:8333
+      - "127.0.0.1:8333:8333"
     command: server -s3
     healthcheck:
       test: curl --fail http://localhost:8333 || exit 1
@@ -29,8 +29,8 @@ services:
       file: docker-compose.base.yml
       service: rabbitmq-broker
     ports:
-      - 5672:5672
-      - 15672:15672
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
 
   mongo:
     restart: on-failure:5
@@ -40,7 +40,7 @@ services:
       - mongodb-dev-data:/data/db
       - ./rs-initiate.js:/docker-entrypoint-initdb.d/rs-initiate.js
     ports:
-      - "27018:27017"
+      - "127.0.0.1:27018:27017"
     command: ["--replSet", "dbrs", "--bind_ip_all", "--port", "27017"]
     networks:
       - monitorss-default
@@ -50,7 +50,7 @@ services:
       file: docker-compose.base.yml
       service: feed-requests-postgres-db
     ports:
-      - "5431:5432"
+      - "127.0.0.1:5431:5432"
 
   bot-presence-service:
     extends:
@@ -115,8 +115,8 @@ services:
       # update it — after dependency bumps, up with --renew-anon-volumes.
       - /usr/src/app/services/feed-requests/node_modules/
     ports:
-      - "5000:5000"
-      - "4999:4999"
+      - "127.0.0.1:5000:5000"
+      - "127.0.0.1:4999:4999"
     command: npm run start:watch
     env_file:
       - ./.env.local
@@ -196,7 +196,7 @@ services:
       context: .
       dockerfile: services/user-feeds-next/Dockerfile.dev
     ports:
-      - "5001:5000"
+      - "127.0.0.1:5001:5000"
     env_file:
       - ./.env.local
     environment:
@@ -254,7 +254,7 @@ services:
       timeout: 5s
       retries: 10
     ports:
-      - "${BACKEND_API_PORT:-8000}:${BACKEND_API_PORT:-8000}"
+      - "127.0.0.1:${BACKEND_API_PORT:-8000}:${BACKEND_API_PORT:-8000}"
     env_file:
       - ./.env.local
     environment:
@@ -289,7 +289,7 @@ services:
       web-api:
         condition: service_healthy
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       - API_PROXY_URL=http://web-api:${BACKEND_API_PORT:-8000}
     command: npm run dev -- --host 0.0.0.0

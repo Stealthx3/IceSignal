@@ -51,6 +51,16 @@ describe("FeedLimitBar", () => {
       expect(screen.getByText("Feed Limit: 12/25")).toBeInTheDocument();
     });
 
+    it("counts only the person's own feeds", () => {
+      renderBar();
+
+      expect(useUserFeeds).toHaveBeenCalledWith({
+        limit: 1,
+        offset: 0,
+        filters: { ownedByUser: true },
+      });
+    });
+
     it("shows Premium Feed Limit below the feed limit", () => {
       vi.mocked(useUserFeeds).mockReturnValue({
         data: { results: [], total: 12, premiumFeedCount: 2, premiumFeedLimit: 2 },

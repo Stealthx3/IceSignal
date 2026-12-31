@@ -109,7 +109,7 @@ test.describe("Bulk retry failed workspace feeds", () => {
     await expectFeedsRevived(page, 21);
     await expect(
       page.getByRole("row", { name: /Not eligible/ }).getByLabel(
-        "Feed limit exceeded",
+        "Turned off by an earlier limit",
       ),
     ).toBeVisible();
     await expect(
@@ -178,7 +178,7 @@ test.describe("Bulk retry failed workspace feeds", () => {
     await expect(
       page
         .getByRole("row", { name: /Plan-disabled feed/ })
-        .getByLabel("Feed limit exceeded"),
+        .getByLabel("Turned off by an earlier limit"),
     ).toBeVisible();
   });
 });

@@ -7,6 +7,7 @@ import {
 import type { UserFeedManagementInvitesServiceDeps } from "../../src/services/user-feed-management-invites/types";
 import { UserFeedManagementInvitesService } from "../../src/services/user-feed-management-invites/user-feed-management-invites.service";
 import {
+  buildIndexes,
   createServiceTestContext,
   type ServiceTestContext,
 } from "./test-context";
@@ -79,6 +80,7 @@ export function createUserFeedManagementInvitesHarness(): UserFeedManagementInvi
       userFeedRepository = new UserFeedMongooseRepository(
         testContext.connection,
       );
+      await buildIndexes(testContext.connection);
     },
 
     async teardown() {

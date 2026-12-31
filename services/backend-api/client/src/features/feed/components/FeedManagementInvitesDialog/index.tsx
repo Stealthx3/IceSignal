@@ -159,9 +159,9 @@ export const FeedManagementInvitesDialog = ({ trigger }: Props) => {
               </Text>
               {!error && data && (
                 <Alert
-                  status="warning"
+                  status="info"
                   role="none"
-                  title="Accepting an invite will count towards your feed limit"
+                  title="A feed you take ownership of counts towards your feed limit. A feed you co-manage does not."
                 />
               )}
               {error && (

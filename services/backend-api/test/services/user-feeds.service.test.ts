@@ -897,7 +897,10 @@ describe("UserFeedsService", { concurrency: true }, () => {
       await ctx.setDisabledCode(feed1.id, UserFeedDisabledCode.Manual);
       await ctx.setDisabledCode(feed2.id, UserFeedDisabledCode.Manual);
 
-      const result = await ctx.service.bulkEnable([feed1.id, feed2.id]);
+      const result = await ctx.service.bulkEnable(
+        [feed1.id, feed2.id],
+        ctx.discordUserId,
+      );
 
       assert.strictEqual(result.length, 2);
       assert.ok(result.find((r) => r.id === feed1.id)?.enabled);
@@ -914,7 +917,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
       const feed = await ctx.createFeed({});
       await ctx.setDisabledCode(feed.id, UserFeedDisabledCode.BadFormat);
 
-      const result = await ctx.service.bulkEnable([feed.id]);
+      const result = await ctx.service.bulkEnable([feed.id], ctx.discordUserId);
 
       assert.strictEqual(result.length, 1);
       assert.ok(!result[0]!.enabled);
@@ -1190,10 +1193,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
       await assert.rejects(
         () =>
           ctx.service.updateFeedById(
-            {
-              id: disabledFeed.id,
-              disabledCode: UserFeedDisabledCode.ExceededFeedLimit,
-            },
+            { id: disabledFeed.id },
             { disabledCode: null },
           ),
         FeedLimitReachedException,
@@ -1534,6 +1534,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
         await ctx.setCreatedAt(feed3.id, new Date("2022-01-01"));
 
         await ctx.service.deleteFeedById(feed3.id);
+        await ctx.service.enforceUserFeedLimit(ctx.discordUserId);
 
         const updated1 = await ctx.findById(feed1.id);
         const updated2 = await ctx.findById(feed2.id);
@@ -1557,6 +1558,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
         await ctx.setCreatedAt(feed3.id, new Date("2022-01-01"));
 
         await ctx.service.bulkDisable([feed1.id]);
+        await ctx.service.enforceUserFeedLimit(ctx.discordUserId);
 
         const updated1 = await ctx.findById(feed1.id);
         const updated2 = await ctx.findById(feed2.id);
@@ -1577,7 +1579,8 @@ describe("UserFeedsService", { concurrency: true }, () => {
         const feed2 = await ctx.createFeed({ title: "Feed 2" });
 
         await ctx.service.bulkDisable([feed1.id]);
-        await ctx.service.bulkEnable([feed1.id]);
+        await ctx.service.bulkEnable([feed1.id], ctx.discordUserId);
+        await ctx.service.enforceUserFeedLimit(ctx.discordUserId);
 
         const updated1 = await ctx.findById(feed1.id);
         const updated2 = await ctx.findById(feed2.id);
@@ -1596,6 +1599,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
         await ctx.setDisabledCode(feed1.id, UserFeedDisabledCode.Manual);
 
         await ctx.service.bulkDisable([feed1.id]);
+        await ctx.service.enforceUserFeedLimit(ctx.discordUserId);
 
         const updated = await ctx.findById(feed1.id);
         assert.strictEqual(updated?.disabledCode, UserFeedDisabledCode.Manual);
@@ -1611,29 +1615,13 @@ describe("UserFeedsService", { concurrency: true }, () => {
         await ctx.setDisabledCode(feed.id, UserFeedDisabledCode.BadFormat);
 
         await ctx.service.deleteFeedById((await ctx.createFeed({})).id);
+        await ctx.service.enforceUserFeedLimit(ctx.discordUserId);
 
         const updated = await ctx.findById(feed.id);
         assert.strictEqual(
           updated?.disabledCode,
           UserFeedDisabledCode.BadFormat,
         );
-      });
-
-      it("re-enables ExceededFeedLimit feeds when deleting brings user under limit", async () => {
-        const ctx = await harness.createContext({
-          isSupporter: true,
-          maxUserFeeds: TEST_MAX_USER_FEEDS,
-        });
-
-        const feeds = await ctx.createMany(TEST_MAX_USER_FEEDS);
-        const disabledFeed = await ctx.createDisabled(
-          UserFeedDisabledCode.ExceededFeedLimit,
-        );
-
-        await ctx.service.deleteFeedById(feeds[0]!.id);
-
-        const updated = await ctx.findById(disabledFeed.id);
-        assert.strictEqual(updated?.disabledCode, undefined);
       });
 
       it("re-enables newest disabled feeds first when under limit", async () => {
@@ -1652,7 +1640,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
         await ctx.setCreatedAt(oldDisabled.id, new Date("2020-01-01"));
         await ctx.setCreatedAt(newDisabled.id, new Date("2022-01-01"));
 
-        await ctx.service.bulkEnable([oldDisabled.id]);
+        await ctx.service.enforceUserFeedLimit(ctx.discordUserId);
 
         const updatedOld = await ctx.findById(oldDisabled.id);
         const updatedNew = await ctx.findById(newDisabled.id);
@@ -1678,8 +1666,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
         await ctx.setCreatedAt(feed2.id, new Date("2021-01-01"));
         await ctx.setCreatedAt(feed3.id, new Date("2022-01-01"));
 
-        await ctx.service.bulkDisable([feed3.id]);
-        await ctx.service.bulkEnable([feed3.id]);
+        await ctx.service.enforceUserFeedLimit(ctx.discordUserId);
 
         const updated1 = await ctx.findById(feed1.id);
         const updated2 = await ctx.findById(feed2.id);
@@ -1712,6 +1699,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
         await ctx.setCreatedAt(feed3.id, new Date("2022-01-01"));
 
         await ctx.service.deleteFeedById(feed1.id);
+        await ctx.service.enforceUserFeedLimit(ctx.discordUserId);
 
         const updated2 = await ctx.findById(feed2.id);
         const updated3 = await ctx.findById(feed3.id);
@@ -1731,6 +1719,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
         await ctx.setDisabledCode(feed.id, UserFeedDisabledCode.FailedRequests);
 
         await ctx.service.deleteFeedById((await ctx.createFeed({})).id);
+        await ctx.service.enforceUserFeedLimit(ctx.discordUserId);
 
         const updated = await ctx.findById(feed.id);
         assert.strictEqual(
@@ -1752,7 +1741,8 @@ describe("UserFeedsService", { concurrency: true }, () => {
         const feed3 = await ctx.createFeed({ title: "Feed 3" });
 
         await ctx.service.bulkDisable([feed3.id]);
-        await ctx.service.bulkEnable([feed3.id]);
+        await ctx.service.bulkEnable([feed3.id], ctx.discordUserId);
+        await ctx.service.enforceUserFeedLimit(ctx.discordUserId);
 
         const updated1 = await ctx.findById(feed1.id);
         const updated2 = await ctx.findById(feed2.id);
@@ -1773,120 +1763,10 @@ describe("UserFeedsService", { concurrency: true }, () => {
         const feed = await ctx.createDisabled(UserFeedDisabledCode.Manual);
 
         await ctx.service.deleteFeedById((await ctx.createFeed({})).id);
+        await ctx.service.enforceUserFeedLimit(ctx.discordUserId);
 
         const updated = await ctx.findById(feed.id);
         assert.strictEqual(updated?.disabledCode, UserFeedDisabledCode.Manual);
-      });
-    });
-
-    describe("integration through various methods", () => {
-      it("enforces limits after updateFeedById when disabledCode changes", async () => {
-        const ctx = await harness.createContext({
-          isSupporter: false,
-          maxUserFeeds: 2,
-          defaultMaxUserFeeds: 2,
-        });
-
-        const feed1 = await ctx.createFeed({ title: "Feed 1" });
-        const feed2 = await ctx.createFeed({ title: "Feed 2" });
-        const feed3 = await ctx.createDisabled(
-          UserFeedDisabledCode.ExceededFeedLimit,
-        );
-
-        await ctx.setCreatedAt(feed1.id, new Date("2020-01-01"));
-        await ctx.setCreatedAt(feed2.id, new Date("2021-01-01"));
-        await ctx.setCreatedAt(feed3.id, new Date("2022-01-01"));
-
-        await ctx.service.updateFeedById(
-          { id: feed2.id },
-          { disabledCode: UserFeedDisabledCode.Manual },
-        );
-
-        const updated3 = await ctx.findById(feed3.id);
-        assert.strictEqual(updated3?.disabledCode, undefined);
-      });
-
-      it("enforces limits after deleteFeedById", async () => {
-        const ctx = await harness.createContext({
-          isSupporter: false,
-          maxUserFeeds: 2,
-          defaultMaxUserFeeds: 2,
-        });
-
-        const feed1 = await ctx.createFeed({ title: "Feed 1" });
-        const feed2 = await ctx.createFeed({ title: "Feed 2" });
-        const feed3 = await ctx.createDisabled(
-          UserFeedDisabledCode.ExceededFeedLimit,
-        );
-
-        await ctx.service.deleteFeedById(feed1.id);
-
-        const updated3 = await ctx.findById(feed3.id);
-        assert.strictEqual(updated3?.disabledCode, undefined);
-      });
-
-      it("enforces limits after bulkDelete", async () => {
-        const ctx = await harness.createContext({
-          isSupporter: false,
-          maxUserFeeds: 2,
-          defaultMaxUserFeeds: 2,
-        });
-
-        const feed1 = await ctx.createFeed({ title: "Feed 1" });
-        const feed2 = await ctx.createFeed({ title: "Feed 2" });
-        const feed3 = await ctx.createDisabled(
-          UserFeedDisabledCode.ExceededFeedLimit,
-        );
-
-        await ctx.service.bulkDelete([feed1.id]);
-
-        const updated3 = await ctx.findById(feed3.id);
-        assert.strictEqual(updated3?.disabledCode, undefined);
-      });
-
-      it("enforces limits after bulkDisable", async () => {
-        const ctx = await harness.createContext({
-          isSupporter: false,
-          maxUserFeeds: 2,
-          defaultMaxUserFeeds: 2,
-        });
-
-        const feed1 = await ctx.createFeed({ title: "Feed 1" });
-        const feed2 = await ctx.createFeed({ title: "Feed 2" });
-        const feed3 = await ctx.createDisabled(
-          UserFeedDisabledCode.ExceededFeedLimit,
-        );
-
-        await ctx.setCreatedAt(feed3.id, new Date("2022-01-01"));
-
-        await ctx.service.bulkDisable([feed1.id]);
-
-        const updated3 = await ctx.findById(feed3.id);
-        assert.strictEqual(updated3?.disabledCode, undefined);
-      });
-
-      it("enforces limits after bulkEnable", async () => {
-        const ctx = await harness.createContext({
-          isSupporter: false,
-          maxUserFeeds: 2,
-          defaultMaxUserFeeds: 2,
-        });
-
-        const feed1 = await ctx.createFeed({ title: "Feed 1" });
-        const feed2 = await ctx.createFeed({ title: "Feed 2" });
-        const feed3 = await ctx.createDisabled(UserFeedDisabledCode.Manual);
-
-        await ctx.setCreatedAt(feed1.id, new Date("2020-01-01"));
-        await ctx.setCreatedAt(feed2.id, new Date("2021-01-01"));
-        await ctx.setCreatedAt(feed3.id, new Date("2022-01-01"));
-
-        await ctx.service.bulkEnable([feed3.id]);
-
-        const updated1 = await ctx.findById(feed1.id);
-        assert.strictEqual(
-          updated1?.disabledCode,
-          UserFeedDisabledCode.ExceededFeedLimit,
-        );
       });
     });
 
@@ -1907,6 +1787,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
         });
 
         await ctx.service.deleteFeedById((await ctx.createFeed({})).id);
+        await ctx.service.enforceUserFeedLimit(ctx.discordUserId);
 
         const updated = await ctx.findById(feed.id);
         assert.strictEqual(updated?.userRefreshRateSeconds, undefined);
@@ -1927,6 +1808,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
         });
 
         await ctx.service.deleteFeedById((await ctx.createFeed({})).id);
+        await ctx.service.enforceUserFeedLimit(ctx.discordUserId);
 
         const updated = await ctx.findById(feed.id);
         assert.strictEqual(
