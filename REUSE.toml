@@ -29,7 +29,6 @@ path = [
   ".icesuite.json",
   ".npmrc",
   "NOTICE",
-  "lab.env",
   "docker/app/**",
   "docs/LAB.md",
   "docs/adr/013-source-adapter-contract.md",
@@ -37,13 +36,14 @@ path = [
   "docs/development-plan.md",
   "docs/fork-audit/**",
   "docs/licensing/**",
+  "lab.env",
   "scripts/ci/**",
-  "services/feed-requests/src/source-adapters/**",
   "scripts/docker/**",
   "scripts/lab.sh",
   "scripts/pii-scan.mjs",
-  "tools/fork-audit/**",
+  "services/feed-requests/src/source-adapters/**",
   "services/feed-requests/src/test/data/feed.xml",
+  "tools/fork-audit/**",
 ]
 # "override": these files are wholly IceSignal's, so this entry wins even
 # where a file quotes someone else's copyright line in its text.

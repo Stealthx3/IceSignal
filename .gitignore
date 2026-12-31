@@ -10,8 +10,6 @@
 !test/fixtures/**/.*
 !.clang-format
 !.editorconfig
-!services/feed-requests/.npmrc
-!services/backend-api/.npmrc
 !/.npmrc
 !.eslintignore
 !.eslintrc.js

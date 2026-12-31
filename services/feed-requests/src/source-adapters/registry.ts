@@ -12,6 +12,7 @@ import type {
   PlatformProviderAdapterFactoryDeps,
   PlatformProviderRegistry,
 } from '../platform-providers/types';
+import logger from '../utils/logger';
 
 /** The provider name every in-repo adapter registers under. */
 export const ICESIGNAL_PROVIDER = 'icesignal';
@@ -49,9 +50,27 @@ export function createSourceAdapterRegistry(
     throw new Error(`Source adapter kind "${duplicate}" is registered twice`);
   }
 
+  // A match() that throws on an odd URL must not break every other feed's
+  // routing: count it as no match and log it.
+  const safeMatch = (
+    definition: SourceAdapterDefinition,
+    url: string,
+  ): PlatformFeedIdentity | null => {
+    try {
+      return definition.match(url);
+    } catch (error) {
+      logger.warn(`Source adapter "${definition.kind}" failed to match a URL`, {
+        url,
+        error: (error as Error).message,
+      });
+
+      return null;
+    }
+  };
+
   const matchUrl = (url: string): PlatformFeedIdentity | null => {
     for (const definition of definitions) {
-      const identity = definition.match(url);
+      const identity = safeMatch(definition, url);
 
       if (identity) {
         // The router keys on platform; it always equals the source kind.
@@ -80,8 +99,17 @@ export function createSourceAdapterRegistry(
     matchUrl,
     canonicalUrl(url) {
       for (const definition of definitions) {
-        if (definition.match(url)) {
-          return definition.canonicalUrl?.(url) ?? null;
+        if (safeMatch(definition, url)) {
+          try {
+            return definition.canonicalUrl?.(url) ?? null;
+          } catch (error) {
+            logger.warn(
+              `Source adapter "${definition.kind}" failed to canonicalize a URL`,
+              { url, error: (error as Error).message },
+            );
+
+            return null;
+          }
         }
       }
 

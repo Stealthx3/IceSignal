@@ -44,20 +44,24 @@ const sha1 = createHash('sha1');
 const CUSTOM_ACCEPT_HEADERS_BY_HOST = new Map<string, string>([
   [
     'www.rssground.com',
-    'application/rss+xml,application/xml,text/xml,*/*;q=0.8',
+    'application/rss+xml,application/xml,text/xml,application/feed+json,*/*;q=0.8',
   ],
 ]);
+
+// JSON Feed (application/feed+json) is a feed format IceSignal parses next to
+// RSS and Atom (docs/adr/013-source-adapter-contract.md).
+const DEFAULT_ACCEPT_HEADER =
+  'text/html,text/xml,application/xml,application/rss+xml,application/feed+json';
 
 const resolveAcceptHeaderForUrl = (url: string): string => {
   try {
     const hostname = new URL(url).hostname.toLowerCase();
 
     return (
-      CUSTOM_ACCEPT_HEADERS_BY_HOST.get(hostname) ??
-      'text/html,text/xml,application/xml,application/rss+xml'
+      CUSTOM_ACCEPT_HEADERS_BY_HOST.get(hostname) ?? DEFAULT_ACCEPT_HEADER
     );
   } catch {
-    return 'text/html,text/xml,application/xml,application/rss+xml';
+    return DEFAULT_ACCEPT_HEADER;
   }
 };
 

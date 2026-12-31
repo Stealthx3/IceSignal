@@ -17,7 +17,6 @@ RUN npm run build:compile
 FROM node:24 AS client-build
 WORKDIR /usr/src/app
 
-ARG NPM_TOKEN
 ARG VITE_FRESHDESK_WIDGET_ID
 ARG VITE_PADDLE_PW_AUTH
 ARG VITE_SENTRY_DSN
@@ -29,7 +28,6 @@ ARG SENTRY_PROJECT
 ARG SENTRY_AUTH_TOKEN
 ARG SENTRY_RELEASE
 
-COPY services/backend-api/.npmrc ./
 COPY services/backend-api/client/package*.json ./client/
 RUN cd client && npm install
 
