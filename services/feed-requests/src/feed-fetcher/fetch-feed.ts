@@ -10,9 +10,8 @@ import type {
 } from './schemas';
 import { RequestStatus } from './types';
 import {
+  createFeedPlaces,
   createPagePlaces,
-  createPlaces,
-  DEFAULT_FEED_PLACES,
   NoPlaceError,
   type PagePlaces,
   type Places,
@@ -129,7 +128,7 @@ async function fetchAndFlush(
 
   return options?.outboundPurpose === 'external'
     ? deps.pagePlaces.run(url, fetchAndStore)
-    : deps.feedPlaces.run(fetchAndStore);
+    : deps.feedPlaces.run(fetchAndStore, { first: true });
 }
 
 export interface FetchFeedFlow {
@@ -146,7 +145,7 @@ export function createFetchFeedFlow({
   requestBudgetLimiter,
   hostRateLimiter,
   cacheNamespaceSecret,
-  feedPlaces = createPlaces(DEFAULT_FEED_PLACES),
+  feedPlaces = createFeedPlaces(),
   pagePlaces = createPagePlaces(),
 }: {
   /** Shared with the scheduled fetches of the same process. */

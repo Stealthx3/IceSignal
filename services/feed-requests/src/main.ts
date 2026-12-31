@@ -13,8 +13,8 @@ import { createHostRateLimiterService } from './host-rate-limiter/host-rate-limi
 import { createRequestBudgetLimiter } from './cache-storage/request-budget-limiter';
 import { createFeedFetcherService } from './feed-fetcher/feed-fetcher';
 import {
+  createFeedPlaces,
   createPagePlaces,
-  createPlaces,
   type Places,
 } from './feed-fetcher/places';
 import { createPlatformProviderRouter } from './platform-providers/router';
@@ -84,7 +84,7 @@ let feedPlacesInstance: Places | undefined;
 // The API and the scheduled fetches usually run in one process, so they share
 // the places for feeds.
 function getFeedPlaces(): Places {
-  feedPlacesInstance ??= createPlaces(
+  feedPlacesInstance ??= createFeedPlaces(
     loadConfig().FEED_REQUESTS_MAX_CONCURRENT_FEEDS,
   );
 

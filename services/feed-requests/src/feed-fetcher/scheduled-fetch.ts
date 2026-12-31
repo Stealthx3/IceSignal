@@ -7,7 +7,7 @@ import retryUntilTrue, {
 import calculateResponseFreshnessLifetime from './calculate-response-freshness-lifetime';
 import calculateCurrentResponseAge from './calculate-current-response-age';
 import type { FeedFetcherService } from './feed-fetcher';
-import { createPlaces, DEFAULT_FEED_PLACES, type Places } from './places';
+import { createFeedPlaces, type Places } from './places';
 import { withTimeout } from '../shared/utils/with-timeout';
 import type { PartitionedRequestInsert } from './types';
 import { RequestSource, RequestStatus } from './types';
@@ -344,7 +344,7 @@ export function createScheduledFetchProcessor({
   hostRateLimiter,
   cacheStorage,
   onEvent,
-  feedPlaces = createPlaces(DEFAULT_FEED_PLACES),
+  feedPlaces = createFeedPlaces(),
 }: {
   backoffConfig: BackoffConfig;
   feedFetcher: Pick<FeedFetcherService, 'fetchAndSaveResponse'>;

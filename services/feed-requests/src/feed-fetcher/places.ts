@@ -5,61 +5,85 @@ export class NoPlaceError extends Error {
   }
 }
 
+interface PlaceOptions {
+  maxWaitMs?: number;
+  /** Goes ahead of everyone who isn't first, up to `maxFirst` at a time. */
+  first?: boolean;
+}
+
 export interface Places {
   /**
    * Runs `task` once a place is free, in order of arrival. Throws NoPlaceError
    * if that takes longer than `maxWaitMs`.
    */
-  run<T>(task: () => Promise<T>, maxWaitMs?: number): Promise<T>;
+  run<T>(task: () => Promise<T>, options?: PlaceOptions): Promise<T>;
+}
+
+interface PlacesOptions {
+  maxFirst?: number;
+  pauseMs?: number;
+  onEmpty?: () => void;
 }
 
 /** Lets `max` tasks run at once. A place stays taken for `pauseMs` afterwards. */
 export function createPlaces(
   max: number,
-  { pauseMs = 0, onEmpty }: { pauseMs?: number; onEmpty?: () => void } = {},
+  { maxFirst = max, pauseMs = 0, onEmpty }: PlacesOptions = {},
 ): Places {
-  let taken = 0;
-  const waiting: Array<() => void> = [];
+  const createLine = (limit: number) => ({
+    limit,
+    taken: 0,
+    waiting: [] as Array<() => void>,
+  });
+  const firstLine = createLine(maxFirst);
+  const line = createLine(max);
+  const taken = () => firstLine.taken + line.taken;
 
-  const giveBack = () => {
-    const next = waiting.shift();
+  const startWaiting = () => {
+    while (taken() < max) {
+      const next = [firstLine, line].find(
+        (l) => l.waiting.length && l.taken < l.limit,
+      );
 
-    // The place passes straight on, so nobody new can slip in between.
-    if (next) {
-      next();
-    } else if (--taken === 0) {
-      onEmpty?.();
-    }
-  };
-
-  const take = async (maxWaitMs?: number) => {
-    if (taken < max) {
-      taken++;
-
-      return;
-    }
-
-    await new Promise<void>((resolve, reject) => {
-      let timer: NodeJS.Timeout | undefined;
-      const start = () => {
-        clearTimeout(timer);
-        resolve();
-      };
-
-      if (maxWaitMs !== undefined) {
-        timer = setTimeout(() => {
-          waiting.splice(waiting.indexOf(start), 1);
-          reject(new NoPlaceError());
-        }, maxWaitMs);
+      if (!next) {
+        return;
       }
 
-      waiting.push(start);
-    });
+      next.taken++;
+      next.waiting.shift()!();
+    }
   };
 
   return {
-    async run(task, maxWaitMs) {
-      await take(maxWaitMs);
+    async run(task, { maxWaitMs, first = false } = {}) {
+      const ownLine = first ? firstLine : line;
+
+      await new Promise<void>((resolve, reject) => {
+        let timer: NodeJS.Timeout | undefined;
+        const start = () => {
+          clearTimeout(timer);
+          resolve();
+        };
+
+        if (maxWaitMs !== undefined) {
+          timer = setTimeout(() => {
+            ownLine.waiting.splice(ownLine.waiting.indexOf(start), 1);
+            reject(new NoPlaceError());
+          }, maxWaitMs);
+        }
+
+        ownLine.waiting.push(start);
+        startWaiting();
+      });
+
+      const giveBack = () => {
+        ownLine.taken--;
+        startWaiting();
+
+        if (!taken()) {
+          onEmpty?.();
+        }
+      };
 
       try {
         return await task();
@@ -76,8 +100,15 @@ export function createPlaces(
 
 // The defaults of FEED_REQUESTS_MAX_CONCURRENT_FEEDS and
 // FEED_REQUESTS_MAX_CONCURRENT_ARTICLE_PAGES.
-export const DEFAULT_FEED_PLACES = 25;
-export const DEFAULT_PAGE_PLACES = 20;
+const DEFAULT_FEED_PLACES = 25;
+const DEFAULT_PAGE_PLACES = 20;
+
+/**
+ * Places for feeds. Lookups go first, because a person waits for them, but hold
+ * at most a fifth of the places, so that they can't starve the schedule.
+ */
+export const createFeedPlaces = (max = DEFAULT_FEED_PLACES) =>
+  createPlaces(max, { maxFirst: Math.max(Math.floor(max / 5), 1) });
 
 export interface PagePlaces {
   /** `url` decides the site. Throws NoPlaceError if the wait is too long. */
@@ -113,10 +144,10 @@ export function createPagePlaces({
 
       // The site comes first: pages that wait for a busy site must not take
       // places that other sites could use.
-      return site.run(
-        () => total.run(task, Math.max(deadline - Date.now(), 0)),
-        maxWaitMs,
-      );
+      const runInTotal = () =>
+        total.run(task, { maxWaitMs: Math.max(deadline - Date.now(), 0) });
+
+      return site.run(runInTotal, { maxWaitMs });
     },
   };
 }

@@ -213,6 +213,33 @@ describe('FeedFetcherListener (Integration)', () => {
       ]);
     });
 
+    it('finishes a batch that is delivered again after a crash', async () => {
+      // The large answer was stored at once; the crash came before the small
+      // one was stored and before any event was sent.
+      const smallUrl = 'https://rss-feed.com/small.xml';
+      const largeRow = buildInsert({ status: RequestStatus.OK });
+      await seedRequests([largeRow]);
+      fetchAndSaveResponse.mock.mockImplementation(async (url: string) => ({
+        request: buildInsert({ url, lookupKey: url, status: RequestStatus.OK }),
+      }));
+
+      await runBatch([{ url: feedUrl }, { url: smallUrl }]);
+
+      assert.deepStrictEqual(
+        fetchAndSaveResponse.mock.calls.map((call) => call.arguments[0]),
+        [smallUrl],
+      );
+      const rows = await getAllRows();
+      assert.strictEqual(rows.length, 2);
+      assert.ok(rows.some(({ id }) => id === largeRow.id));
+      assert.deepStrictEqual(
+        publishedEvents('url.fetch.completed')
+          .map((call) => call.arguments[1].data.url)
+          .sort(),
+        [feedUrl, smallUrl].sort(),
+      );
+    });
+
     describe('a feed over the size limit', () => {
       const hourAgo = () => dayjs().subtract(1, 'hour').toDate();
       const tooLarge = (createdAt: Date) =>
