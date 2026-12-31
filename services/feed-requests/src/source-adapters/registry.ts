@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 IceSignal contributors
+//
+// IceSignal's in-repo source adapter registry (docs/adr/013-source-adapter-contract.md).
+// It fills the slot upstream's private @synzen/platform-adapters package used
+// to fill behind the platform-providers seam: the router, httpGet, error
+// mapping and freshness window in ../platform-providers stay as they are.
+
+import type {
+  PlatformFeedIdentity,
+  PlatformProviderAdapter,
+  PlatformProviderAdapterFactoryDeps,
+  PlatformProviderRegistry,
+} from '../platform-providers/types';
+
+/** The provider name every in-repo adapter registers under. */
+export const ICESIGNAL_PROVIDER = 'icesignal';
+
+/**
+ * One pull source. `kind` is the source kind (ADR-013) and becomes the
+ * identity's `platform`, which the router keys on.
+ */
+export interface SourceAdapterDefinition {
+  kind: string;
+  /**
+   * The identity a URL carries for this source, or null. For sources fully
+   * identified by their URL, this is how a feed gets its source kind.
+   */
+  match(url: string): PlatformFeedIdentity | null;
+  /** The one URL to store for a source, so dedup sees a single feed. */
+  canonicalUrl?(url: string): string | null;
+  create(deps: PlatformProviderAdapterFactoryDeps): PlatformProviderAdapter;
+}
+
+export interface SourceAdapterRegistry {
+  registry: PlatformProviderRegistry;
+  matchUrl(url: string): PlatformFeedIdentity | null;
+  canonicalUrl(url: string): string | null;
+  kinds: string[];
+}
+
+export function createSourceAdapterRegistry(
+  definitions: SourceAdapterDefinition[],
+): SourceAdapterRegistry {
+  const kinds = definitions.map((definition) => definition.kind);
+  const duplicate = kinds.find((kind, index) => kinds.indexOf(kind) !== index);
+
+  if (duplicate) {
+    throw new Error(`Source adapter kind "${duplicate}" is registered twice`);
+  }
+
+  const matchUrl = (url: string): PlatformFeedIdentity | null => {
+    for (const definition of definitions) {
+      const identity = definition.match(url);
+
+      if (identity) {
+        // The router keys on platform; it always equals the source kind.
+        return { ...identity, platform: definition.kind };
+      }
+    }
+
+    return null;
+  };
+
+  const registry: PlatformProviderRegistry = {
+    findMatchingPlatform: matchUrl,
+    adapters: Object.fromEntries(
+      definitions.map((definition) => [
+        definition.kind,
+        { [ICESIGNAL_PROVIDER]: (deps) => definition.create(deps) },
+      ]),
+    ),
+    defaults: Object.fromEntries(
+      definitions.map((definition) => [definition.kind, ICESIGNAL_PROVIDER]),
+    ),
+  };
+
+  return {
+    registry,
+    matchUrl,
+    canonicalUrl(url) {
+      for (const definition of definitions) {
+        if (definition.match(url)) {
+          return definition.canonicalUrl?.(url) ?? null;
+        }
+      }
+
+      return null;
+    },
+    kinds,
+  };
+}

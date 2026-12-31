@@ -512,6 +512,24 @@ describe('FeedFetcherService', () => {
       });
     });
 
+    // IceSignal (ADR-013): routing no longer waits for the premium flag.
+    it('routes a matched URL to its adapter without usePlatformProvider', async () => {
+      const routedService = createServiceWithRegistry(instagramRegistry());
+
+      const { request: insert, responseText } =
+        await routedService.fetchAndSaveResponse(instagramUrl, {
+          lookupDetails: undefined,
+          source: undefined,
+        });
+
+      assert.strictEqual(capturedRequests.length, 0);
+      assert.strictEqual(responseText, instagramRss);
+      assert.partialDeepStrictEqual(insert, {
+        url: instagramUrl,
+        status: RequestStatus.OK,
+      });
+    });
+
     it('does not call a platform adapter when budget reservation fails', async () => {
       const routedService = createServiceWithRegistry(instagramRegistry());
       const error = new Error('budget denied');
