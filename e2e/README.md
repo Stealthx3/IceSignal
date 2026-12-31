@@ -20,9 +20,7 @@ The runner writes logs to `e2e/logs/` (gitignored) that outlive the torn-down st
 - `logs/runner.log` — Docker startup, failure diagnostics, and teardown output.
 - `logs/playwright.log` — the Playwright run output, written live.
 - `logs/docker-stack.log` — `docker compose logs --timestamps --follow` for all services, streamed **live** for the whole run. The place to inspect container-side behaviour, e.g. inbound Paddle webhooks in `web-api` ("Paddle webhook received" / "Invalid signature received for paddle webhook event").
-- `logs/mock-rss.log`, `logs/mock-discord.log`, `logs/mock-smtp.log`, `logs/mock-reddit.log`, `logs/mock-vendor.log` — the host-side mock servers Playwright launches, written live. Look here for things like `[mock-discord] Unmatched: <method> <path>` when a request isn't being mocked.
-
-The platform-source specs (`tests/feeds/platform-*.spec.ts`) are opt-in: they exercise the private package's provider adapters and vendor doubles (`@synzen/platform-adapters/mock-vendor`, started only when set), so run them with `E2E_PLATFORM=1 npm run e2e -- tests/feeds/<spec>.spec.ts`. Without the flag they skip, keeping public CI free of any private-package dependency. Provider selection flows through from the environment (the package owns the env names and defaults), so setting the package's provider-selection env vars in `.env.local` or the shell runs the reddit specs against whichever reddit provider the package resolves.
+- `logs/mock-rss.log`, `logs/mock-discord.log`, `logs/mock-smtp.log`, `logs/mock-reddit.log` — the host-side mock servers Playwright launches, written live. Look here for things like `[mock-discord] Unmatched: <method> <path>` when a request isn't being mocked.
 
 `combined.log` is assembled on teardown, so it only exists once the run ends. **While a run is still going, read the source logs above — they are all written live.** Runner startup and teardown output is captured in `logs/runner.log`.
 
