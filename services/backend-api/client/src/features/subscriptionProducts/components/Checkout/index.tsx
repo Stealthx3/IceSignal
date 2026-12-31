@@ -19,7 +19,7 @@ import {
 } from "@chakra-ui/react";
 import { useLocation, Link as RouterLink } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
-import { captureException } from "@sentry/react";
+import { logError } from "@/utils/logError";
 import dayjs from "dayjs";
 import { FaChevronLeft, FaCircleCheck } from "react-icons/fa6";
 import { PrimaryActionButton } from "@/components/PrimaryActionButton";
@@ -122,11 +122,9 @@ export const Checkout = ({ cancelUrl }: Props) => {
 
       return formatter.format(number ?? 0);
     } catch (err) {
-      captureException(err, {
-        extra: {
-          number,
-          currency,
-        },
+      logError(err, {
+        number,
+        currency,
       });
 
       return `${number}`;
@@ -188,10 +186,8 @@ export const Checkout = ({ cancelUrl }: Props) => {
 
   useEffect(() => {
     if (checkoutDataExists && !checkoutRecurringTotalsExist) {
-      captureException(new Error("Recurring totals do not exist"), {
-        extra: {
-          checkoutData,
-        },
+      logError(new Error("Recurring totals do not exist"), {
+        checkoutData,
       });
     }
   }, [checkoutRecurringTotalsExist, checkoutDataExists]);

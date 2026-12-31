@@ -1,4 +1,4 @@
-import { captureException } from "@sentry/react";
+import { logError } from "@/utils/logError";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import ApiAdapterError from "@/utils/ApiAdapterError";
@@ -54,7 +54,7 @@ export const useApplicableLegalNotice = ({ enabled }: { enabled: boolean }) => {
 
   useEffect(() => {
     if (query.error) {
-      captureException(query.error);
+      logError(query.error);
     }
   }, [query.error]);
 
@@ -73,7 +73,7 @@ export const useDismissLegalNotice = () => {
 
   useEffect(() => {
     if (mutation.error) {
-      captureException(mutation.error);
+      logError(mutation.error);
       notifyError("Couldn't save dismissal. Try again.", mutation.error);
     }
   }, [mutation.error]);

@@ -19,7 +19,7 @@ import { Controller, FormProvider, useForm } from "react-hook-form";
 import { useContext, useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import dayjs from "dayjs";
-import { captureException } from "@sentry/react";
+import { logError } from "@/utils/logError";
 import {
   GetUserMeOutput,
   useDiscordUserMe,
@@ -144,7 +144,7 @@ const ChangePaymentMethodUrlButton = () => {
         title: "Unable to change payment method due to internal error.",
         description: (err as Error).message,
       });
-      captureException(err);
+      logError(err);
     }
   };
 

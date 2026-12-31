@@ -1,5 +1,4 @@
 import { Route, Routes, Navigate, Outlet } from "react-router-dom";
-import * as Sentry from "@sentry/react";
 import { Heading, Stack } from "@chakra-ui/react";
 import { Suspense } from "react";
 import { RequireAuth } from "@/features/auth";
@@ -53,10 +52,8 @@ const WorkspaceBillingPage = lazyWithRetries(() =>
   import("./WorkspaceBilling").then(({ WorkspaceBillingPage: c }) => ({ default: c })),
 );
 
-const SentryRoutes = Sentry.withSentryReactRouterV6Routing(Routes);
-
 const Pages: React.FC = () => (
-  <SentryRoutes>
+  <Routes>
     <Route path={pages.notFound()} element={<NotFound />} />
     <Route
       path="/"
@@ -278,7 +275,7 @@ const Pages: React.FC = () => (
         be signed in, and is authorized solely by the signed token it carries. */}
     <Route path={pages.revertVerifiedEmail()} element={<RevertVerifiedEmail />} />
     <Route path="*" element={<Navigate to="/not-found" />} />
-  </SentryRoutes>
+  </Routes>
 );
 
 export default Pages;

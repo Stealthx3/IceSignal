@@ -4,12 +4,12 @@ import { ChakraProvider } from "@chakra-ui/react";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { useContext } from "react";
 import { initializePaddle } from "@paddle/paddle-js";
-import { captureException } from "@sentry/react";
+import { logError } from "@/utils/logError";
 import { system } from "@/utils/theme";
 import { useUserMe } from "@/features/discordUser";
 
-vi.mock("@sentry/react", () => ({
-  captureException: vi.fn(),
+vi.mock("@/utils/logError", () => ({
+  logError: vi.fn(),
 }));
 
 const h = vi.hoisted(() => {
@@ -127,7 +127,7 @@ describe("PaddleContextProvider initialization failure", () => {
     renderProvider(<LoadFailedProbe />);
 
     await waitFor(() => expect(screen.getByTestId("has-load-failed")).toHaveTextContent("true"));
-    expect(vi.mocked(captureException)).toHaveBeenCalledWith(loadError);
+    expect(vi.mocked(logError)).toHaveBeenCalledWith(loadError);
   });
 });
 
