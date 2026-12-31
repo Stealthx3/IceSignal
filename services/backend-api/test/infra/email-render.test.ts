@@ -102,7 +102,7 @@ describe("shared email shell", () => {
 
     // Shell: masthead wordmark, card, cobalt accent rail (not amber).
     assert.match(html, /class="email-card"/);
-    assert.match(html, />MonitoRSS</);
+    assert.match(html, />IceSignal</);
     assert.match(html, /height:3px;background:#2563eb/);
     assert.doesNotMatch(html, /#d97706/); // no warning rail on a normal email
     // Button helper renders a bulletproof bgcolor cell with the real href + label.

@@ -53,7 +53,7 @@ test.describe("Account deletion", () => {
     // The code must arrive in the dedicated deletion email, not the generic
     // verify-your-email template.
     const mail = await waitForMail(email);
-    expect(mail.subject).toBe("Confirm your MonitoRSS account deletion");
+    expect(mail.subject).toBe("Confirm your IceSignal account deletion");
 
     await dialog.getByLabel(/confirmation code/i).fill(code);
     await dialog.getByRole("button", { name: /permanently delete account/i }).click();

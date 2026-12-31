@@ -190,7 +190,7 @@ export const UserFeedDetail: React.FC = () => {
 
   useEffect(() => {
     if (feedTitle) {
-      document.title = `${feedTitle} | MonitoRSS`;
+      document.title = `${feedTitle} | IceSignal`;
     }
   }, [feedTitle]);
 

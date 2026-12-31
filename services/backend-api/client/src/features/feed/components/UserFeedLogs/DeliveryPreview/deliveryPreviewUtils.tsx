@@ -129,7 +129,7 @@ export function getHttpStatusMessage(statusCode: number): FeedErrorInfo {
       return {
         title: "Authentication Required",
         explanation: "This feed requires authentication to access.",
-        action: "MonitoRSS can only read public feeds. You'll need to find a public alternative.",
+        action: "IceSignal can only read public feeds. You'll need to find a public alternative.",
         severity: "blocking",
         colorScheme: "orange",
         badgeText: `HTTP ${statusCode}`,
@@ -139,9 +139,9 @@ export function getHttpStatusMessage(statusCode: number): FeedErrorInfo {
     case 403:
       return {
         title: "Access Blocked by Publisher",
-        explanation: "The feed's server is refusing access to MonitoRSS.",
+        explanation: "The feed's server is refusing access to IceSignal.",
         action:
-          "Try contacting the publisher to see if they may unblock MonitoRSS, or finding an alternative source.",
+          "Try contacting the publisher to see if they may unblock IceSignal, or finding an alternative source.",
         severity: "blocking",
         colorScheme: "orange",
         badgeText: `HTTP ${statusCode}`,
@@ -301,7 +301,7 @@ export function getGenericErrorMessage(feedState: string, errorType?: string): F
         return {
           title: "Failed to Fetch Feed",
           explanation:
-            "MonitoRSS couldn't fetch this feed. This may be temporary or indicate a problem with the feed URL.",
+            "IceSignal couldn't fetch this feed. This may be temporary or indicate a problem with the feed URL.",
           action: "Check if the feed URL works in your browser. Try refreshing in a few minutes.",
           severity: "temporary",
           colorScheme: "gray",
@@ -340,7 +340,7 @@ export function getGenericErrorMessage(feedState: string, errorType?: string): F
         return {
           title: "Failed to Parse Feed",
           explanation:
-            "MonitoRSS couldn't parse this feed. The feed may have invalid XML or formatting issues.",
+            "IceSignal couldn't parse this feed. The feed may have invalid XML or formatting issues.",
           action: "Check if the feed URL returns valid XML in your browser.",
           severity: "temporary",
           colorScheme: "gray",

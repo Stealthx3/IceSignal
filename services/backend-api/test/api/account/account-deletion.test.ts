@@ -219,7 +219,7 @@ describe("Account deletion API", () => {
     assert.strictEqual(sent[0]!.to, user.verifiedEmail);
     assert.strictEqual(
       sent[0]!.subject,
-      "Confirm your MonitoRSS account deletion",
+      "Confirm your IceSignal account deletion",
     );
     assert.ok(sent[0]!.html.includes("Confirm account deletion"));
     assert.ok(

@@ -207,7 +207,7 @@ describe("NotificationsService", { concurrency: true }, () => {
       const ctx = harness.createContext({
         config: {
           BACKEND_API_SMTP_FROM: undefined,
-          BACKEND_API_SMTP_FROM_DOMAIN: "test.com",
+          BACKEND_API_SMTP_FROM_DOMAIN: "example.com",
         },
       });
 
@@ -219,7 +219,7 @@ describe("NotificationsService", { concurrency: true }, () => {
         ?.arguments[0] as { from: string };
       assert.strictEqual(
         sendMailCall.from,
-        '"MonitoRSS Alerts" <alerts@test.com>',
+        '"IceSignal Alerts" <alerts@example.com>',
       );
     });
 

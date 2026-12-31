@@ -43,7 +43,7 @@ describe("RedditConnectionSetting", () => {
   });
 
   it("shows a Disconnected state (not Connected) when the reddit account is REVOKED", () => {
-    // The user can revoke MonitoRSS's access from Reddit's side; the settings page must reflect
+    // The user can revoke IceSignal's access from Reddit's side; the settings page must reflect
     // that the connection is no longer usable rather than showing a green "Connected" badge.
     mockExternalAccounts = [{ type: "reddit", status: "REVOKED" }];
     renderSetting();

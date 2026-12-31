@@ -326,7 +326,7 @@ test.describe("Paddle workspace conversion", () => {
 
     // Return to the workspace feed list (UI navigation) before switching scope,
     // so the personal-scope assertions below run from a known place.
-    await page.getByRole("link", { name: "MonitoRSS Home" }).click();
+    await page.getByRole("link", { name: "IceSignal Home" }).click();
     await expect(page).toHaveURL(new RegExp(`/workspaces/${workspaceSlug}/feeds$`), {
       timeout: 15000,
     });
@@ -457,7 +457,7 @@ test.describe("Paddle workspace conversion", () => {
     //     page.goto, so the SPA's React Query cache stays alive: a full reload
     //     would refetch from scratch and mask a missing post-conversion cache
     //     invalidation. The moved feed must appear without a hard refresh.
-    await page.getByRole("link", { name: "MonitoRSS Home" }).click();
+    await page.getByRole("link", { name: "IceSignal Home" }).click();
     await expect(page).toHaveURL(new RegExp(`/workspaces/${workspaceSlug}/feeds$`), {
       timeout: 15000,
     });

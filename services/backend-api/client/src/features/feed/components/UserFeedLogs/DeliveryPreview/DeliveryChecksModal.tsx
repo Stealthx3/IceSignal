@@ -763,7 +763,7 @@ const LearningPhaseContent = ({ refreshRateSeconds }: LearningPhaseContentProps)
         Learning Phase Active
       </Text>
       <Text color="fg" maxW="md" mx="auto">
-        This feed is in its learning phase. MonitoRSS is identifying existing articles so it only
+        This feed is in its learning phase. IceSignal is identifying existing articles so it only
         delivers new ones.
       </Text>
       <Box
@@ -806,7 +806,7 @@ const FeedUnchangedContent = () => (
       Feed Content Unchanged
     </Text>
     <Text color="fg" maxW="md" mx="auto">
-      The feed content has not changed since it was last checked. MonitoRSS skips processing when
+      The feed content has not changed since it was last checked. IceSignal skips processing when
       the feed is identical to avoid unnecessary work.
     </Text>
     <Text color="fg.muted" mt={4} fontSize="sm">
@@ -837,7 +837,7 @@ const FeedErrorContent = ({ outcomeReason }: FeedErrorContentProps) => (
       Feed Error
     </Text>
     <Text color="fg" maxW="md" mx="auto">
-      MonitoRSS could not fetch or process this feed. Article-level checks were not performed.
+      IceSignal could not fetch or process this feed. Article-level checks were not performed.
     </Text>
     {outcomeReason && (
       <Box

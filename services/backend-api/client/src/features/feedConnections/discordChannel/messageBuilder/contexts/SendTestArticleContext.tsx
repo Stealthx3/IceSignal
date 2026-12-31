@@ -218,7 +218,7 @@ export const SendTestArticleProvider = ({ children }: PropsWithChildren<{}>) => 
                 </Heading>
                 <Text>
                   Details returned while sending the test message. This may include errors reported
-                  by Discord or by MonitoRSS.
+                  by Discord or by IceSignal.
                 </Text>
                 <pre
                   style={{

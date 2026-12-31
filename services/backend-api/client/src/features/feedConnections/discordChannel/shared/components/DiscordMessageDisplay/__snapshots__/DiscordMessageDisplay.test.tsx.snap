@@ -23,10 +23,10 @@ exports[`DiscordMessageDisplay > Snapshot Tests > matches snapshot for MediaGall
           dir="ltr"
           id="avatar:_r_s_:fallback"
         >
-          M
+          I
         </span>
         <img
-          alt="MonitoRSS"
+          alt="IceSignal"
           class="chakra-avatar__image css-1odw0y2"
           data-categories="essential"
           data-part="image"
@@ -49,7 +49,7 @@ exports[`DiscordMessageDisplay > Snapshot Tests > matches snapshot for MediaGall
           <p
             class="css-fkgboc"
           >
-            MonitoRSS
+            IceSignal
           </p>
           <div
             class="css-ikklon"
@@ -137,10 +137,10 @@ exports[`DiscordMessageDisplay > Snapshot Tests > matches snapshot for V2 messag
           dir="ltr"
           id="avatar:_r_p_:fallback"
         >
-          M
+          I
         </span>
         <img
-          alt="MonitoRSS"
+          alt="IceSignal"
           class="chakra-avatar__image css-1odw0y2"
           data-categories="essential"
           data-part="image"
@@ -163,7 +163,7 @@ exports[`DiscordMessageDisplay > Snapshot Tests > matches snapshot for V2 messag
           <p
             class="css-fkgboc"
           >
-            MonitoRSS
+            IceSignal
           </p>
           <div
             class="css-ikklon"
@@ -311,10 +311,10 @@ exports[`DiscordMessageDisplay > Snapshot Tests > matches snapshot for empty sta
           dir="ltr"
           id="avatar:_r_q_:fallback"
         >
-          M
+          I
         </span>
         <img
-          alt="MonitoRSS"
+          alt="IceSignal"
           class="chakra-avatar__image css-1odw0y2"
           data-categories="essential"
           data-part="image"
@@ -337,7 +337,7 @@ exports[`DiscordMessageDisplay > Snapshot Tests > matches snapshot for empty sta
           <p
             class="css-fkgboc"
           >
-            MonitoRSS
+            IceSignal
           </p>
           <div
             class="css-ikklon"
@@ -384,10 +384,10 @@ exports[`DiscordMessageDisplay > Snapshot Tests > matches snapshot for loading s
           dir="ltr"
           id="avatar:_r_r_:fallback"
         >
-          M
+          I
         </span>
         <img
-          alt="MonitoRSS"
+          alt="IceSignal"
           class="chakra-avatar__image css-1odw0y2"
           data-categories="essential"
           data-part="image"
@@ -410,7 +410,7 @@ exports[`DiscordMessageDisplay > Snapshot Tests > matches snapshot for loading s
           <p
             class="css-fkgboc"
           >
-            MonitoRSS
+            IceSignal
           </p>
           <div
             class="css-ikklon"

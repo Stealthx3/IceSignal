@@ -228,7 +228,7 @@ export const RequestHistory = () => {
         )}
         {data?.result.feedHostGlobalRateLimit && (
           <Alert rounded="l3">
-            To stay in compliance with rate limits, MonitoRSS is forced to globally limit the number
+            To stay in compliance with rate limits, IceSignal is forced to globally limit the number
             of requests made to this feed&apos;s host to have a maximum of{" "}
             {data.result.feedHostGlobalRateLimit.requestLimit} request(s) per{" "}
             {data.result.feedHostGlobalRateLimit.intervalSec} seconds.

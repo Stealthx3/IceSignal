@@ -182,7 +182,7 @@ async function registerCommands(client: Client, config: AppConfig) {
 
     await client.api.applicationCommands.createGlobalCommand(botClientId, {
       name: "help",
-      description: "Show information on how to use MonitoRSS.",
+      description: "Show information on how to use IceSignal.",
       type: ApplicationCommandType.ChatInput,
     });
 

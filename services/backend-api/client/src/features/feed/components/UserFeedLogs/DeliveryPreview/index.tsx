@@ -59,7 +59,7 @@ export const getPatternAlert = (
 
     return {
       type: "info",
-      message: `This feed is in its learning phase. MonitoRSS is identifying existing articles so it only delivers new ones. This typically completes within ${formattedTime}.${nextCheckSuffix}`,
+      message: `This feed is in its learning phase. IceSignal is identifying existing articles so it only delivers new ones. This typically completes within ${formattedTime}.${nextCheckSuffix}`,
     };
   }
 
@@ -75,7 +75,7 @@ export const getPatternAlert = (
     return {
       type: "info",
       message:
-        "All articles in this feed have already been processed. MonitoRSS only delivers articles the first time they appear. New articles will be sent automatically when they're published to your feed.",
+        "All articles in this feed have already been processed. IceSignal only delivers articles the first time they appear. New articles will be sent automatically when they're published to your feed.",
     };
   }
 
@@ -84,7 +84,7 @@ export const getPatternAlert = (
     return {
       type: "info",
       message:
-        "The feed's content hasn't changed since it was last checked. MonitoRSS skips unchanged feeds to save resources. Articles will be delivered automatically when new content is detected.",
+        "The feed's content hasn't changed since it was last checked. IceSignal skips unchanged feeds to save resources. Articles will be delivered automatically when new content is detected.",
     };
   }
 

@@ -1,6 +1,6 @@
 # E2E Testing with Playwright
 
-This directory contains end-to-end tests for the MonitoRSS system using Playwright. Tests run against a mock Discord API server, so no real Discord authentication is needed.
+This directory contains end-to-end tests for the IceSignal system using Playwright. Tests run against a mock Discord API server, so no real Discord authentication is needed.
 
 ## Prerequisites
 

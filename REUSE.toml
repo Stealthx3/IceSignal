@@ -32,6 +32,7 @@ path = [
   "docker/app/**",
   "docs/LAB.md",
   "docs/adr/013-source-adapter-contract.md",
+  "docs/branding.md",
   "docs/decisions/**",
   "docs/development-plan.md",
   "docs/fork-audit/**",
@@ -78,15 +79,13 @@ precedence = "closest"
 SPDX-FileCopyrightText = "2018-present Artem Zakharchenko"
 SPDX-License-Identifier = "MIT"
 
-# 5. Upstream MonitoRSS's logo and favicons, unchanged. They're licensed like
-#    the rest of the upstream code, but as branding they may also be trademarks of
-#    their owners. The brand rename replaces them.
+# 5. The IceSignal mark, copied unchanged from the IceSuite brand kit
+#    (brand/web of the IceRSS kit, which is still to be renamed). IceSuite
+#    brand art is CC BY-SA 4.0 in every repo (the owner's decision, brand
+#    system S-032). Upstream's logo and favicons were removed with the
+#    brand rename.
 [[annotations]]
-path = [
-  "services/backend-api/client/src/logo.svg",
-  "services/backend-api/client/src/favicon.svg",
-  "services/backend-api/client/src/images/favicon.ico",
-]
-precedence = "closest"
-SPDX-FileCopyrightText = "2017-2026 MonitoRSS contributors"
-SPDX-License-Identifier = "MIT AND AGPL-3.0-or-later"
+path = "services/backend-api/client/public/brand/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 IceSuite"
+SPDX-License-Identifier = "CC-BY-SA-4.0"

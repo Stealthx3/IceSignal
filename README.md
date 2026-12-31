@@ -44,7 +44,7 @@ Docker is required to easily coordinate and run multiple services at once.
 5. Create a copy of `.env.example` and name it `.env`
 6. Replace all relevant values in the `.env` file with your own values
    1. If you have your own MongoDB instance, set `BACKEND_API_MONGODB_URI` to your MongoDB URI
-   2. Add your email at the end of `FEED_REQUESTS_FEED_REQUEST_DEFAULT_USER_AGENT` for feed hosts to be able to contact you if you violate their usage policies. For example, `MonitoRSS [Self-Hosted]/1.0 youremail@email.com`.
+   2. Add your email at the end of `FEED_REQUESTS_FEED_REQUEST_DEFAULT_USER_AGENT` for feed hosts to be able to contact you if you violate their usage policies. For example, `IceSignal [Self-Hosted]/1.0 you@example.com`.
    3. Replace all instances of "BOT_TOKEN_HERE" with your Discord bot application token
    4. Replace all instances of "BOT_CLIENT_ID_HERE" with your Discord bot application ID
    5. Replace all instances of "BOT_CLIENT_SECRET_HERE" with your Discord bot application secret
@@ -154,4 +154,4 @@ node dist/scripts/migrate-all-legacy-feeds.js --user YOUR_DISCORD_USER_ID --guil
 
 ## Licence
 
-IceSignal is a fork of [MonitoRSS](https://github.com/synzen/MonitoRSS). It was forked on 27 December 2026 from upstream commit `b373a89`, and keeps MonitoRSS's history. IceSignal is licensed under the [GNU Affero General Public License v3.0 or later](LICENSE), copyright (c) 2026 IceSignal contributors. The code it inherited from MonitoRSS (copyright 2017–2026 MonitoRSS contributors) was released under the MIT License, and upstream's notice is kept in [`LICENSES/MIT.txt`](LICENSES/MIT.txt). The shared packages in `packages/` stay MIT. [`REUSE.toml`](REUSE.toml) records the licence of every file, and [`NOTICE`](NOTICE) has the details. Thanks to the MonitoRSS contributors.
+IceSignal is a fork of [MonitoRSS](https://github.com/synzen/MonitoRSS). It was forked on 27 December 2026 from upstream commit `b373a89`, and keeps MonitoRSS's history. IceSignal is licensed under the [GNU Affero General Public License v3.0 or later](LICENSE), copyright (c) 2026 IceSignal contributors. The code it inherited from MonitoRSS (copyright 2017–2026 MonitoRSS contributors) was released under the MIT License, and upstream's notice is kept in [`LICENSES/MIT.txt`](LICENSES/MIT.txt). The shared packages in `packages/` stay MIT. The IceSignal mark is IceSuite brand art under [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt) (credit: IceSuite). [`REUSE.toml`](REUSE.toml) records the licence of every file, and [`NOTICE`](NOTICE) has the details. Thanks to the MonitoRSS contributors.

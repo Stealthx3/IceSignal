@@ -124,7 +124,7 @@ export class NotificationsService {
 
     try {
       await this.deps.smtpTransport?.sendMail({
-        from: this.formatFrom("MonitoRSS Alerts", "alerts"),
+        from: this.formatFrom("IceSignal Alerts", "alerts"),
         to: emails,
         subject: `Feed has been disabled: ${feed.title}`,
         html: this.renderEmail(disabledFeedTemplate, templateData),
@@ -188,7 +188,7 @@ export class NotificationsService {
 
     try {
       await this.deps.smtpTransport?.sendMail({
-        from: this.formatFrom("MonitoRSS Alerts", "alerts"),
+        from: this.formatFrom("IceSignal Alerts", "alerts"),
         to: emails,
         subject: `Feed connection has been disabled: ${connection.name} (feed: ${feed.title})`,
         html: this.renderEmail(disabledFeedTemplate, templateData),
@@ -276,7 +276,7 @@ export class NotificationsService {
 
     try {
       await this.deps.smtpTransport?.sendMail({
-        from: this.formatFrom("MonitoRSS Alerts", "alerts"),
+        from: this.formatFrom("IceSignal Alerts", "alerts"),
         to: emails,
         subject: `Feeds have been disabled in workspace "${workspace.name}": feed limit exceeded`,
         html: this.renderEmail(workspaceFeedsDisabledDigestTemplate, templateData),

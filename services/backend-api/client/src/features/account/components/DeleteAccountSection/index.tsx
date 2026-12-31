@@ -84,7 +84,7 @@ export const DeleteAccountSection = () => {
   return (
     <SettingsSection
       title="Delete Account"
-      description="Permanently erase your account and its data from MonitoRSS. This cannot be undone."
+      description="Permanently erase your account and its data from IceSignal. This cannot be undone."
     >
       <Box>
         <DestructiveActionButton size="sm" onClick={() => setIsOpen(true)}>
@@ -398,7 +398,7 @@ const DeleteAccountDialog = ({
       <Stack gap={4}>
         <Text>Your account and its data have been deleted.</Text>
         <Text fontSize="sm" color="fg.muted">
-          Thank you for using MonitoRSS. You will be signed out when you leave this page.
+          Thank you for using IceSignal. You will be signed out when you leave this page.
         </Text>
       </Stack>
     );

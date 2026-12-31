@@ -555,9 +555,9 @@ export class WorkspacesService {
     const inviteUrl = `${this.deps.config.BACKEND_API_LOGIN_REDIRECT_URI}/invites/${inviteId}`;
 
     await this.deps.smtpTransport.sendMail({
-      from: createFromFormatter(this.deps.config)("MonitoRSS", "noreply"),
+      from: createFromFormatter(this.deps.config)("IceSignal", "noreply"),
       to: email,
-      subject: `You've been invited to ${workspaceName} on MonitoRSS`,
+      subject: `You've been invited to ${workspaceName} on IceSignal`,
       html: this.renderEmail(inviteTemplate, { workspaceName, inviteUrl }),
     });
   }
@@ -1042,9 +1042,9 @@ export class WorkspacesService {
       const settingsUrl = `${this.deps.config.BACKEND_API_LOGIN_REDIRECT_URI}/workspaces/${workspace.slug}/settings`;
 
       await this.deps.smtpTransport.sendMail({
-        from: createFromFormatter(this.deps.config)("MonitoRSS", "noreply"),
+        from: createFromFormatter(this.deps.config)("IceSignal", "noreply"),
         to: newOwnerEmail,
-        subject: `You are now the owner of ${workspace.name} on MonitoRSS`,
+        subject: `You are now the owner of ${workspace.name} on IceSignal`,
         html: this.renderEmail(ownershipTransferredTemplate, {
           workspaceName: workspace.name,
           settingsUrl,
@@ -1260,7 +1260,7 @@ export class WorkspacesService {
         emails.map((email) =>
           this.deps.smtpTransport!.sendMail({
             from: createFromFormatter(this.deps.config)(
-              "MonitoRSS",
+              "IceSignal",
               "noreply",
             ),
             to: email,

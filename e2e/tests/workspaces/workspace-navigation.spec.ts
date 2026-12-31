@@ -149,7 +149,7 @@ test.describe("Workspace navigation", () => {
     await expect(page.getByRole("heading", { name: workspaceName, exact: true })).toBeVisible();
 
     // The logo is scope-relative: "home" inside a workspace is the workspace's feeds.
-    await page.getByRole("link", { name: "MonitoRSS Home" }).click();
+    await page.getByRole("link", { name: "IceSignal Home" }).click();
     await expect(page).toHaveURL(new RegExp(`/workspaces/${slug}/feeds$`));
 
     // Settings is one visible on-page click — no switcher menu required.
