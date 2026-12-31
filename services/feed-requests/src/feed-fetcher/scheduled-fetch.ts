@@ -167,6 +167,8 @@ export interface ScheduledFetchPolicies {
   }): Promise<{
     skip: boolean;
     expired: boolean;
+    /** Expired, and the last answer was over the size limit. */
+    tooLarge?: boolean;
     nextRetryDate: Date | null;
     elapsedMs: number;
   }>;
@@ -245,6 +247,7 @@ export function createScheduledFetchPolicies({
   }): Promise<{
     skip: boolean;
     expired: boolean;
+    tooLarge?: boolean;
     nextRetryDate: Date | null;
     elapsedMs: number;
   }> {
@@ -283,7 +286,13 @@ export function createScheduledFetchPolicies({
       latestAttempt?.responseHeaders?.[PROVIDER_RATE_LIMITED_HEADER] === '1';
 
     if (elapsedMs >= backoffConfig.expiryMs && !providerRateLimited) {
-      return { skip: true, expired: true, nextRetryDate: null, elapsedMs };
+      return {
+        skip: true,
+        expired: true,
+        tooLarge: latestAttempt?.status === RequestStatus.REFUSED_LARGE_FEED,
+        nextRetryDate: null,
+        elapsedMs,
+      };
     }
 
     const intervalMs = calculateBackoffIntervalMs({
@@ -377,7 +386,7 @@ export function createScheduledFetchProcessor({
     const rateSeconds = data.rateSeconds;
     const lookupKey = data.lookupKey;
 
-    const { skip, expired, nextRetryDate, elapsedMs } =
+    const { skip, expired, tooLarge, nextRetryDate, elapsedMs } =
       await policies.getBackoffDecision({
         lookupKey,
         url,
@@ -389,13 +398,20 @@ export function createScheduledFetchProcessor({
       // The retry backoff gave up (ADR-011): 14 days of continuous failure.
       // Emissions past expiry repeat per tick; the consumer dedupes via its
       // not-yet-disabled feed lookup.
-      onEvent({
-        kind: 'url-failed',
-        data: {
-          lookupKey,
-          url,
-        },
-      });
+      // A feed that is still too large gets its own reason, so that the panel
+      // can name the setting that changes it.
+      onEvent(
+        tooLarge
+          ? {
+              kind: 'url-rejected',
+              data: {
+                url,
+                status: RequestStatus.REFUSED_LARGE_FEED,
+                lookupKey,
+              },
+            }
+          : { kind: 'url-failed', data: { lookupKey, url } },
+      );
     }
 
     if (skip) {
@@ -467,16 +483,7 @@ export function createScheduledFetchProcessor({
       },
     });
 
-    if (request.status === RequestStatus.REFUSED_LARGE_FEED) {
-      onEvent({
-        kind: 'url-rejected',
-        data: {
-          url,
-          status: RequestStatus.REFUSED_LARGE_FEED,
-          lookupKey,
-        },
-      });
-    } else if (request.status !== RequestStatus.OK) {
+    if (request.status !== RequestStatus.OK) {
       // nextRetryDate is observability only (ADR-011): the real schedule is
       // derived from the request rows on the next tick.
       const nextRetryDate = new Date(

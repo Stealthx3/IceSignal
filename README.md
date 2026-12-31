@@ -104,11 +104,11 @@ These settings accept comma-separated CIDR ranges. If your network uses public I
 
 #### Limit the Size and Time of Requests
 
-- `FEED_REQUESTS_MAX_FEED_SIZE_MB` (default `10`): a larger feed is turned off, and the control panel says why. After you raise the limit, re-enable the feed there.
+- `FEED_REQUESTS_MAX_FEED_SIZE_MB` (default `10`): a larger feed counts as a failing request, and the control panel names this setting from the first time on. Only a feed that stays too large for 14 days is turned off, like any other failing feed. Its owner can then re-enable it in the control panel.
 - `FEED_REQUESTS_MAX_ARTICLE_PAGE_SIZE_MB` (default `5`): for pages that articles link to, which external properties read. The article is sent without the properties of a larger page.
 - `FEED_REQUESTS_REQUEST_TIMEOUT_MS` (default `15000`): the total time for one request, the download included.
 
-Both sizes count what is downloaded and what it unpacks to. The `feed-requests` service logs a warning for each refused feed or page, and for each article page it skips because a site's own request limit is reached.
+Both sizes count what is downloaded and what it unpacks to. The `feed-requests` service logs a warning for each refused feed or page, and for each article page it skips because a site's request limit is reached. Feeds and article pages share that limit, but today only two sites have one: `data.sec.gov` and `nasdaq.com`. Requests to every other site aren't limited per site.
 
 #### Customize Site Domain
 

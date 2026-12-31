@@ -1,4 +1,4 @@
-import { Alert, Box, Button, Flex, HStack, Stack } from "@chakra-ui/react";
+import { Alert, Box, Button, Flex, HStack, Stack, Text } from "@chakra-ui/react";
 import dayjs from "dayjs";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
@@ -85,6 +85,9 @@ export const UserFeedHealthAlert = () => {
           <Alert.Title>Requests are currently failing</Alert.Title>
           <Alert.Description display="block">
             <Flex flexDirection="column" gap={4}>
+              {latestRequest.status === UserFeedRequestStatus.REFUSED_LARGE_FEED && (
+                <Text fontWeight="semibold">{t("common.apiErrors.feedTooLarge")}</Text>
+              )}
               We&apos;ve been unable to successfully fetch this feed. Attempts will continue
               automatically. The next earliest automatic attempt will be on{" "}
               {(nextRetryAt || fallbackNextRetryTimestamp).format("DD MMM YYYY, HH:mm:ss")}. You may

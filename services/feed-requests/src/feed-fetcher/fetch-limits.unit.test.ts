@@ -1,7 +1,11 @@
 import { describe, it, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { createServer, type ServerResponse } from 'node:http';
+import {
+  createServer,
+  type IncomingMessage,
+  type ServerResponse,
+} from 'node:http';
 import { gzipSync } from 'node:zlib';
 import { createFeedFetcherService } from './feed-fetcher';
 import { createFetchFeedFlow } from './fetch-feed';
@@ -31,15 +35,15 @@ const service = createFeedFetcherService({
 
 async function serve(
   t: TestContext,
-  respond: (response: ServerResponse) => void,
+  respond: (response: ServerResponse, request: IncomingMessage) => void,
 ) {
   let onClosed: () => void;
   const closed = new Promise<void>((resolve) => {
     onClosed = resolve;
   });
-  const server = createServer((_request, response) => {
+  const server = createServer((request, response) => {
     response.on('close', () => onClosed());
-    respond(response);
+    respond(response, request);
   });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -123,6 +127,67 @@ describe('fetch limits', { timeout: 30_000 }, () => {
       await closed;
     });
   }
+
+  it('follows a redirect without reading its endless body', async (t) => {
+    let redirectClosed: Promise<unknown> | undefined;
+    const { url } = await serve(t, (response, request) => {
+      if (request.url === '/feed') {
+        response.end('feed');
+
+        return;
+      }
+
+      redirectClosed = once(response, 'close');
+      response.writeHead(302, { location: '/feed' });
+      endless(response);
+    });
+    const { request, responseText } = await fetchAs(url, 'feed');
+
+    assert.equal(request.status, RequestStatus.OK);
+    assert.equal(responseText, 'feed');
+    await redirectClosed;
+  });
+
+  it('refuses a large body behind a redirect', async (t) => {
+    const { url } = await serve(t, (response, request) => {
+      if (request.url === '/feed') {
+        endless(response);
+      } else {
+        response.writeHead(302, { location: '/feed' }).end();
+      }
+    });
+    const { request } = await fetchAs(url, 'feed');
+
+    assert.equal(request.status, RequestStatus.REFUSED_LARGE_FEED);
+  });
+
+  it('counts the time of all redirects together', async (t) => {
+    // Each answer alone is well within the limit; together they are not.
+    let requests = 0;
+    const { url } = await serve(t, (response) => {
+      requests++;
+      setTimeout(
+        () => response.writeHead(302, { location: `/${requests}` }).end(),
+        TIMEOUT_MS * 0.4,
+      );
+    });
+    const { request } = await fetchAs(url, 'feed');
+
+    assert.equal(request.status, RequestStatus.FETCH_TIMEOUT);
+    assert.ok(requests >= 2 && requests <= 3, `${requests} requests`);
+  });
+
+  it('ends a slow redirect body when the total time is up', async (t) => {
+    const { url, closed } = await serve(t, (response) => {
+      response.writeHead(302, { location: '/feed' });
+      const timer = setInterval(() => response.write('a'), 20);
+      response.on('close', () => clearInterval(timer));
+    });
+    const { request } = await fetchAs(url, 'feed');
+
+    assert.equal(request.status, RequestStatus.FETCH_TIMEOUT);
+    await closed;
+  });
 
   it('keeps the status of an error page that is too large', async (t) => {
     const { url, closed } = await serve(t, (response) => {
