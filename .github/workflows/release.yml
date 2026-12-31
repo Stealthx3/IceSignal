@@ -48,9 +48,15 @@ jobs:
             context: .
             target: prod
             file: services/discord-rest-listener/Dockerfile
+          # The all-in-one app image, published without a suffix as
+          # ghcr.io/stealthx3/icesignal (docker/app/compose.yml).
+          - name: app
+            context: .
+            target: prod
+            file: docker/app/Dockerfile
     uses: ./.github/workflows/multi-platform-image.yml
     with:
-      image: ghcr.io/${{ github.repository }}-${{ matrix.name }}
+      image: ghcr.io/${{ github.repository }}${{ matrix.name != 'app' && format('-{0}', matrix.name) || '' }}
       scope: ${{ matrix.name }}
       context: ${{ matrix.context }}
       file: ${{ matrix.file }}
@@ -110,7 +116,18 @@ jobs:
           fi
           printf '\n' >> release-assets/example.env
           cat examples/otel.env >> release-assets/example.env
-          assets=(release-assets/docker-compose.yml release-assets/example.env)
+          # The all-in-one app image's Compose file and env file, the same way.
+          # shellcheck disable=SC2016
+          sed -E 's/\$\{ICESIGNAL_VERSION:\?[^}]*\}/${ICESIGNAL_VERSION:-'"$VERSION"'}/g' \
+            docker/app/compose.yml > release-assets/app-compose.yml
+          sed "s/^ICESIGNAL_VERSION=.*/ICESIGNAL_VERSION=$VERSION/" docker/app/example.env > release-assets/app-example.env
+          if grep -q 'ICESIGNAL_VERSION:?' release-assets/app-compose.yml \
+            || ! grep -qx "ICESIGNAL_VERSION=$VERSION" release-assets/app-example.env; then
+            echo "Could not write $VERSION into the app examples" >&2
+            exit 1
+          fi
+          assets=(release-assets/docker-compose.yml release-assets/example.env
+            release-assets/app-compose.yml release-assets/app-example.env)
           gh release create "$GITHUB_REF_NAME" \
             "${assets[@]}" \
             --generate-notes \

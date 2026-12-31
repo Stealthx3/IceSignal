@@ -72,6 +72,8 @@ jobs:
           file: ${{ inputs.file }}
           target: ${{ inputs.target }}
           labels: ${{ steps.meta.outputs.labels }}
+          # The app image writes this into its user-agent string; other images ignore it.
+          build-args: ICESIGNAL_VERSION=${{ steps.meta.outputs.version }}
           outputs: ${{ inputs.push && format('type=image,name={0},push-by-digest=true,name-canonical=true,push=true', steps.image.outputs.name) || 'type=cacheonly' }}
           cache-from: type=gha,scope=${{ inputs.scope }}-${{ matrix.arch }}
           cache-to: ${{ inputs.push && format('type=gha,scope={0}-{1},mode=max,ignore-error=true', inputs.scope, matrix.arch) || '' }}

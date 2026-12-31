@@ -24,11 +24,13 @@ SPDX-License-Identifier = "MIT AND AGPL-3.0-or-later"
 #    New code files also carry their own SPDX header.
 [[annotations]]
 path = [
+  ".github/workflows/app-image.yml",
   ".github/workflows/reuse.yml",
   ".icesuite.json",
   ".npmrc",
   "NOTICE",
   "lab.env",
+  "docker/app/**",
   "docs/LAB.md",
   "docs/decisions/**",
   "docs/development-plan.md",
