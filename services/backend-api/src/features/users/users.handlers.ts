@@ -41,6 +41,8 @@ export async function getMeHandler(
         workspaces: !!user.featureFlags?.workspaces,
         redditAccounts:
           request.container.config.BACKEND_API_ENABLE_REDDIT_ACCOUNTS,
+        emailVerification:
+          request.container.emailVerificationService.canSendCodes(),
       },
       supporterFeatures,
       externalAccounts,
@@ -89,6 +91,8 @@ export async function updateMeHandler(
         workspaces: !!user.featureFlags?.workspaces,
         redditAccounts:
           request.container.config.BACKEND_API_ENABLE_REDDIT_ACCOUNTS,
+        emailVerification:
+          request.container.emailVerificationService.canSendCodes(),
       },
       supporterFeatures,
       externalAccounts,

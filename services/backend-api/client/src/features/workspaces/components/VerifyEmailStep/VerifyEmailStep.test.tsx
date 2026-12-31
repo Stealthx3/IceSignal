@@ -14,6 +14,13 @@ const h = vi.hoisted(() => ({
   // is now owned by the component and captured from the thrown rejection, so the
   // send mock drives failures by rejecting rather than via a hook `error` field.
   confirmError: null as { message: string; errorCode?: string } | null,
+  emailVerification: undefined as boolean | undefined,
+}));
+
+vi.mock("@/features/discordUser", () => ({
+  useUserMe: () => ({
+    data: { result: { capabilities: { emailVerification: h.emailVerification } } },
+  }),
 }));
 
 vi.mock("../../hooks", () => ({
@@ -87,12 +94,24 @@ const reachCodeSentView = async (email = "user@example.com") => {
 describe("VerifyEmailStep", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    h.emailVerification = undefined;
     vi.useFakeTimers();
     h.confirmError = null;
   });
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it("says that email isn't set up instead of asking for an address", () => {
+    h.emailVerification = false;
+
+    renderStepWithFooter({ defaultEmail: "user@example.com" });
+
+    expect(screen.getByText("Email isn't set up yet")).toBeInTheDocument();
+    expect(screen.getByText(/under "Enable Email Notifications"/)).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
   it("resends the code once the cooldown elapses, without requiring the verification field", async () => {
