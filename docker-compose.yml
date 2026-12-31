@@ -75,6 +75,9 @@ services:
     extends:
       file: ./docker-compose.base.yml
       service: user-feeds-next-service
+    depends_on:
+      user-feeds-postgres-migration:
+        condition: service_completed_successfully
     image: ghcr.io/stealthx3/icesignal-user-feeds:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
     env_file: *env-files
     environment:

@@ -15,7 +15,7 @@ services:
       - "127.0.0.1:8333:8333"
     command: server -s3
     healthcheck:
-      test: curl --fail http://localhost:8333 || text 1
+      test: curl --fail http://localhost:8333 || exit 1
       interval: 5s
       timeout: 10s
       retries: 20
@@ -82,6 +82,9 @@ services:
     extends:
       file: docker-compose.base.yml
       service: feed-requests-service
+    # Reads the queue only, so it has no health endpoint to answer.
+    healthcheck:
+      disable: true
     volumes:
       - ./services/feed-requests:/usr/src/app/services/feed-requests
       - /usr/src/app/services/feed-requests/node_modules/
@@ -158,6 +161,12 @@ services:
     extends:
       file: docker-compose.base.yml
       service: user-feeds-next-service
+    depends_on:
+      user-feeds-postgres-migration:
+        condition: service_completed_successfully
+    # Reads the queue only, so it has no health endpoint to answer.
+    healthcheck:
+      disable: true
     build:
       context: .
       dockerfile: services/user-feeds-next/Dockerfile.dev
@@ -180,6 +189,9 @@ services:
     extends:
       file: docker-compose.base.yml
       service: user-feeds-next-service
+    depends_on:
+      user-feeds-postgres-migration:
+        condition: service_completed_successfully
     build:
       context: .
       dockerfile: services/user-feeds-next/Dockerfile.dev

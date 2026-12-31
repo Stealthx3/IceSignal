@@ -12,7 +12,8 @@ services:
     image: rabbitmq:3-management-alpine
     container_name: "rabbitmq-broker"
     healthcheck:
-      test: rabbitmq-diagnostics -q ping
+      # A ping succeeds seconds before the broker accepts connections.
+      test: rabbitmq-diagnostics -q check_port_listener 5672
       interval: 5s
       timeout: 5s
       retries: 20
@@ -35,9 +36,11 @@ services:
   feed-requests-postgres-db:
     restart: always
     healthcheck:
-      test: ["CMD", "pg_isready", "-q", "-d", "postgres", "-U", "postgres"]
+      # Over TCP: while the image creates its data, a temporary server answers
+      # on the socket only.
+      test: ["CMD", "pg_isready", "-q", "-h", "127.0.0.1", "-d", "postgres", "-U", "postgres"]
       timeout: 45s
-      interval: 10s
+      interval: 5s
       retries: 10
     environment:
       - POSTGRES_USER=${POSTGRES_USER:-postgres}
@@ -93,7 +96,7 @@ services:
     command: "npm run migration:up"
     depends_on:
       feed-requests-postgres-db:
-        condition: service_started
+        condition: service_healthy
     environment:
       - FEED_REQUESTS_POSTGRES_URI=${FEED_REQUESTS_POSTGRES_URI:-postgres://postgres:postgres@feed-requests-postgres-db:5432/feedrequests}
       - FEED_REQUESTS_POSTGRES_SCHEMA=${FEED_REQUESTS_POSTGRES_SCHEMA:-feedrequests}
@@ -125,6 +128,8 @@ services:
         condition: service_started
       rabbitmq-broker:
         condition: service_healthy
+      feed-requests-postgres-migration:
+        condition: service_completed_successfully
     environment:
       - FEED_REQUESTS_POSTGRES_URI=${FEED_REQUESTS_POSTGRES_URI:-postgres://postgres:postgres@feed-requests-postgres-db:5432/feedrequests}
       - FEED_REQUESTS_POSTGRES_SCHEMA=${FEED_REQUESTS_POSTGRES_SCHEMA:-feedrequests}
@@ -228,7 +233,8 @@ services:
       dockerfile: services/user-feeds-next/Dockerfile
     command: node ./dist/src/scripts/run-migrations.js
     depends_on:
-      - feed-requests-postgres-db
+      feed-requests-postgres-db:
+        condition: service_healthy
     environment:
       - USER_FEEDS_POSTGRES_URI=${USER_FEEDS_POSTGRES_URI:-postgres://postgres:postgres@feed-requests-postgres-db:5432/userfeeds}
     networks:
@@ -242,8 +248,10 @@ services:
       target: build
     restart: on-failure:10
     depends_on:
-      - mongo
-      - rabbitmq-broker
+      mongo:
+        condition: service_started
+      rabbitmq-broker:
+        condition: service_healthy
     environment:
       - BACKEND_API_USER_FEEDS_API_HOST=${BACKEND_API_USER_FEEDS_API_HOST:-----IRRELEVANT----}
       - BACKEND_API_USER_FEEDS_API_KEY=${BACKEND_API_USER_FEEDS_API_KEY:-----IRRELEVANT----}

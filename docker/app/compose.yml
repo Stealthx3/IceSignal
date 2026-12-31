@@ -108,7 +108,7 @@ services:
     # RabbitMQ keeps its data under the node name, which comes from the hostname.
     hostname: rabbitmq
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_listener", "5672"]
       interval: 10s
       timeout: 10s
       retries: 20

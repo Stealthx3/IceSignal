@@ -155,13 +155,9 @@ production cutover is the owner's step.
 
 ## Development
 
-Development keeps one container per service (`docker-compose.dev.yml` at the
-repository root). To build this image yourself, run this from the repository
-root:
-
-```sh
-docker build -f docker/app/Dockerfile -t icesignal .
-```
+Development keeps one container per service: see
+[Development](../../README.md#development) in the main README. To build this
+image yourself, see [Building it yourself](#building-it-yourself).
 
 CI's `App image` workflow builds the image, starts the whole compose stack
 with placeholder Discord values and waits for it to turn healthy, including
