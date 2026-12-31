@@ -45,6 +45,7 @@ import {
 } from "../features/feed";
 import type { FeedActionState } from "../features/feed";
 import type { CuratedFeed } from "../features/feed/types";
+import { feedLimitCountInput } from "../features/feed/utils/feedLimitCountInput";
 import { useDeleteUserFeed } from "../features/feed/hooks/useDeleteUserFeed";
 import { ApiErrorCode } from "../utils/getStandardErrorCodeMessage";
 import ApiAdapterError from "../utils/ApiAdapterError";
@@ -116,6 +117,9 @@ const UserFeedsInner: React.FC = () => {
     limit: 1,
     offset: 0,
   });
+  const { data: limitCountResults, isPreviousData: limitCountIsStale } = useUserFeeds(
+    feedLimitCountInput(workspaceId),
+  );
   const { statusFilters, setStatusFilters } = useContext(UserFeedStatusFilterContext);
   const {
     selectedFeeds,
@@ -200,7 +204,7 @@ const UserFeedsInner: React.FC = () => {
 
   const totalFeedCount = userFeedsResults?.total;
   const { remainingFeeds, isAtLimit } = useFeedCapacity({
-    feedCount: userFeedsResultsAreStale ? undefined : totalFeedCount,
+    feedCount: limitCountIsStale ? undefined : limitCountResults?.total,
     personalMaxFeeds: discordUserMe?.maxUserFeeds,
   });
   const remainingWorkspaceFeedCapacity = remainingFeeds ?? 0;
