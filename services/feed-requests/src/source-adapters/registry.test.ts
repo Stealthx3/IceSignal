@@ -5,6 +5,7 @@ import assert from 'node:assert';
 import {
   createSourceAdapterRegistry,
   ICESIGNAL_PROVIDER,
+  redactUrl,
   type SourceAdapterDefinition,
 } from './registry';
 import { sourceAdapterRegistry } from '.';
@@ -138,5 +139,16 @@ describe('createSourceAdapterRegistry', () => {
   it('ships with no adapters yet', () => {
     assert.deepStrictEqual(sourceAdapterRegistry.kinds, []);
     assert.strictEqual(sourceAdapterRegistry.matchUrl('https://example.com/'), null);
+  });
+});
+
+describe('redactUrl', () => {
+  it('drops credentials, query and fragment', () => {
+    const withCredentials = new URL('https://feeds.example.com/news?token=abc#top');
+    withCredentials.username = 'reader';
+    withCredentials.password = 'hunter2';
+
+    assert.strictEqual(redactUrl(withCredentials.toString()), 'https://feeds.example.com/news');
+    assert.strictEqual(redactUrl('not a url'), '<unparseable URL>');
   });
 });

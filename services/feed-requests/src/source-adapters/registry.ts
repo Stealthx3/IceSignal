@@ -40,6 +40,17 @@ export interface SourceAdapterRegistry {
   kinds: string[];
 }
 
+/** A URL safe to log: no user info, query or fragment. */
+export function redactUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+
+    return `${parsed.protocol}//${parsed.host}${parsed.pathname}`;
+  } catch {
+    return '<unparseable URL>';
+  }
+}
+
 export function createSourceAdapterRegistry(
   definitions: SourceAdapterDefinition[],
 ): SourceAdapterRegistry {
@@ -51,7 +62,8 @@ export function createSourceAdapterRegistry(
   }
 
   // A match() that throws on an odd URL must not break every other feed's
-  // routing: count it as no match and log it.
+  // routing: count it as no match and log it, without the URL's credentials
+  // or query.
   const safeMatch = (
     definition: SourceAdapterDefinition,
     url: string,
@@ -60,7 +72,7 @@ export function createSourceAdapterRegistry(
       return definition.match(url);
     } catch (error) {
       logger.warn(`Source adapter "${definition.kind}" failed to match a URL`, {
-        url,
+        url: redactUrl(url),
         error: (error as Error).message,
       });
 
@@ -105,7 +117,7 @@ export function createSourceAdapterRegistry(
           } catch (error) {
             logger.warn(
               `Source adapter "${definition.kind}" failed to canonicalize a URL`,
-              { url, error: (error as Error).message },
+              { url: redactUrl(url), error: (error as Error).message },
             );
 
             return null;

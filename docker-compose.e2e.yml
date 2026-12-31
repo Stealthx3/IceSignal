@@ -154,21 +154,6 @@ services:
       # of the same platform URL past the feed's whole delivery window, so the
       # extend-hook's second post never reaches the pipeline.
       - FEED_REQUESTS_PLATFORM_RESPONSE_FRESHNESS_SECONDS=60
-      # Platform feeds fetch through the private package's provider adapters
-      # pointed at the package's own vendor doubles (scripts/vendor-mock.ts),
-      # which never authenticate — the package relaxes its credential
-      # requirement while PLATFORM_SOURCE_PROVIDER_BASE_URL is set. The
-      # package's env surface is opaque to this repo: provider credentials
-      # flow through as-is (set them in the environment for live runs),
-      # matching comes from the installed package's matcher (NPM_TOKEN build).
-      - PLATFORM_SOURCE_PROVIDER_API_KEY=${PLATFORM_SOURCE_PROVIDER_API_KEY:-}
-      - PLATFORM_SOURCE_PROVIDER_BASE_URL=http://host.docker.internal:${E2E_VENDOR_MOCK_PORT:-3007}
-      # Provider-selection env vars flow through from the environment; the
-      # package owns their names and defaults. Reddit defaults to
-      # redditofficial here so the specs exercise the production path: the
-      # official oauth API with the user's own grant (minted by the mocked
-      # Reddit connect flow), served by the vendor mock's oauth double.
-      - PLATFORM_SOURCE_REDDIT_PROVIDER=${PLATFORM_SOURCE_REDDIT_PROVIDER:-redditofficial}
     networks:
       - e2e-default
 
@@ -205,10 +190,6 @@ services:
       - FEED_REQUESTS_FEED_REQUEST_DEFAULT_USER_AGENT=MonitoRSS
       # Same as feed-requests-service.
       - FEED_REQUESTS_PLATFORM_RESPONSE_FRESHNESS_SECONDS=60
-      - PLATFORM_SOURCE_PROVIDER_BASE_URL=http://host.docker.internal:${E2E_VENDOR_MOCK_PORT:-3007}
-      - PLATFORM_SOURCE_PROVIDER_API_KEY=${PLATFORM_SOURCE_PROVIDER_API_KEY:-}
-      # Same as feed-requests-service.
-      - PLATFORM_SOURCE_REDDIT_PROVIDER=${PLATFORM_SOURCE_REDDIT_PROVIDER:-redditofficial}
     networks:
       - e2e-default
       - external-content-fixture
