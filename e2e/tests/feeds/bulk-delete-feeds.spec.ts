@@ -1,6 +1,6 @@
 import { test, expect } from "../../fixtures/test-fixtures";
 import { createFeed, deleteFeed, deleteAllUserFeeds } from "../../helpers/api";
-import { getDiscordUserIdFromPage } from "../../helpers/paddle-db";
+import { getDiscordUserIdFromPage } from "../../helpers/session";
 import {
   getUserMongoIdFromDiscordId,
   seedPersonalFeedsInDb,

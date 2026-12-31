@@ -20,7 +20,7 @@ import {
   getUserMongoIdFromDiscordId,
   setVerifiedEmailInDb,
 } from "../../helpers/workspaces-db";
-import { getDiscordUserIdFromPage } from "../../helpers/paddle-db";
+import { getDiscordUserIdFromPage } from "../../helpers/session";
 
 // The retry backoff (ADR-011) lives on the scheduled fetch path, so this spec
 // runs against real scheduler ticks (the stack's schedule emitter fires 60s

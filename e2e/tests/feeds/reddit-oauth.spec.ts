@@ -1,5 +1,5 @@
 import { test, expect } from "../../fixtures/test-fixtures";
-import { getDiscordUserIdFromPage } from "../../helpers/paddle-db";
+import { getDiscordUserIdFromPage } from "../../helpers/session";
 import { seedRevokedRedditCredentialInDb } from "../../helpers/reddit-db";
 import { connectReddit } from "../../helpers/reddit-oauth";
 

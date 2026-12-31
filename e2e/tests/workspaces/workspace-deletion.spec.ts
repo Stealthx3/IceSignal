@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "../../fixtures/test-fixtures";
-import { getDiscordUserIdFromPage } from "../../helpers/paddle-db";
+import { getDiscordUserIdFromPage } from "../../helpers/session";
 import { enableWorkspacesFeatureInDb, setVerifiedEmailInDb } from "../../helpers/workspaces-db";
 
 // Stable post-auth element present on every authenticated page regardless of how

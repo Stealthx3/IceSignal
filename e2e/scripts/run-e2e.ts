@@ -13,11 +13,6 @@ import {
 import { basename, join, resolve } from "path";
 import { pipeline } from "stream/promises";
 import {
-  createNotificationSetting,
-  deleteNotificationSetting,
-  deleteStaleEphemeralNotificationSettings,
-} from "../helpers/paddle-api";
-import {
   isPortFree,
   pruneOldRunDirs,
   runProcess as runChildProcess,
@@ -76,7 +71,6 @@ let logFollower: ChildProcess | undefined;
 let logFollowerStream: ReturnType<typeof createWriteStream> | undefined;
 let cleanupPromise: Promise<void> | undefined;
 let context: RunContext | undefined;
-let ephemeralPaddleSettingId: string | undefined;
 let interrupted = false;
 let cleanupFailed = false;
 
@@ -222,13 +216,6 @@ async function resolveInstance(): Promise<number> {
   }
 }
 
-function isBillingRun(args: string[]): boolean {
-  return args.some(
-    (arg) =>
-      arg.includes("e2e-paddle") || /(^|[\\/])billing([\\/]|$)/.test(arg),
-  );
-}
-
 function checkCommand(command: string, args: string[]): string | undefined {
   const result = runSync(command, args);
   if (result.code === 0) return undefined;
@@ -238,8 +225,7 @@ function checkCommand(command: string, args: string[]): string | undefined {
   );
 }
 
-function doctor(args: string[]): boolean {
-  const billing = isBillingRun(args);
+function doctor(): boolean {
   const checks: Array<[string, string | undefined]> = [];
   checks.push([
     "Docker daemon",
@@ -256,30 +242,7 @@ function doctor(args: string[]): boolean {
       : `browser is not installed; run: ${commandName("npx")} playwright install chromium`,
   ]);
 
-  if (billing) {
-    checks.push(["cloudflared", checkCommand("cloudflared", ["--version"])]);
-    for (const key of [
-      "BACKEND_API_PADDLE_KEY",
-      "BACKEND_API_PADDLE_URL",
-      "VITE_PADDLE_CLIENT_TOKEN",
-    ]) {
-      checks.push([
-        key,
-        process.env[key] ? undefined : `missing from e2e/.env or .env.local`,
-      ]);
-    }
-    if (
-      process.env.E2E_PADDLE_NOTIFICATION_SETTING_ID &&
-      !process.env.BACKEND_API_PADDLE_WEBHOOK_SECRET
-    ) {
-      checks.push([
-        "BACKEND_API_PADDLE_WEBHOOK_SECRET",
-        "required when E2E_PADDLE_NOTIFICATION_SETTING_ID is provided",
-      ]);
-    }
-  }
-
-  console.log(`E2E doctor (${billing ? "Paddle" : "web"} run):`);
+  console.log("E2E doctor:");
   let healthy = true;
   for (const [name, error] of checks) {
     if (error) {
@@ -485,20 +448,6 @@ async function cleanup(): Promise<void> {
   cleanupPromise = (async () => {
     if (!context) return;
 
-    if (ephemeralPaddleSettingId) {
-      console.log(
-        `Deleting ephemeral Paddle notification setting: ${ephemeralPaddleSettingId}`,
-      );
-      await deleteNotificationSetting(ephemeralPaddleSettingId).catch(
-        (error) => {
-          appendLog(
-            context!.runnerLog,
-            `Paddle setting cleanup failed: ${String(error)}\n`,
-          );
-        },
-      );
-    }
-
     console.log("Tearing down E2E Docker stack...");
     const downCode = await runProcess(
       "docker",
@@ -566,24 +515,13 @@ async function main(): Promise<number> {
   const effectiveArgs = playwrightArgs.length
     ? playwrightArgs
     : ["--project=e2e-web"];
-  if (!doctor(effectiveArgs)) return 1;
+  if (!doctor()) return 1;
   throwIfInterrupted();
   if (doctorOnly) return 0;
 
   const instance = await resolveInstance();
   throwIfInterrupted();
   context = createContext(instance);
-  const billing = isBillingRun(effectiveArgs);
-  if (!billing) {
-    for (const key of [
-      "BACKEND_API_PADDLE_KEY",
-      "BACKEND_API_PADDLE_URL",
-      "BACKEND_API_PADDLE_WEBHOOK_SECRET",
-      "VITE_PADDLE_CLIENT_TOKEN",
-    ]) {
-      context.env[key] = "";
-    }
-  }
 
   prepareLogs(context);
   rmSync(join(E2E_DIR, `test-results${context.suffix}`), {
@@ -594,24 +532,6 @@ async function main(): Promise<number> {
     recursive: true,
     force: true,
   });
-
-  if (billing && !context.env.E2E_PADDLE_NOTIFICATION_SETTING_ID) {
-    throwIfInterrupted();
-    console.log("Creating ephemeral Paddle notification setting...");
-    await deleteStaleEphemeralNotificationSettings().catch((error) => {
-      appendLog(
-        context!.runnerLog,
-        `Stale Paddle setting cleanup failed: ${String(error)}\n`,
-      );
-    });
-    throwIfInterrupted();
-    const setting = await createNotificationSetting();
-    ephemeralPaddleSettingId = setting.id;
-    context.env.E2E_PADDLE_NOTIFICATION_SETTING_ID = setting.id;
-    context.env.BACKEND_API_PADDLE_WEBHOOK_SECRET = setting.secret;
-    console.log(`Created Paddle notification setting: ${setting.id}`);
-    throwIfInterrupted();
-  }
 
   console.log(
     `Starting E2E Docker stack (instance: ${instance}, project: ${context.projectName})...`,
