@@ -4,8 +4,8 @@ services:
     image: rabbitmq:3-management-alpine
     container_name: "user-feeds-next-rabbitmq"
     ports:
-      - "5672:5672"
-      - "15672:15672"
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
     healthcheck:
       test: rabbitmq-diagnostics -q ping
       interval: 10s
