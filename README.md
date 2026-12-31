@@ -50,11 +50,25 @@ Docker is required to easily coordinate and run multiple services at once.
    6. Set `BACKEND_API_SESSION_SECRET` to the output of `openssl rand -hex 32`
    7. Set `BACKEND_API_SESSION_SALT` to the output of `openssl rand -hex 8`
    8. Add `http://localhost:8000/api/v1/discord/callback-v2` to the list of redirect URIs in your Discord application in the OAuth2 page
-7. Run `docker compose up -d`. Make sure all containers, except those with "migration" in it, are running via `docker ps`.
+7. Run `docker compose up -d` (to use your own database password, [set it first](#database-password-and-ports)). Make sure all containers, except those with "migration" in it, are running via `docker ps`.
    - If you run into issues with network timeouts, pass the parallel flag to only build 1 container at once: `docker compose --parallel 1 up -d`
    - Any containers ending in `-migration` do not need to be running
    - If any containers are failing to start, troubleshoot by getting the last few logs for the container with `docker logs <container_name or ID> --tail 100`
 8. Access the control panel via http://localhost:8000
+
+#### Database Password and Ports
+
+The Compose files don't publish the ports of MongoDB, PostgreSQL, Redis or RabbitMQ, so only the other containers can reach them. **Never publish these ports** (don't add `ports:` to those services): their default passwords are public, and MongoDB and Redis have none.
+
+To set your own PostgreSQL password on a new install, do it before the first start. Generate one with `openssl rand -hex 32`, then add these lines to `.env`, with your password in all three:
+
+```env
+POSTGRES_PASSWORD=YOUR_PASSWORD
+FEED_REQUESTS_POSTGRES_URI=postgres://postgres:YOUR_PASSWORD@feed-requests-postgres-db:5432/feedrequests
+USER_FEEDS_POSTGRES_URI=postgres://postgres:YOUR_PASSWORD@feed-requests-postgres-db:5432/userfeeds
+```
+
+PostgreSQL reads `POSTGRES_PASSWORD` only when it creates its data. On an existing install, changing these lines alone locks the services out.
 
 #### Configure Feed Network Access
 
@@ -109,7 +123,7 @@ If you run IceSignal for other people, these optional settings in `.env` add lin
 3. Copy the redirect URI you just added and set it as `BACKEND_API_REDDIT_REDIRECT_URI` in your `.env` file.
 4. Copy the Reddit application's client ID (under "web app" label) and set it as `BACKEND_API_REDDIT_CLIENT_ID` in your `.env` file.
 5. Copy the Reddit application's secret and set it as `BACKEND_API_REDDIT_CLIENT_SECRET` in your `.env` file.
-6. Generate a random 64-digit hexadecimal string and set it as `BACKEND_API_ENCRYPTION_KEY_HEX` in your `.env` file. One option is to use an online generator such as [this one](https://www.browserling.com/tools/random-hex).
+6. Set `BACKEND_API_ENCRYPTION_KEY_HEX` in your `.env` file to the output of `openssl rand -hex 32`. If you already have a key, you can keep it. Changing it makes the stored Reddit connections unreadable, so people would have to connect Reddit again.
 
 #### Updating
 
