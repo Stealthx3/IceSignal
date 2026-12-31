@@ -226,10 +226,13 @@ export const UrlValidationResult = ({
 
   if (premiumLimitReached) {
     const place = workspaceName ? ` in ${workspaceName}` : "";
-    const limitMessage =
-      premiumLimit === 0
-        ? premiumError.message
-        : `All premium feed slots${place} are in use${premiumLimit ? ` (limit: ${premiumLimit})` : ""}. Remove a premium feed to add this one.`;
+    let limitMessage = `All ${premiumLimit ? `${premiumLimit} ` : ""}places for this kind of feed${place} are in use. Remove one of those feeds to add this one.`;
+
+    if (premiumLimit === 0) {
+      limitMessage = `This kind of feed isn't available${place}. The person who runs this IceSignal can change that.`;
+    } else if (premiumLimit === 1) {
+      limitMessage = `The only place for this kind of feed${place} is in use. Remove that feed to add this one.`;
+    }
 
     return (
       <Alert.Root mt={3} status="warning" variant="subtle">
@@ -238,11 +241,13 @@ export const UrlValidationResult = ({
           <Alert.Description>
             <Stack gap={3} align="start">
               <Text>{limitMessage}</Text>
-              <Button variant="outline" size="sm" asChild>
-                <Link to={pages.userFeeds(feedScope)} onClick={onManageFeeds}>
-                  Manage feeds
-                </Link>
-              </Button>
+              {premiumLimit !== 0 && (
+                <Button variant="outline" size="sm" asChild>
+                  <Link to={pages.userFeeds(feedScope)} onClick={onManageFeeds}>
+                    Manage feeds
+                  </Link>
+                </Button>
+              )}
             </Stack>
           </Alert.Description>
         </Alert.Content>

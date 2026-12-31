@@ -158,13 +158,13 @@ describe("UrlValidationResult", () => {
       [
         {},
         "/feeds",
-        "All premium feed slots are in use (limit: 1). Remove a premium feed to add this one.",
+        "The only place for this kind of feed is in use. Remove that feed to add this one.",
         1,
       ],
       [
         workspace,
         "/workspaces/newsroom/feeds",
-        "All premium feed slots in Newsroom are in use (limit: 5). Remove a premium feed to add this one.",
+        "All 5 places for this kind of feed in Newsroom are in use. Remove one of those feeds to add this one.",
         5,
       ],
     ] as const)("links to the feed list when the current scope is full", async (scope, href, copy, limit) => {
@@ -185,6 +185,25 @@ describe("UrlValidationResult", () => {
       await user.click(link);
       expect(onManageFeeds).toHaveBeenCalledOnce();
       expect(screen.queryByRole("button", { name: /Add .* feed/ })).not.toBeInTheDocument();
+    });
+
+    it("says in plain words that a limit of 0 means this kind of feed isn't available", async () => {
+      mockUseUserFeeds.mockReturnValue({ data: { premiumFeedLimit: 0 } });
+      renderComponent({
+        url,
+        validationStatus: "error",
+        validationError: new ApiAdapterError("Premium feed limit reached (0 allowed in this scope)", {
+          errorCode: ApiErrorCode.PREMIUM_FEEDS_LIMIT_REACHED,
+        }),
+      });
+
+      expect(
+        await screen.findByText(
+          "This kind of feed isn't available. The person who runs this IceSignal can change that.",
+        ),
+      ).toBeVisible();
+      expect(screen.queryByText(/allowed in this scope/)).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "Manage feeds" })).not.toBeInTheDocument();
     });
   });
 

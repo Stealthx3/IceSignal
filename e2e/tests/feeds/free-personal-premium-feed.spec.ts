@@ -158,7 +158,7 @@ test.describe("Free personal premium feed", () => {
       await searchDiscoveryFor(page, "https://www.instagram.com/natgeo/");
       await expect(
         page.getByText(
-          "All premium feed slots are in use (limit: 1). Remove a premium feed to add this one.",
+          "The only place for this kind of feed is in use. Remove that feed to add this one.",
           { exact: true },
         ),
       ).toBeVisible({ timeout: 30000 });
