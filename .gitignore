@@ -162,6 +162,7 @@ docs/*
 !docs/decisions
 !docs/licensing
 !docs/LAB.md
+!docs/branding.md
 
 discover.ps1
 prune.ps1

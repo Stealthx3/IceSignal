@@ -277,7 +277,7 @@ export function getGenericErrorMessage(feedState: string, errorType?: string): F
         return {
           title: "Failed to Fetch Feed",
           explanation: "An unexpected error occurred. Try refreshing in a few minutes.",
-          action: "Try refreshing. If this continues, contact IceSignal support.",
+          action: "Try refreshing. If this continues, contact MonitoRSS support.",
           severity: "temporary",
           colorScheme: "gray",
           badgeText: "ERROR",

@@ -405,7 +405,7 @@ export const ExternalPropertiesTabSection = () => {
               feature={BlockableFeature.ArticleInjections}
               supporterTier={SupporterTier.T2}
               alternateText={`While you can use this feature, you must be a ${SupporterTier.T2} supporter to
-              have this feature applied during delivery. Consider supporting IceSignal's free services and open-source development!`}
+              have this feature applied during delivery. Consider supporting MonitoRSS's free services and open-source development!`}
             />
           </Stack>
           {!!fields.length && (

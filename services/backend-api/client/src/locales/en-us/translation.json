@@ -49,7 +49,7 @@
       "feedRequestNotFound": "Failed to get feed articles - the feed host has reported that the feed does not exist. Check that the feed both exists and is publicly accessible.",
       "bannedFeed": "This feed is banned",
       "feedMissingChannelPermission": "The bot does not have permission to send messages within the channel. Ensure that the bot has the channel-level \"View Channel\" and \"Send Messages\" permissions and try again.",
-      "feedLimitReached": "You have reached your feed limit. Delete or disable other feeds to enable this one, or consider supporting IceSignal to increase your feed limit.",
+      "feedLimitReached": "You have reached your feed limit. Delete or disable other feeds to enable this one, or consider supporting MonitoRSS to increase your feed limit.",
       "feedMissingChannel": "The channel does not exist",
       "feedUserMissingManageGuild": "You are missing the server-wide Manage Channels permission. Please contact your server administrator to grant you this permission.",
       "webhooksManageMissingPermissions": "This action requires the bot to have the \"Manage Webhooks\" permission in this server or channel. Grant this permission in the channel's settings, then try again.",
