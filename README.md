@@ -42,7 +42,7 @@ Docker is required to easily coordinate and run multiple services at once.
 4. Create a Discord application through [Discord's developer portal](https://discord.com/developers/applications) if you do not already have one
 5. Create a copy of `.env.example` and name it `.env`
 6. Replace all relevant values in the `.env` file with your own values
-   1. If you have your own MongoDB instance, set `BACKEND_API_MONGODB_URI` to your MongoDB URI
+   1. If you have your own MongoDB instance, set `BACKEND_API_MONGODB_URI` to your MongoDB URI. Workspaces need it to be a [replica set](#mongodb-replica-set)
    2. Add your email at the end of `FEED_REQUESTS_FEED_REQUEST_DEFAULT_USER_AGENT` for feed hosts to be able to contact you if you violate their usage policies. For example, `IceSignal [Self-Hosted]/1.0 you@example.com`.
    3. Replace all instances of "BOT_TOKEN_HERE" with your Discord bot application token
    4. Replace all instances of "BOT_CLIENT_ID_HERE" with your Discord bot application ID
@@ -50,9 +50,10 @@ Docker is required to easily coordinate and run multiple services at once.
    6. Set `BACKEND_API_SESSION_SECRET` to the output of `openssl rand -hex 32`
    7. Set `BACKEND_API_SESSION_SALT` to the output of `openssl rand -hex 8`
    8. Add `http://localhost:8000/api/v1/discord/callback-v2` to the list of redirect URIs in your Discord application in the OAuth2 page
-7. Run `docker compose up -d` (to use your own database password, [set it first](#database-password-and-ports)). Make sure all containers, except those with "migration" in it, are running via `docker ps`.
+7. Run `docker compose up -d` (to use your own database password, [set it first](#database-password-and-ports)). Make sure all containers, except `mongo-replica-set` and those with "migration" in it, are running via `docker ps`.
    - If you run into issues with network timeouts, pass the parallel flag to only build 1 container at once: `docker compose --parallel 1 up -d`
-   - Any containers ending in `-migration` do not need to be running
+   - `mongo-replica-set` and any containers ending in `-migration` finish and stop, so they do not need to be running
+   - If it stops with `service "feed-requests-postgres-migration" didn't complete successfully` or a similar line, `docker compose logs feed-requests-postgres-migration` (with the name from your message) shows why. A wrong password or address in `.env` is the usual cause. Correct it and run `docker compose up -d` again
    - If any containers are failing to start, troubleshoot by getting the last few logs for the container with `docker logs <container_name or ID> --tail 100`
 8. Access the control panel via http://localhost:8000
 
@@ -69,6 +70,20 @@ USER_FEEDS_POSTGRES_URI=postgres://postgres:YOUR_PASSWORD@feed-requests-postgres
 ```
 
 PostgreSQL reads `POSTGRES_PASSWORD` only when it creates its data. On an existing install, changing these lines alone locks the services out.
+
+#### MongoDB Replica Set
+
+The Compose files run MongoDB as a replica set with one member, because workspaces need transactions and MongoDB has those only on a replica set. The `mongo-replica-set` container sets it up at every start, and changes nothing once it is in place. `docker compose logs mongo-replica-set` shows what it did.
+
+**If you already have data**, it stays where it is, and you don't have to change your `.env`:
+
+1. Back up your MongoDB data
+2. Stop everything with `docker compose down` (without `-v`, which deletes your data)
+3. Get the new Compose files and run `docker compose up -d`
+
+**To go back to an older Compose file**, run `docker compose down` first, then start with the older file. Your data opens as before, but MongoDB no longer deletes expired records, such as old delivery records, until it runs as a replica set again.
+
+If you use your own MongoDB instance without a replica set, IceSignal still runs, but nobody can create a workspace, and only one backend process may run or feed limits can be exceeded.
 
 #### Configure Feed Network Access
 

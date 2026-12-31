@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 IceSignal contributors
+name: Compose files
+
+# Checks the separate-service Compose files: that the example a release
+# attaches matches docker-compose.yml, and that MongoDB data survives becoming
+# a replica set. IceSignal's own images aren't needed.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "docker-compose.yml"
+      - "docker-compose.base.yml"
+      - "examples/docker-compose.yml"
+      - "scripts/docker/**"
+      - ".github/workflows/compose.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check the Compose files
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Compare the release example with docker-compose.yml
+        run: bash scripts/docker/check-example-compose.sh
+      - name: Move MongoDB data to the replica set and back
+        run: bash scripts/docker/test-mongo-replica-set.sh
