@@ -15,34 +15,51 @@ IceSignal reads YouTube channels today through `youtube.com/feeds/videos.xml`, a
 
 The owner decided: **build and release it, accepting both open points.** With it:
 
-- **Everyone who uses an instance with YouTube switched on agrees to its terms and privacy policy when signing in.**
+- **Everyone who uses an instance agrees to its terms and privacy policy when signing in,** whether YouTube is switched on or not.
 - **The old channel addresses are no longer fetched, from the same release on.** This holds for every instance, with or without a key.
 - Each operator uses their own Google key. IceSignal ships none, and supplies templates for the operator's short terms and privacy policy.
 - If YouTube answers either open point differently, the switch is the key: without one, no request goes to YouTube.
 
-## Switching it on
+## The terms and the privacy policy
 
-YouTube is off until the operator has set all of these:
+Every instance has both texts from the first start, so an update never leaves one without a sign-in that works.
 
-| Setting | What it is |
-|---|---|
-| The API key | From the operator's own Google project. It goes to Google in a request header, never in an address, a log or the browser. |
-| The address of the terms | They say that users of the instance agree to YouTube's Terms of Service, with a link. |
-| The address of the privacy policy | It says that the instance uses YouTube API Services, links Google's privacy policy, and says what is stored, for how long and how to have it deleted. |
-| The version of both texts | A date that the operator raises when either text changes. |
+- **Default texts:** IceSignal ships short ones, made from the templates, and the instance shows them itself on two public pages. They say what IceSignal stores, for how long and how to have it deleted. Where the operator has given no name or contact address, they say "the person who runs this instance".
+- **The operator's own texts:** the operator sets the address of each text and a version, which is a date they raise when either text changes. All three are needed. If one is missing, the default texts stay and the start-up log says why.
+- **The part about YouTube** is in the default texts only while YouTube is on: that users agree to YouTube's Terms of Service, with a link; that the instance uses YouTube API Services; and a link to Google's privacy policy. An operator with their own texts adds it from the template.
+
+## Switching YouTube on
+
+YouTube is off until the operator has set both of these:
+
+- **The API key,** from their own Google project. It goes to Google in a request header, never in an address, a log or the browser.
+- **A name and contact address for the default texts, or texts of their own.** YouTube's rules ask for a privacy policy that says whom to contact.
 
 If one is missing, YouTube stays off and the start-up log says which. The setting names come with the code.
 
-The templates are two short Markdown files, next to the operator documentation. They already describe what IceSignal stores. The operator fills in their name and a contact address and publishes them.
-
 ## The agreement
 
-- **Who:** everyone who signs in to an instance with YouTube on, whether or not they follow a YouTube channel. Instances without YouTube don't ask.
-- **When:** after signing in and before the control panel opens. Someone who was already signed in sees it on their next action, because the server checks it, not only the page.
+- **Who:** everyone who signs in, on every instance.
+- **When:** after signing in and before using the control panel. Someone who was already signed in sees it on their next action, because the server checks it, not only the page. After the update that brings it, every existing user is asked once.
 - **What is recorded:** the date and time, and the version of the texts. Nothing else, such as an IP address. The record is part of the account and is deleted with it.
-- **When the text changes:** the operator raises the version, and everyone is asked again. Until then the earlier agreement counts for the feeds that are already running.
-- **Without agreeing**, a person can still read both texts, sign out, and **delete their account**. Nobody is locked out of that, and deleting doesn't need the agreement first.
-- **Feeds of someone who hasn't agreed:** their YouTube feeds are paused. Their other feeds keep delivering as before. In a workspace, the workspace's owner is the one whose agreement counts for its feeds.
+- **When the text changes, everyone is asked again:** when the operator raises the version, when a release changes the default texts, and when switching YouTube on adds its part to them. An operator with their own texts raises the version when they add that part; the instructions for the key say so.
+
+**Someone who hasn't agreed,** or not yet to the changed text:
+
+| They can | They can't |
+|---|---|
+| Read both texts and sign out | Add feeds, connections or workspaces, or join a workspace |
+| See their feeds, connections and account data | Change settings |
+| Delete feeds, connections and their **account** | |
+
+Nobody is locked out of deleting their account, and deleting doesn't need the agreement first.
+
+**What happens to their feeds:**
+
+- **Feeds from other sources keep running** and delivering as before. Nothing new can be added until they agree.
+- **YouTube feeds** need an agreement to a text with the part about YouTube. Without one they are paused, and they go on by themselves once the person agrees.
+- **After a later change of the text,** YouTube feeds whose owner had agreed to an earlier version with that part also keep running until the person is asked at their next visit. If they then don't agree, those feeds are paused.
+- **In a workspace,** the agreement of the workspace's owner counts for its feeds. Each member still agrees for their own use of the control panel.
 
 ## Existing channel subscriptions
 
@@ -109,13 +126,13 @@ With more channels than fit, all YouTube feeds slow down evenly, and the control
 
 After the billing removal, in about three pull requests. None is released without the others:
 
-1. **The agreement:** settings, templates, the record, the screen, and account deletion without agreeing.
+1. **The agreement:** the default texts and their pages, settings, templates, the record, the screen, and seeing and deleting data without agreeing.
 2. **The adapter:** the API, quota, the 30-day rules, the deletion command, and the end of the old addresses with the paused state.
 3. **The control panel:** adding channels, the notices, attribution, and the operator documentation.
 
 ## Consequences
 
 - An operator who does nothing loses YouTube delivery when updating, and is told so beforehand. That is the price of no longer fetching a path that robots.txt disallows.
-- On an instance with YouTube on, every person has one more step at sign-in.
+- On every instance, each person has one more step at sign-in, once and after each change of the texts.
 - Each instance depends on a Google project that its operator keeps in good standing.
 - IceSignal's project itself doesn't contact Google or YouTube about this.
