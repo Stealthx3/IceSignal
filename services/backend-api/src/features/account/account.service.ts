@@ -7,7 +7,10 @@ import {
 } from "../../infra/error-handler";
 import logger from "../../infra/logger";
 import type { Config } from "../../config";
-import { isBillingEnabled } from "../../shared/utils/billing";
+import {
+  isBillingEnabled,
+  logPaddleIdsBeforeDeletion,
+} from "../../shared/utils/billing";
 import { SubscriptionStatus } from "../../repositories/shared/enums";
 import type { IUserRepository } from "../../repositories/interfaces/user.types";
 import type { ISupporterRepository } from "../../repositories/interfaces/supporter.types";
@@ -119,6 +122,12 @@ export class AccountService {
     await this.assertNoActiveSubscription(user.discordUserId);
 
     logger.info("Starting account erasure", { userId: user.id });
+
+    // The supporter record stays, without its email address.
+    const supporter = await this.deps.supporterRepository.findById(
+      user.discordUserId,
+    );
+    logPaddleIdsBeforeDeletion("account", supporter?.paddleCustomer);
 
     const redditDisconnected = await this.deps.usersService.disconnectReddit(
       user.id,

@@ -258,7 +258,7 @@ describe(
       await supporterCtx.teardown();
     });
 
-    it("returns user profile and supporter benefits", async () => {
+    it("returns the default limits whatever a supporter record says", async () => {
       const userId = generateSnowflake();
       const user = await supporterCtx.asUser(userId);
 
@@ -296,14 +296,8 @@ describe(
         iconUrl: string;
         maxFeeds: number;
         maxUserFeeds: number;
-        maxUserFeedsComposition: { base: number; legacy: number };
         allowCustomPlaceholders?: boolean;
-        supporter?: {
-          guilds: string[];
-          maxFeeds: number;
-          maxGuilds: number;
-          expireAt?: string;
-        };
+        supporter?: unknown;
       };
       assert.strictEqual(body.id, userId);
       assert.strictEqual(body.username, "TestUser");
@@ -311,20 +305,13 @@ describe(
         body.iconUrl,
         `https://cdn.discordapp.com/avatars/${userId}/abc123.png`,
       );
-      assert.strictEqual(body.maxFeeds, 100);
-      assert.strictEqual(body.maxUserFeeds, 50);
-      assert.deepStrictEqual(body.maxUserFeedsComposition, {
-        base: 50,
-        legacy: 0,
-      });
+      assert.strictEqual(body.maxFeeds, 5);
+      assert.strictEqual(body.maxUserFeeds, 5);
       assert.strictEqual(body.allowCustomPlaceholders, true);
-      assert.ok(body.supporter);
-      assert.deepStrictEqual(body.supporter.guilds, ["guild-1", "guild-2"]);
-      assert.strictEqual(body.supporter.maxFeeds, 100);
-      assert.strictEqual(body.supporter.maxGuilds, 10);
+      assert.strictEqual(body.supporter, undefined);
     });
 
-    it("returns user profile without supporter object when user has no supporter record", async () => {
+    it("returns the default limits when the user has no supporter record", async () => {
       const userId = generateSnowflake();
       const user = await supporterCtx.asUser(userId);
 
@@ -352,7 +339,6 @@ describe(
         iconUrl: string;
         maxFeeds: number;
         maxUserFeeds: number;
-        maxUserFeedsComposition: { base: number; legacy: number };
         allowCustomPlaceholders?: boolean;
         supporter?: unknown;
       };
@@ -365,7 +351,6 @@ describe(
       assert.strictEqual(body.supporter, undefined);
       assert.ok(body.maxFeeds > 0);
       assert.ok(body.maxUserFeeds > 0);
-      assert.ok(body.maxUserFeedsComposition);
     });
   },
 );

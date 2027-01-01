@@ -22,6 +22,7 @@ import type {
   WorkspacePersonalFeedMovesBody,
   WorkspaceSlugParams,
 } from "./workspaces.schemas";
+import { logPaddleIdsBeforeDeletion } from "../../shared/utils/billing";
 
 // Whether the request's user is a site admin (an id in
 // BACKEND_API_ADMIN_USER_IDS, matched against either the internal user id or the
@@ -77,21 +78,11 @@ export async function getWorkspaceHandler(
   const { workspacesService, supportersService, userRepository } =
     request.container;
 
-  const isAdmin = isSiteAdmin(request);
   const { workspace, role } = await workspacesService.getWorkspaceForViewer(
     request.params.workspaceSlug,
     request.userId as string,
-    { asAdmin: isAdmin },
+    { asAdmin: isSiteAdmin(request) },
   );
-
-  const viewer = await userRepository.findById(request.userId as string);
-  const conversion = viewer?.discordUserId
-    ? await workspacesService.getConversionEligibility(
-        workspace,
-        role,
-        viewer.discordUserId,
-      )
-    : null;
 
   const { maxFeeds, maxDailyArticles } =
     await supportersService.getWorkspaceBenefits(workspace.id);
@@ -117,34 +108,6 @@ export async function getWorkspaceHandler(
     };
   }
 
-  // The workspace's own Paddle subscription state, so members can observe
-  // whether the workspace is subscribed and on which tier. Billing-cycle
-  // fields feed the owner/admin Billing page.
-  const paddleSubscription = workspace.paddleCustomer?.subscription;
-  const subscription = paddleSubscription
-    ? {
-        productKey: paddleSubscription.productKey,
-        status: paddleSubscription.status,
-        cancellationDate: paddleSubscription.cancellationDate ?? null,
-        nextBillDate: paddleSubscription.nextBillDate ?? null,
-        billingInterval: paddleSubscription.billingInterval,
-        billingPeriodEnd: paddleSubscription.billingPeriodEnd,
-        currencyCode: paddleSubscription.currencyCode,
-        addons: (paddleSubscription.addons ?? []).map((a) => ({
-          key: a.key,
-          quantity: a.quantity,
-        })),
-        // The workspace's billing email, kept on the workspace's own Paddle
-        // customer record and editable by the owner. Only the owner sees it; a
-        // workspace admin manages the workspace but is not the billing party. A
-        // site admin (read-only observer) sees it too, so they can troubleshoot
-        // billing on any workspace.
-        ...((role === "owner" || isAdmin) && workspace.paddleCustomer?.email
-          ? { billingEmail: workspace.paddleCustomer.email }
-          : {}),
-      }
-    : null;
-
   return reply.send({
     result: {
       id: workspace.id,
@@ -154,8 +117,6 @@ export async function getWorkspaceHandler(
       maxFeeds,
       maxDailyArticles,
       redditConnection,
-      subscription,
-      conversion,
     },
   });
 }
@@ -241,7 +202,6 @@ export async function deleteWorkspaceHandler(
 ): Promise<void> {
   const {
     workspacesService,
-    workspaceBillingService,
     userFeedsService,
     userFeedRepository,
     workspaceRepository,
@@ -257,13 +217,6 @@ export async function deleteWorkspaceHandler(
     throw new ForbiddenError(ApiErrorCode.WORKSPACE_INSUFFICIENT_ROLE);
   }
 
-  // A workspace with a live subscription cannot be deleted; the owner must
-  // cancel billing first. Deleting it here would silently destroy the only
-  // place that surfaces the subscription, leaving them paying for nothing.
-  if (workspaceBillingService.hasBlockingSubscription(workspace)) {
-    throw new ConflictError(ApiErrorCode.WORKSPACE_HAS_ACTIVE_SUBSCRIPTION);
-  }
-
   // Feeds go through the service so connection cleanup and queue events run.
   const feedIds = await userFeedRepository.findIdsByWorkspace(workspace.id);
 
@@ -271,6 +224,7 @@ export async function deleteWorkspaceHandler(
     await userFeedsService.bulkDelete(feedIds);
   }
 
+  logPaddleIdsBeforeDeletion("workspace", workspace.paddleCustomer);
   await workspaceRepository.deleteWorkspaceCascade(workspace.id);
 
   // A feed creation that passed its membership check before the cascade can

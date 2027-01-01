@@ -9,8 +9,6 @@ export interface RefreshRateLimits {
   // fastest rate and any platform-provider cost floor.
   minimumSeconds: number;
   maximumSeconds: number;
-  // Whether a faster plan would actually lower minimumSeconds.
-  canUpgrade: boolean;
   // Which bound sets the minimum: the user's plan or the platform provider.
   limitedBy: RefreshRateLimitSource;
 }
@@ -23,11 +21,6 @@ export function resolveRefreshRateLimits(input: {
   // A feed-specific minimum imposed by the current plan, such as the free
   // premium-feed cadence. Paid plans may lower this floor.
   planPremiumFloorSeconds?: number;
-  // Rates a supporter upgrade would unlock; omitted when no upgrade exists.
-  upgrade?: {
-    defaultRateSeconds: number;
-    supporterRateSeconds: number;
-  };
 }): RefreshRateLimits {
   const premiumFloorSeconds = input.premiumFloorSeconds ?? 0;
   const planPremiumFloorSeconds = input.planPremiumFloorSeconds ?? 0;
@@ -36,19 +29,10 @@ export function resolveRefreshRateLimits(input: {
     premiumFloorSeconds,
     planPremiumFloorSeconds,
   );
-  const upgradeMinimumSeconds = input.upgrade
-    ? Math.max(input.upgrade.supporterRateSeconds, premiumFloorSeconds)
-    : undefined;
 
   return {
     minimumSeconds,
     maximumSeconds: MAX_REFRESH_RATE_SECONDS,
-    canUpgrade:
-      input.upgrade !== undefined &&
-      // Mirrors the upgrade being locked for accounts still on the default
-      // (non-supporter) rate.
-      input.planMinimumSeconds >= input.upgrade.defaultRateSeconds &&
-      (upgradeMinimumSeconds as number) < minimumSeconds,
     limitedBy:
       premiumFloorSeconds >=
       Math.max(input.planMinimumSeconds, planPremiumFloorSeconds)

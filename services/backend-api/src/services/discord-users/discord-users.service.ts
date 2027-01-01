@@ -118,18 +118,8 @@ export class DiscordUsersService {
       avatar: user.avatar,
       maxFeeds: benefits.maxFeeds,
       maxUserFeeds: benefits.maxUserFeeds,
-      maxUserFeedsComposition: benefits.maxUserFeedsComposition,
       allowCustomPlaceholders: benefits.allowCustomPlaceholders,
     };
-
-    if (benefits.isSupporter) {
-      toReturn.supporter = {
-        guilds: benefits.guilds,
-        maxFeeds: benefits.maxFeeds,
-        maxGuilds: benefits.maxGuilds,
-        expireAt: benefits.expireAt,
-      };
-    }
 
     if (user.avatar) {
       toReturn.avatarUrl = `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png`;

@@ -107,7 +107,6 @@ describe("GET /api/v1/user-feeds/:feedId", { concurrency: true }, () => {
         refreshRateLimits: {
           minimumSeconds: number;
           maximumSeconds: number;
-          canUpgrade: boolean;
           limitedBy: "plan" | "platform";
         };
       };

@@ -4,7 +4,6 @@ import type { Config } from "../../src/config";
 import type { IUserRepository } from "../../src/repositories/interfaces/user.types";
 import type { IUserFeedRepository } from "../../src/repositories/interfaces/user-feed.types";
 import type { ISupporterRepository } from "../../src/repositories/interfaces/supporter.types";
-import type { SupportersService } from "../../src/services/supporters/supporters.service";
 import type { PaddleService } from "../../src/services/paddle/paddle.service";
 import { generateTestId } from "./test-id";
 
@@ -46,14 +45,8 @@ export interface SupporterRepositoryMockOptions {
   findById?: () => Promise<unknown>;
 }
 
-export interface SupportersServiceMockOptions {
-  getBenefitsOfDiscordUser?: () => Promise<unknown>;
-  getSupporterSubscription?: () => Promise<unknown>;
-}
-
 export interface PaddleServiceMockOptions {
   updateCustomer?: () => Promise<void> | Promise<never>;
-  getCustomerCreditBalanace?: () => Promise<unknown>;
 }
 
 export interface UsersContextOptions {
@@ -61,7 +54,6 @@ export interface UsersContextOptions {
   userRepository?: UserRepositoryMockOptions;
   userFeedRepository?: UserFeedRepositoryMockOptions;
   supporterRepository?: SupporterRepositoryMockOptions;
-  supportersService?: SupportersServiceMockOptions;
   paddleService?: PaddleServiceMockOptions;
 }
 
@@ -91,14 +83,8 @@ export interface MockSupporterRepository {
   findById: ReturnType<typeof mock.fn>;
 }
 
-export interface MockSupportersService {
-  getBenefitsOfDiscordUser: ReturnType<typeof mock.fn>;
-  getSupporterSubscription: ReturnType<typeof mock.fn>;
-}
-
 export interface MockPaddleService {
   updateCustomer: ReturnType<typeof mock.fn>;
-  getCustomerCreditBalanace: ReturnType<typeof mock.fn>;
 }
 
 export interface UsersContext {
@@ -106,7 +92,6 @@ export interface UsersContext {
   userRepository: MockUserRepository;
   userFeedRepository: MockUserFeedRepository;
   supporterRepository: MockSupporterRepository;
-  supportersService: MockSupportersService;
   paddleService: MockPaddleService;
   config: Config;
   defaultUser: typeof DEFAULT_USER;
@@ -193,31 +178,9 @@ export function createUsersHarness(): UsersHarness {
         ),
       };
 
-      const supportersService: MockSupportersService = {
-        getBenefitsOfDiscordUser: mock.fn(
-          options.supportersService?.getBenefitsOfDiscordUser ??
-            (() =>
-              Promise.resolve({
-                maxFeeds: 5,
-                maxUserFeeds: 5,
-                maxUserFeedsComposition: { base: 5, legacy: 0 },
-                allowExternalProperties: false,
-                maxPatreonPledge: undefined,
-              })),
-        ),
-        getSupporterSubscription: mock.fn(
-          options.supportersService?.getSupporterSubscription ??
-            (() => Promise.resolve({ customer: null, subscription: null })),
-        ),
-      };
-
       const paddleService: MockPaddleService = {
         updateCustomer: mock.fn(
           options.paddleService?.updateCustomer ?? (() => Promise.resolve()),
-        ),
-        getCustomerCreditBalanace: mock.fn(
-          options.paddleService?.getCustomerCreditBalanace ??
-            (() => Promise.resolve({ data: [] })),
         ),
       };
 
@@ -228,7 +191,6 @@ export function createUsersHarness(): UsersHarness {
           userFeedRepository as unknown as IUserFeedRepository,
         supporterRepository:
           supporterRepository as unknown as ISupporterRepository,
-        supportersService: supportersService as unknown as SupportersService,
         paddleService: paddleService as unknown as PaddleService,
         redditApiService: {
           revokeRefreshToken: mock.fn(() => Promise.resolve()),
@@ -240,7 +202,6 @@ export function createUsersHarness(): UsersHarness {
         userRepository,
         userFeedRepository,
         supporterRepository,
-        supportersService,
         paddleService,
         config,
         defaultUser: DEFAULT_USER,

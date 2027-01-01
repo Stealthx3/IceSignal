@@ -57,11 +57,7 @@ export enum ApiErrorCode {
   INSUFFICIENT_SUPPORTER_LEVEL = "INSUFFICIENT_SUPPORTER_LEVEL",
   INVALID_CUSTOM_PLACEHOLDERS_REGEX_PREVIEW_INPUT = "INVALID_CUSTOM_PLACEHOLDERS_REGEX_PREVIEW_INPUT",
   INVALID_FILTERS_REGEX = "INVALID_FILTERS_REGEX",
-  TRANSACTION_BALANCE_TOO_LOW = "TRANSACTION_BALANCE_TOO_LOW",
-  SUBSCRIPTION_ABOUT_TO_RENEW = "SUBSCRIPTION_ABOUT_TO_RENEW",
   USER_REFRESH_RATE_NOT_ALLOWED = "USER_REFRESH_RATE_NOT_ALLOWED",
-  ADDRESS_LOCATION_NOT_ALLOWED = "ADDRESS_LOCATION_NOT_ALLOWED",
-  SUBSCRIPTION_ALREADY_CANCELLED = "SUBSCRIPTION_ALREADY_CANCELLED",
   INVALID_REQUEST = "INVALID_REQUEST",
   TOO_MANY_REQUESTS = "TOO_MANY_REQUESTS",
   PREMIUM_LOOKUP_LIMIT_REACHED = "PREMIUM_LOOKUP_LIMIT_REACHED",
@@ -84,16 +80,10 @@ export enum ApiErrorCode {
   WORKSPACE_NOT_FOUND = "WORKSPACE_NOT_FOUND",
   WORKSPACE_NOT_SUBSCRIBED = "WORKSPACE_NOT_SUBSCRIBED",
   WORKSPACE_NEVER_ACTIVATED_EXISTS = "WORKSPACE_NEVER_ACTIVATED_EXISTS",
-  WORKSPACE_BILLING_NOT_CONFIGURED = "WORKSPACE_BILLING_NOT_CONFIGURED",
-  WORKSPACE_INVALID_TIER = "WORKSPACE_INVALID_TIER",
-  WORKSPACE_PERSONAL_PLAN_NOT_CONVERTIBLE = "WORKSPACE_PERSONAL_PLAN_NOT_CONVERTIBLE",
-  WORKSPACE_ALREADY_SUBSCRIBED = "WORKSPACE_ALREADY_SUBSCRIBED",
-  WORKSPACE_INVALID_CONVERSION_FEEDS = "WORKSPACE_INVALID_CONVERSION_FEEDS",
   WORKSPACE_PERSONAL_FEED_MOVE_CAPACITY_CHANGED = "WORKSPACE_PERSONAL_FEED_MOVE_CAPACITY_CHANGED",
   WORKSPACE_PERSONAL_FEED_MOVE_FEED_MISSING = "WORKSPACE_PERSONAL_FEED_MOVE_FEED_MISSING",
   WORKSPACE_PERSONAL_FEED_MOVE_MEMBERSHIP_CHANGED = "WORKSPACE_PERSONAL_FEED_MOVE_MEMBERSHIP_CHANGED",
   WORKSPACE_PERSONAL_FEED_MOVE_OWNERSHIP_CHANGED = "WORKSPACE_PERSONAL_FEED_MOVE_OWNERSHIP_CHANGED",
-  WORKSPACE_CONVERSION_IN_PROGRESS = "WORKSPACE_CONVERSION_IN_PROGRESS",
   WORKSPACE_INSUFFICIENT_ROLE = "WORKSPACE_INSUFFICIENT_ROLE",
   WORKSPACE_SLUG_TAKEN = "WORKSPACE_SLUG_TAKEN",
   WORKSPACE_SLUG_RESERVED = "WORKSPACE_SLUG_RESERVED",
@@ -112,7 +102,6 @@ export enum ApiErrorCode {
   WORKSPACE_FEED_SHARING_DISABLED = "WORKSPACE_FEED_SHARING_DISABLED",
   ACCOUNT_DELETE_SOLE_WORKSPACE_OWNER = "ACCOUNT_DELETE_SOLE_WORKSPACE_OWNER",
   ACCOUNT_DELETE_ACTIVE_SUBSCRIPTION = "ACCOUNT_DELETE_ACTIVE_SUBSCRIPTION",
-  WORKSPACE_HAS_ACTIVE_SUBSCRIPTION = "WORKSPACE_HAS_ACTIVE_SUBSCRIPTION",
   ROUTE_NOT_FOUND = "ROUTE_NOT_FOUND",
 }
 
@@ -195,14 +184,7 @@ export const API_ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   INVALID_FILTERS_REGEX: "Invalid filters regex",
   FEED_INVALID_SSL_CERT: "Invalid SSL certificate on feed site",
   ADD_FEED_WITH_SOURCE_FEED_NOT_FOUND: "Source feed not found",
-  TRANSACTION_BALANCE_TOO_LOW: "Transaction balance is too low.",
-  SUBSCRIPTION_ABOUT_TO_RENEW:
-    "Subscription is about to renew. Wait at least 30 minutes before trying again.",
   USER_REFRESH_RATE_NOT_ALLOWED: "Refresh rate not allowed",
-  ADDRESS_LOCATION_NOT_ALLOWED:
-    "Your location is not supported for billing. This may be due to regional restrictions. If you believe this is an error, please contact support@monitorss.xyz.",
-  SUBSCRIPTION_ALREADY_CANCELLED:
-    "This subscription has already been cancelled.",
   INVALID_REQUEST: "Invalid request",
   TOO_MANY_REQUESTS: "Too many requests. Please wait a moment and try again.",
   PREMIUM_LOOKUP_LIMIT_REACHED:
@@ -233,15 +215,6 @@ export const API_ERROR_MESSAGES: Record<ApiErrorCode, string> = {
     "This workspace does not have an active subscription, so feeds cannot be added",
   WORKSPACE_NEVER_ACTIVATED_EXISTS:
     "You already own a workspace that has never been activated. Activate or delete it before creating another workspace.",
-  WORKSPACE_BILLING_NOT_CONFIGURED:
-    "Workspace billing is not available on this instance",
-  WORKSPACE_INVALID_TIER: "This plan is not available for workspaces",
-  WORKSPACE_PERSONAL_PLAN_NOT_CONVERTIBLE:
-    "A Tier 2 or Tier 3 personal plan is required to convert into a workspace plan",
-  WORKSPACE_ALREADY_SUBSCRIBED:
-    "This workspace already has its own subscription",
-  WORKSPACE_INVALID_CONVERSION_FEEDS:
-    "The selected feeds must all be your own personal feeds and fit within the plan's feed limit",
   WORKSPACE_PERSONAL_FEED_MOVE_CAPACITY_CHANGED:
     "The workspace's available feed capacity changed",
   WORKSPACE_PERSONAL_FEED_MOVE_FEED_MISSING:
@@ -250,8 +223,6 @@ export const API_ERROR_MESSAGES: Record<ApiErrorCode, string> = {
     "Your workspace membership changed",
   WORKSPACE_PERSONAL_FEED_MOVE_OWNERSHIP_CHANGED:
     "One or more selected feeds are no longer your personal feeds",
-  WORKSPACE_CONVERSION_IN_PROGRESS:
-    "A conversion is already in progress for this workspace. Please wait for it to finish",
   WORKSPACE_INSUFFICIENT_ROLE:
     "You do not have permission to perform this action in this workspace",
   WORKSPACE_SLUG_TAKEN: "This URL slug is already taken by another workspace",
@@ -284,7 +255,5 @@ export const API_ERROR_MESSAGES: Record<ApiErrorCode, string> = {
     "You are the only owner of one or more workspaces. Transfer ownership or delete those workspaces before deleting your account.",
   ACCOUNT_DELETE_ACTIVE_SUBSCRIPTION:
     "Cancel your subscription before deleting your account. Once the subscription is cancelled, you can delete your account.",
-  WORKSPACE_HAS_ACTIVE_SUBSCRIPTION:
-    "Cancel this workspace's subscription before deleting it. Once the subscription is cancelled, you can delete the workspace.",
   ROUTE_NOT_FOUND: "Not Found",
 };

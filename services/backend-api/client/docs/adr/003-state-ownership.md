@@ -3,6 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-05-28
 **Scope:** `services/backend-api/client/src/`.
+**Note (January 2027):** the billing screens were removed, and `PaddleContext` and the `priceId` route parameter with them. The text below is the decision as it was made.
 
 ## Context
 

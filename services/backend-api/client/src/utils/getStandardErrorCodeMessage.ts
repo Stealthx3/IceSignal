@@ -78,7 +78,6 @@ export enum ApiErrorCode {
   CANNOT_REMOVE_LAST_OWNER = "CANNOT_REMOVE_LAST_OWNER",
   BULK_RETRY_TOO_SOON = "BULK_RETRY_TOO_SOON",
   WORKSPACE_TRANSFER_TARGET_INVALID = "WORKSPACE_TRANSFER_TARGET_INVALID",
-  WORKSPACE_HAS_ACTIVE_SUBSCRIPTION = "WORKSPACE_HAS_ACTIVE_SUBSCRIPTION",
   WORKSPACE_PERSONAL_FEED_MOVE_CAPACITY_CHANGED = "WORKSPACE_PERSONAL_FEED_MOVE_CAPACITY_CHANGED",
   WORKSPACE_PERSONAL_FEED_MOVE_FEED_MISSING = "WORKSPACE_PERSONAL_FEED_MOVE_FEED_MISSING",
   WORKSPACE_PERSONAL_FEED_MOVE_MEMBERSHIP_CHANGED = "WORKSPACE_PERSONAL_FEED_MOVE_MEMBERSHIP_CHANGED",
@@ -214,8 +213,6 @@ const ERROR_CODE_MESSAGES: Record<ApiErrorCode, string> = {
     "A workspace must have at least one owner. Transfer ownership before removing this member.",
   WORKSPACE_TRANSFER_TARGET_INVALID:
     "Ownership can only be transferred to an existing admin member of this workspace.",
-  WORKSPACE_HAS_ACTIVE_SUBSCRIPTION:
-    "This workspace still has a subscription record. Ask the administrator of this instance.",
   WORKSPACE_PERSONAL_FEED_MOVE_CAPACITY_CHANGED:
     "The workspace's available capacity changed. No feeds were moved. Review the updated capacity and try again.",
   WORKSPACE_PERSONAL_FEED_MOVE_FEED_MISSING:

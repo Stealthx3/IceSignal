@@ -141,9 +141,6 @@ export async function createUserFeedHandler(
 }
 
 interface SupportersServiceForFormat {
-  defaultRefreshRateSeconds: number;
-  defaultSupporterRefreshRateSeconds: number;
-  areSupportersEnabled(): Promise<boolean | undefined>;
   resolveFeedBenefits(scope: FeedBenefitsScope): Promise<{
     refreshRateSeconds: number;
     premiumFeedRefreshRateFloorSeconds?: number;
@@ -164,8 +161,6 @@ export async function formatUserFeedResponse(
   const feedBenefits = await supportersService.resolveFeedBenefits(
     getFeedBenefitsScope(feed.workspaceId, feed.user.discordUserId),
   );
-  const supportersEnabled =
-    (await supportersService.areSupportersEnabled()) === true;
   const premiumFloorSeconds = feed.isMeteredPlatformFeed
     ? config.BACKEND_API_PREMIUM_FEEDS_MIN_REFRESH_RATE_SECONDS
     : 0;
@@ -189,13 +184,6 @@ export async function formatUserFeedResponse(
     planMinimumSeconds: feedBenefits.refreshRateSeconds,
     premiumFloorSeconds,
     planPremiumFloorSeconds,
-    upgrade: supportersEnabled
-      ? {
-          defaultRateSeconds: supportersService.defaultRefreshRateSeconds,
-          supporterRateSeconds:
-            supportersService.defaultSupporterRefreshRateSeconds,
-        }
-      : undefined,
   });
 
   const userInvite = feed.shareManageOptions?.invites?.find(

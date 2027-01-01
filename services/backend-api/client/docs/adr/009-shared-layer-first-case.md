@@ -3,6 +3,7 @@
 **Status:** Accepted. The workspace capacity model it describes was removed with the billing screens in December 2026; the rule for `src/shared/` stays.
 **Date:** 2026-06-20
 **Scope:** `services/backend-api/client/src/` only.
+**Note (January 2027):** `subscriptionProducts`, `PricingDialog`, the billing page and `src/shared/workspaceCapacity/` no longer exist. The text below is the decision as it was made.
 **Amends:** ADR-002 (activates the deferred "Optional Layer 2.5 — `shared/`").
 
 ## Context

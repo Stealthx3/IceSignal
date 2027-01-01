@@ -3,8 +3,6 @@ import assert from "node:assert";
 import dayjs from "dayjs";
 import {
   PatronStatus,
-  SubscriptionProductKey,
-  SubscriptionStatus,
 } from "../../src/repositories/shared/enums";
 import {
   createSupportersHarness,
@@ -18,48 +16,26 @@ describe("SupportersService", { concurrency: true }, () => {
   after(() => harness.teardown());
 
   describe("getBenefitsOfDiscordUser", () => {
-    it("returns defaults for all values if no supporter is found", async () => {
+    it("gives everyone every feature and the default limits, whatever is stored", async () => {
       const ctx = harness.createContext();
-
-      const benefits = await ctx.service.getBenefitsOfDiscordUser(
-        ctx.discordUserId,
-      );
-
-      assert.strictEqual(benefits.isSupporter, false);
-      assert.strictEqual(benefits.maxFeeds, TEST_DEFAULTS.maxFeeds);
-      assert.deepStrictEqual(benefits.guilds, []);
-      assert.strictEqual(benefits.maxGuilds, 0);
-      assert.deepStrictEqual(benefits.maxUserFeedsComposition, {
-        base: TEST_DEFAULTS.maxUserFeeds,
-        legacy: 0,
-      });
-      assert.strictEqual(
-        benefits.maxDailyArticles,
-        TEST_DEFAULTS.maxDailyArticlesDefault,
-      );
-      assert.strictEqual(benefits.maxUserFeeds, TEST_DEFAULTS.maxUserFeeds);
-    });
-
-    it("returns the correct benefits for a valid supporter", async () => {
-      const ctx = harness.createContext();
-      const supporter = await ctx.createValidSupporter({
-        maxGuilds: 10,
-        maxFeeds: 11,
-        guilds: ["guild-1", "guild-2"],
-      });
+      await ctx.createValidSupporter({ maxGuilds: 10, maxFeeds: 11 });
 
       const benefits = await ctx.service.getBenefitsOfDiscordUser(
         ctx.discordUserId,
       );
 
       assert.strictEqual(benefits.isSupporter, true);
-      assert.strictEqual(benefits.maxFeeds, supporter.maxFeeds);
-      assert.deepStrictEqual(benefits.guilds, supporter.guilds);
-      assert.strictEqual(benefits.maxGuilds, supporter.maxGuilds);
-      assert.strictEqual(benefits.refreshRateSeconds, 120);
+      assert.strictEqual(benefits.allowCustomPlaceholders, true);
+      assert.strictEqual(benefits.allowExternalProperties, true);
+      assert.strictEqual(benefits.maxFeeds, TEST_DEFAULTS.maxFeeds);
+      assert.strictEqual(benefits.maxUserFeeds, TEST_DEFAULTS.maxUserFeeds);
+      assert.strictEqual(
+        benefits.refreshRateSeconds,
+        TEST_DEFAULTS.refreshRateSeconds,
+      );
       assert.strictEqual(
         benefits.maxDailyArticles,
-        TEST_DEFAULTS.maxDailyArticlesSupporter,
+        TEST_DEFAULTS.maxDailyArticlesDefault,
       );
     });
   });
@@ -87,63 +63,6 @@ describe("SupportersService", { concurrency: true }, () => {
     });
   });
 
-  describe("getWorkspaceBenefits (billing enabled)", () => {
-    it("honors a stored legacy Tier 2 add-on allowance", async () => {
-      const ctx = harness.createContext({
-        config: {
-          BACKEND_API_PADDLE_KEY: "test-paddle-key",
-          BACKEND_API_PADDLE_URL: "https://sandbox-api.paddle.com",
-        },
-      });
-      const now = new Date();
-      const workspace = await ctx.workspaceRepository.createWorkspaceWithOwner({
-        name: "Legacy Tier 2 Workspace",
-        slug: ctx.generateId(),
-        ownerUserId: ctx.generateId(),
-      });
-
-      await ctx.workspaceRepository.upsertPaddleCustomer(workspace.id, {
-        customerId: ctx.generateId(),
-        email: "legacy-tier2@example.com",
-        lastCurrencyCodeUsed: "USD",
-        createdAt: now,
-        updatedAt: now,
-        subscription: {
-          id: ctx.generateId(),
-          productKey: SubscriptionProductKey.Tier2,
-          status: SubscriptionStatus.Active,
-          currencyCode: "USD",
-          billingPeriodStart: now,
-          billingPeriodEnd: dayjs().add(1, "month").toDate(),
-          billingInterval: "month",
-          benefits: {
-            maxUserFeeds: 100,
-            allowWebhooks: true,
-            dailyArticleLimit: 1000,
-            refreshRateSeconds: 120,
-          },
-          addons: [
-            {
-              key: SubscriptionProductKey.Tier3AdditionalFeed,
-              quantity: 30,
-            },
-          ],
-          createdAt: now,
-          updatedAt: now,
-        },
-      });
-
-      const benefits = await ctx.service.getWorkspaceBenefits(workspace.id);
-
-      assert.strictEqual(benefits.maxFeeds, 100);
-      // Tier 2 stays pinned to its base premium rung even though the add-on
-      // raised the ordinary feed count to 100.
-      assert.strictEqual(benefits.premiumFeedAllowance, 5);
-      assert.strictEqual(benefits.isSupporter, true);
-      assert.strictEqual(benefits.dormant, false);
-    });
-  });
-
   describe("resolveFeedBenefits", () => {
     it("uses workspace benefits instead of the creator's personal benefits", async () => {
       const ctx = harness.createContext();
@@ -161,22 +80,6 @@ describe("SupportersService", { concurrency: true }, () => {
       assert.strictEqual(
         benefits.maxDailyArticles,
         TEST_DEFAULTS.maxDailyArticlesDefault,
-      );
-    });
-
-    it("preserves personal feed benefits", async () => {
-      const ctx = harness.createContext();
-      await ctx.createValidSupporter();
-
-      const benefits = await ctx.service.resolveFeedBenefits({
-        scope: "personal",
-        discordUserId: ctx.discordUserId,
-      });
-
-      assert.strictEqual(benefits.refreshRateSeconds, 120);
-      assert.strictEqual(
-        benefits.maxDailyArticles,
-        TEST_DEFAULTS.maxDailyArticlesSupporter,
       );
     });
 
@@ -234,264 +137,18 @@ describe("SupportersService", { concurrency: true }, () => {
       assert.strictEqual(result[0]!.webhooks, false);
     });
 
-    describe("when there is no patron", () => {
-      it("returns the supporter max feeds if supporter is not expired", async () => {
-        const ctx = harness.createContext();
-        const serverId = ctx.generateServerId();
-        const supporter = await ctx.createSupporterWithGuild(serverId, {
-          maxFeeds: 10,
-          expireAt: dayjs().add(3, "day").toDate(),
-        });
-
-        const result = await ctx.service.getBenefitsOfServers([serverId]);
-
-        assert.strictEqual(result[0]!.maxFeeds, supporter.maxFeeds);
-      });
-
-      it("returns the default max feeds if supporter is expired", async () => {
-        const ctx = harness.createContext();
-        const serverId = ctx.generateServerId();
-        await ctx.createSupporterWithGuild(serverId, {
-          maxFeeds: 10,
-          expireAt: dayjs().subtract(1, "day").toDate(),
-        });
-
-        const result = await ctx.service.getBenefitsOfServers([serverId]);
-
-        assert.strictEqual(result[0]!.maxFeeds, TEST_DEFAULTS.maxFeeds);
-      });
-
-      it("returns the default max feeds if supporter is not found", async () => {
-        const ctx = harness.createContext();
-        const serverId = ctx.generateServerId();
-
-        const result = await ctx.service.getBenefitsOfServers([serverId]);
-
-        assert.strictEqual(result[0]!.maxFeeds, TEST_DEFAULTS.maxFeeds);
-      });
-
-      it("returns default max feeds if guild supporter has no expire at and no patrons", async () => {
-        const ctx = harness.createContext();
-        const serverId = ctx.generateServerId();
-        await ctx.createSupporterWithGuild(serverId, { maxFeeds: 10 });
-
-        const result = await ctx.service.getBenefitsOfServers([serverId]);
-
-        assert.strictEqual(result[0]!.maxFeeds, TEST_DEFAULTS.maxFeeds);
-      });
-
-      it("returns webhook and hasSupporter false for a supporter that expired", async () => {
-        const ctx = harness.createContext();
-        const serverId = ctx.generateServerId();
-        await ctx.createSupporterWithGuild(serverId, {
-          maxFeeds: 10,
-          expireAt: dayjs().subtract(10, "day").toDate(),
-        });
-
-        const result = await ctx.service.getBenefitsOfServers([serverId]);
-
-        assert.strictEqual(result[0]!.hasSupporter, false);
-        assert.strictEqual(result[0]!.webhooks, false);
-      });
-    });
-
-    describe("when there is a patron", () => {
-      it("returns hasSupporter: true and webhooks: true", async () => {
-        const ctx = harness.createContext();
-        const serverId = ctx.generateServerId();
-        await ctx.createSupporterWithGuild(serverId, {
-          maxGuilds: 10,
-          maxFeeds: 10,
-        });
-        await ctx.createActivePatron();
-
-        const result = await ctx.service.getBenefitsOfServers([serverId]);
-
-        assert.strictEqual(result[0]!.hasSupporter, true);
-        assert.strictEqual(result[0]!.webhooks, true);
-      });
-
-      it("returns the max feeds of an active patron", async () => {
-        const ctx = harness.createContext();
-        const serverId = ctx.generateServerId();
-        await ctx.createSupporterWithGuild(serverId, {
-          maxGuilds: 10,
-          maxFeeds: 10,
-        });
-        await ctx.createActivePatron();
-
-        const result = await ctx.service.getBenefitsOfServers([serverId]);
-
-        assert.strictEqual(result[0]!.maxFeeds, 10);
-      });
-
-      it("returns the max feeds of a declined patron within the grace period", async () => {
-        const ctx = harness.createContext();
-        const serverId = ctx.generateServerId();
-        await ctx.createSupporterWithGuild(serverId, {
-          maxGuilds: 10,
-          maxFeeds: 10,
-        });
-        await ctx.createPatron({
-          status: PatronStatus.DECLINED,
-          pledge: 100,
-          lastCharge: dayjs().subtract(2, "days").toDate(),
-        });
-
-        const result = await ctx.service.getBenefitsOfServers([serverId]);
-
-        assert.strictEqual(result[0]!.maxFeeds, 10);
-      });
-
-      it("does not return the supporter max feeds of a long-expired declined patron", async () => {
-        const ctx = harness.createContext();
-        const serverId = ctx.generateServerId();
-        await ctx.createSupporterWithGuild(serverId, {
-          maxGuilds: 10,
-          maxFeeds: 10,
-        });
-        await ctx.createPatron({
-          status: PatronStatus.DECLINED,
-          pledge: 100,
-          lastCharge: dayjs().subtract(6, "days").toDate(),
-        });
-
-        const result = await ctx.service.getBenefitsOfServers([serverId]);
-
-        assert.strictEqual(result[0]!.maxFeeds, TEST_DEFAULTS.maxFeeds);
-      });
-
-      it("does not return supporter max feeds of a former patron", async () => {
-        const ctx = harness.createContext();
-        const serverId = ctx.generateServerId();
-        await ctx.createSupporterWithGuild(serverId, {
-          maxGuilds: 10,
-          maxFeeds: 10,
-        });
-        await ctx.createPatron({
-          status: PatronStatus.FORMER,
-          pledge: 100,
-        });
-
-        const result = await ctx.service.getBenefitsOfServers([serverId]);
-
-        assert.strictEqual(result[0]!.maxFeeds, TEST_DEFAULTS.maxFeeds);
-      });
-    });
-
-    describe("for multiple servers", () => {
-      it("returns the max feeds correctly", async () => {
-        const ctx1 = harness.createContext();
-        const ctx2 = harness.createContext();
-        const serverId1 = ctx1.generateServerId();
-        const serverId2 = ctx2.generateServerId();
-
-        await ctx1.createSupporterWithGuild(serverId1, {
-          maxGuilds: 10,
-          maxFeeds: 10,
-          expireAt: dayjs().add(1, "month").toDate(),
-        });
-        await ctx2.createSupporterWithGuild(serverId2, {
-          maxGuilds: 20,
-          maxFeeds: 20,
-          expireAt: dayjs().add(1, "month").toDate(),
-        });
-
-        const result = await ctx1.service.getBenefitsOfServers([
-          serverId1,
-          serverId2,
-        ]);
-
-        assert.strictEqual(result.length, 2);
-        const server1 = result.find((r) => r.serverId === serverId1);
-        const server2 = result.find((r) => r.serverId === serverId2);
-        assert.strictEqual(server1?.maxFeeds, 10);
-        assert.strictEqual(server2?.maxFeeds, 20);
-      });
-
-      it("returns webhook for every valid supporter", async () => {
-        const ctx1 = harness.createContext();
-        const ctx2 = harness.createContext();
-        const serverId1 = ctx1.generateServerId();
-        const serverId2 = ctx2.generateServerId();
-
-        await ctx1.createValidSupporter({ guilds: [serverId1] });
-        await ctx2.createValidSupporter({ guilds: [serverId2] });
-
-        const result = await ctx1.service.getBenefitsOfServers([
-          serverId1,
-          serverId2,
-        ]);
-
-        assert.strictEqual(result.length, 2);
-        assert.ok(result.every((r) => r.webhooks));
-      });
-
-      it("returns max feeds correctly when a single guild has multiple supporters", async () => {
-        const ctx1 = harness.createContext();
-        const ctx2 = harness.createContext();
-        const ctx3 = harness.createContext();
-        const serverId1 = ctx1.generateServerId();
-        const serverId2 = ctx2.generateServerId();
-
-        await ctx1.createValidSupporter({
-          guilds: [serverId1],
-          maxGuilds: 10,
-          maxFeeds: 10,
-        });
-        await ctx2.createValidSupporter({
-          guilds: [serverId1, serverId2],
-          maxGuilds: 20,
-          maxFeeds: 20,
-        });
-        await ctx3.createValidSupporter({
-          guilds: [serverId2],
-          maxGuilds: 30,
-          maxFeeds: 30,
-        });
-
-        const result = await ctx1.service.getBenefitsOfServers([
-          serverId1,
-          serverId2,
-        ]);
-
-        assert.strictEqual(result.length, 2);
-        const server1 = result.find((r) => r.serverId === serverId1);
-        const server2 = result.find((r) => r.serverId === serverId2);
-        assert.strictEqual(server1?.maxFeeds, 20);
-        assert.strictEqual(server2?.maxFeeds, 30);
-      });
-    });
-  });
-
-  describe("serverCanUseWebhooks", () => {
-    it("returns true when server has valid supporter", async () => {
+    it("ignores a stored supporter record", async () => {
       const ctx = harness.createContext();
       const serverId = ctx.generateServerId();
-      await ctx.createValidSupporter({ guilds: [serverId] });
+      await ctx.createSupporterWithGuild(serverId, {
+        expireAt: dayjs().add(1, "month").toDate(),
+        maxFeeds: 10,
+      });
 
-      const result = await ctx.service.serverCanUseWebhooks(serverId);
+      const result = await ctx.service.getBenefitsOfServers([serverId]);
 
-      assert.strictEqual(result, true);
-    });
-
-    it("returns false when server has expired supporter", async () => {
-      const ctx = harness.createContext();
-      const serverId = ctx.generateServerId();
-      await ctx.createExpiredSupporter({ guilds: [serverId] });
-
-      const result = await ctx.service.serverCanUseWebhooks(serverId);
-
-      assert.strictEqual(result, false);
-    });
-
-    it("returns false when server has no supporter", async () => {
-      const ctx = harness.createContext();
-      const serverId = ctx.generateServerId();
-
-      const result = await ctx.service.serverCanUseWebhooks(serverId);
-
-      assert.strictEqual(result, false);
+      assert.strictEqual(result[0]!.hasSupporter, false);
+      assert.strictEqual(result[0]!.maxFeeds, TEST_DEFAULTS.maxFeeds);
     });
   });
 
@@ -828,72 +485,31 @@ describe("SupportersService", { concurrency: true }, () => {
       );
     });
 
-    it("removes all roles when no subscription", async () => {
-      const removedRoles: string[] = [];
+    it("leaves everyone's roles alone", async () => {
       const ctx = harness.createContext({
         config: rolesConfig,
         discordApiService: {
           guildMember: { roles: ["supporter-role-id", "tier1-role"] },
-          onRemoveRole: (data) => removedRoles.push(data.roleId),
         },
       });
 
       await ctx.service.syncDiscordSupporterRoles(ctx.discordUserId);
 
-      assert.ok(removedRoles.includes("supporter-role-id"));
-      assert.ok(removedRoles.includes("tier1-role"));
-    });
-
-    it("adds base role and tier role when subscription exists", async () => {
-      const addedRoles: string[] = [];
-      const ctx = harness.createContext({
-        config: rolesConfig,
-        discordApiService: {
-          guildMember: { roles: [] },
-          onAddRole: (data) => addedRoles.push(data.roleId),
-        },
-      });
-      await ctx.createSupporterWithSubscription();
-
-      await ctx.service.syncDiscordSupporterRoles(ctx.discordUserId);
-
-      assert.ok(addedRoles.includes("supporter-role-id"));
-      assert.ok(addedRoles.includes("tier2-role"));
+      assert.strictEqual(
+        ctx.discordApiService.getGuildMember.mock.callCount(),
+        0,
+      );
     });
   });
 
   describe("getBenefitsOfAllDiscordUsers", () => {
-    it("returns empty array when supporters disabled", async () => {
-      const ctx = harness.createContext({
-        config: { BACKEND_API_ENABLE_SUPPORTERS: false },
-      });
-
-      const result = await ctx.service.getBenefitsOfAllDiscordUsers();
-
-      assert.deepStrictEqual(result, []);
-    });
-
-    it("returns benefits for all supporters", async () => {
+    it("returns an empty array, whatever is stored", async () => {
       const ctx = harness.createContext();
       await ctx.createValidSupporter();
 
       const result = await ctx.service.getBenefitsOfAllDiscordUsers();
 
-      const found = result.find((r) => r.discordUserId === ctx.discordUserId);
-      assert.ok(found);
-      assert.strictEqual(found.isSupporter, true);
-    });
-
-    it("includes non-supporter users with feed limit overrides", async () => {
-      const ctx = harness.createContext();
-      await ctx.createUserFeedLimitOverride({ additionalUserFeeds: 5 });
-
-      const result = await ctx.service.getBenefitsOfAllDiscordUsers();
-
-      const found = result.find((r) => r.discordUserId === ctx.discordUserId);
-      assert.ok(found);
-      assert.strictEqual(found.isSupporter, false);
-      assert.strictEqual(found.maxUserFeeds, TEST_DEFAULTS.maxUserFeeds + 5);
+      assert.deepStrictEqual(result, []);
     });
   });
 

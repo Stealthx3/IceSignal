@@ -60,7 +60,6 @@ import { NotificationsService } from "./services/notifications/notifications.ser
 import { EmailVerificationService } from "./features/users/email-verification.service";
 import { AccountService } from "./features/account/account.service";
 import { WorkspacesService } from "./features/workspaces/workspaces.service";
-import { WorkspaceBillingService } from "./features/workspaces/workspace-billing.service";
 import { PersonalFeedMovesService } from "./features/personal-feed-moves/personal-feed-moves.service";
 import { DiscordServersService } from "./services/discord-servers/discord-servers.service";
 import { UserFeedConnectionEventsService } from "./services/user-feed-connection-events/user-feed-connection-events.service";
@@ -71,19 +70,14 @@ import { FeedConnectionsDiscordChannelsService } from "./services/feed-connectio
 import { FeedFetcherService } from "./services/feed-fetcher";
 import { createSmtpTransport } from "./infra/smtp";
 import { UserFeedManagementInvitesService } from "./services/user-feed-management-invites/user-feed-management-invites.service";
-import { PaddleWebhooksService } from "./services/paddle-webhooks/paddle-webhooks.service";
-import { SupporterSubscriptionsService } from "./services/supporter-subscriptions/supporter-subscriptions.service";
 import { LegacyFeedConversionService } from "./services/legacy-feed-conversion/legacy-feed-conversion.service";
 import { ScheduleHandlerService } from "./services/schedule-handler/schedule-handler.service";
 import { MessageBrokerEventsService } from "./services/message-broker-events/message-broker-events.service";
-import { LEGAL_NOTICES } from "./features/legal-notices/legal-notices.data";
-import type { LegalNotices } from "./features/legal-notices/legal-notices.schemas";
 
 export interface Container {
   config: Config;
   mongoConnection: MongoConnection;
   rabbitmq: RabbitConnection;
-  legalNotices: LegalNotices;
   authService: AuthService;
   publishMessage: (
     queue: string,
@@ -137,7 +131,6 @@ export interface Container {
   emailVerificationService: EmailVerificationService;
   accountService: AccountService;
   workspacesService: WorkspacesService;
-  workspaceBillingService: WorkspaceBillingService;
   personalFeedMovesService: PersonalFeedMovesService;
   discordServersService: DiscordServersService;
   userFeedConnectionEventsService: UserFeedConnectionEventsService;
@@ -146,8 +139,6 @@ export interface Container {
   userFeedsService: UserFeedsService;
   feedConnectionsDiscordChannelsService: FeedConnectionsDiscordChannelsService;
   userFeedManagementInvitesService: UserFeedManagementInvitesService;
-  paddleWebhooksService: PaddleWebhooksService;
-  supporterSubscriptionsService: SupporterSubscriptionsService;
   legacyFeedConversionService: LegacyFeedConversionService;
   scheduleHandlerService: ScheduleHandlerService;
   messageBrokerEventsService: MessageBrokerEventsService;
@@ -253,7 +244,6 @@ export function createContainer(deps: {
     userRepository,
     userFeedRepository,
     supporterRepository,
-    supportersService,
     paddleService,
     redditApiService,
   });
@@ -294,7 +284,6 @@ export function createContainer(deps: {
     workspaceRepository,
     userRepository,
     userFeedRepository,
-    supporterRepository,
     emailVerificationService,
     redditApiService,
   });
@@ -335,15 +324,6 @@ export function createContainer(deps: {
   const personalFeedMovesService = new PersonalFeedMovesService({
     userFeedRepository,
     feedCredentialsService,
-  });
-
-  const workspaceBillingService = new WorkspaceBillingService({
-    config: deps.config,
-    workspaceRepository,
-    paddleService,
-    supporterRepository,
-    userFeedRepository,
-    personalFeedMovesService,
   });
 
   const feedConnectionsDiscordChannelsService =
@@ -397,25 +377,6 @@ export function createContainer(deps: {
     patronRepository,
   });
 
-  const paddleWebhooksService = new PaddleWebhooksService({
-    config: deps.config,
-    paddleService,
-    supportersService,
-    userFeedsService,
-    supporterRepository,
-    userRepository,
-    workspaceRepository,
-  });
-
-  const supporterSubscriptionsService = new SupporterSubscriptionsService({
-    config: deps.config,
-    supportersService,
-    userRepository,
-    supporterRepository,
-    messageBrokerService,
-    paddleService,
-  });
-
   const legacyFeedConversionService = new LegacyFeedConversionService({
     discordApiService,
     supportersService,
@@ -450,7 +411,6 @@ export function createContainer(deps: {
     config: deps.config,
     mongoConnection: deps.mongoConnection,
     rabbitmq: deps.rabbitmq,
-    legalNotices: LEGAL_NOTICES,
     authService,
     publishMessage,
 
@@ -500,7 +460,6 @@ export function createContainer(deps: {
     emailVerificationService,
     accountService,
     workspacesService,
-    workspaceBillingService,
     personalFeedMovesService,
     discordServersService,
     userFeedConnectionEventsService,
@@ -509,8 +468,6 @@ export function createContainer(deps: {
     userFeedsService,
     feedConnectionsDiscordChannelsService,
     userFeedManagementInvitesService,
-    paddleWebhooksService,
-    supporterSubscriptionsService,
     legacyFeedConversionService,
     scheduleHandlerService,
     messageBrokerEventsService,

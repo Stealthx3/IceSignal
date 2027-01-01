@@ -1018,43 +1018,6 @@ describe(
         assert.strictEqual(body.code, "FEED_USER_MISSING_MANAGE_GUILD");
       });
 
-      it("returns 400 INSUFFICIENT_SUPPORTER_LEVEL for non-supporter creating webhook connection", async () => {
-        let supporterCtx: AppTestContext;
-
-        try {
-          supporterCtx = await createAppTestContext({
-            configOverrides: { BACKEND_API_ENABLE_SUPPORTERS: true },
-          });
-
-          const discordUserId = generateSnowflake();
-          const user = await supporterCtx.asUser(discordUserId);
-          const webhookId = generateSnowflake();
-
-          const feed = await supporterCtx.container.userFeedRepository.create({
-            title: "Non Supporter Webhook Feed",
-            url: "https://example.com/non-supporter-webhook.xml",
-            user: { id: generateTestId(), discordUserId },
-          });
-
-          const response = await user.fetch(
-            `/api/v1/user-feeds/${feed.id}/connections/discord-channels`,
-            {
-              method: "POST",
-              body: JSON.stringify({
-                name: "Webhook Connection",
-                webhook: { id: webhookId },
-              }),
-            },
-          );
-
-          assert.strictEqual(response.status, 400);
-          const body = (await response.json()) as { code: string };
-          assert.strictEqual(body.code, "INSUFFICIENT_SUPPORTER_LEVEL");
-        } finally {
-          await supporterCtx!.teardown();
-        }
-      });
-
       it("returns 403 WEBHOOKS_MANAGE_MISSING_PERMISSIONS when bot cannot access webhook", async () => {
         let supporterCtx: AppTestContext;
 

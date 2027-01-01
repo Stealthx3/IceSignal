@@ -299,7 +299,7 @@ describe("DiscordUsersService", { concurrency: true }, () => {
       );
     });
 
-    it("returns the user with supporter details if they are a supporter", async () => {
+    it("returns the user with the limits of their benefits", async () => {
       const accessToken = "abc";
       const user = {
         id: "user_id",
@@ -337,44 +337,7 @@ describe("DiscordUsersService", { concurrency: true }, () => {
       );
       assert.strictEqual(result.maxFeeds, supporterBenefits.maxFeeds);
       assert.strictEqual(result.maxUserFeeds, supporterBenefits.maxUserFeeds);
-      assert.deepStrictEqual(result.supporter, {
-        guilds: supporterBenefits.guilds,
-        maxFeeds: supporterBenefits.maxFeeds,
-        maxGuilds: supporterBenefits.maxGuilds,
-        expireAt: supporterBenefits.expireAt,
-      });
-    });
-
-    it("returns the user with no supporter details if they are not a supporter", async () => {
-      const accessToken = "abc";
-      const user = {
-        id: "user_id",
-        username: "test",
-        discriminator: "0",
-        avatar: "icon_hash",
-      };
-      const supporterBenefits = {
-        isSupporter: false,
-        guilds: [],
-        maxFeeds: 10,
-        maxGuilds: 10,
-        maxUserFeeds: 5,
-        maxUserFeedsComposition: { base: 5, legacy: 0 },
-      };
-      const ctx = harness.createContext({
-        discordApiService: {
-          executeBearerRequest: () => Promise.resolve(user),
-        },
-        supportersService: {
-          getBenefitsOfDiscordUser: () => Promise.resolve(supporterBenefits),
-        },
-      });
-
-      const result = await ctx.service.getUser(accessToken);
-
-      assert.strictEqual(result.id, user.id);
-      assert.strictEqual(result.username, user.username);
-      assert.strictEqual(result.supporter, undefined);
+      assert.ok(!("supporter" in result));
     });
   });
 

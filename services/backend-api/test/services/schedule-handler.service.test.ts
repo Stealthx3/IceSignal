@@ -1674,68 +1674,12 @@ describe("ScheduleHandlerService", { concurrency: false }, () => {
   });
 
   describe("enforceUserFeedLimits", () => {
-    it("passes correctly mapped benefits to userFeedsService", async () => {
-      const ctx = harness.createContext({
-        supportersService: {
-          allUserBenefits: [
-            {
-              discordUserId: "user1",
-              maxUserFeeds: 10,
-              maxDailyArticles: 500,
-              refreshRateSeconds: 120,
-              isSupporter: true,
-            },
-            {
-              discordUserId: "user2",
-              maxUserFeeds: 5,
-              maxDailyArticles: 100,
-              refreshRateSeconds: 600,
-              isSupporter: false,
-            },
-          ],
-        },
-      });
-
-      await ctx.service.enforceUserFeedLimits();
-
-      assert.strictEqual(
-        ctx.userFeedsService.enforceAllUserFeedLimits.mock.callCount(),
-        1,
-      );
-      const callArgs =
-        ctx.userFeedsService.enforceAllUserFeedLimits.mock.calls[0]?.arguments;
-      assert.ok(callArgs);
-      assert.deepStrictEqual(callArgs[0], [
-        { discordUserId: "user1", maxUserFeeds: 10, refreshRateSeconds: 120 },
-        { discordUserId: "user2", maxUserFeeds: 5, refreshRateSeconds: 600 },
-      ]);
-    });
-
-    it("handles empty benefits array", async () => {
-      const ctx = harness.createContext({
-        supportersService: {
-          allUserBenefits: [],
-        },
-      });
-
-      await ctx.service.enforceUserFeedLimits();
-
-      assert.strictEqual(
-        ctx.userFeedsService.enforceAllUserFeedLimits.mock.callCount(),
-        1,
-      );
-      const callArgs =
-        ctx.userFeedsService.enforceAllUserFeedLimits.mock.calls[0]?.arguments;
-      assert.ok(callArgs);
-      assert.deepStrictEqual(callArgs[0], []);
-    });
-
-    it("refuses to run with supporters off, and says why", async () => {
-      const ctx = harness.createContext({ supportersEnabled: false });
+    it("refuses to run, and says why", async () => {
+      const ctx = harness.createContext();
 
       await assert.rejects(
         ctx.service.enforceUserFeedLimits(),
-        /BACKEND_API_ENABLE_SUPPORTERS is off/,
+        /supporter plans are gone/,
       );
       assert.strictEqual(
         ctx.userFeedsService.enforceAllUserFeedLimits.mock.callCount(),

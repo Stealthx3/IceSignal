@@ -16,10 +16,8 @@ export async function getMeHandler(
     id: user.id,
     username: user.username,
     iconUrl: user.avatarUrl,
-    supporter: user.supporter,
     maxFeeds: user.maxFeeds,
     maxUserFeeds: user.maxUserFeeds,
-    maxUserFeedsComposition: user.maxUserFeedsComposition,
     allowCustomPlaceholders: user.allowCustomPlaceholders,
   });
 }

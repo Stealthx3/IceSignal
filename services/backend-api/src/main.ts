@@ -8,11 +8,13 @@ import {
 import { createContainer } from "./container";
 import { createApp, startApp } from "./app";
 import logger from "./infra/logger";
+import { warnAboutPaddleSettings } from "./shared/utils/billing";
 
 async function main() {
   const config = loadConfig();
 
   logger.info("Starting backend-api-next...");
+  warnAboutPaddleSettings(config);
 
   // Initialize infrastructure
   const mongoConnection = await createMongoConnection(
