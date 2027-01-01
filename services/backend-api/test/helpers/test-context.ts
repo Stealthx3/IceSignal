@@ -55,16 +55,6 @@ export async function createServiceTestContext(
   };
 }
 
-export interface CreateSupporterData {
-  id: string;
-  guilds?: string[];
-  expireAt?: Date;
-  maxFeeds?: number;
-  maxUserFeeds?: number;
-  maxGuilds?: number;
-  allowCustomPlaceholders?: boolean;
-}
-
 export interface AppTestContext {
   connection: Connection;
   app: FastifyInstance;
@@ -75,7 +65,6 @@ export interface AppTestContext {
   fetch(path: string, options?: RequestInit): Promise<Response>;
   setSession(accessToken: SessionAccessToken): Promise<string>;
   asUser(discordUserId: string): Promise<AuthenticatedUser>;
-  createSupporter(data: CreateSupporterData): Promise<void>;
   teardown(): Promise<void>;
 }
 
@@ -111,6 +100,7 @@ function createTestConfig(overrides?: Partial<Config>): Config {
     BACKEND_API_USER_FEEDS_API_KEY: "test-api-key",
 
     BACKEND_API_DEFAULT_REFRESH_RATE_MINUTES: 10,
+    BACKEND_API_MINIMUM_REFRESH_RATE_MINUTES: undefined,
     BACKEND_API_DEFAULT_MAX_FEEDS: 5,
     BACKEND_API_DEFAULT_MAX_USER_FEEDS: 5,
     BACKEND_API_DEFAULT_MAX_WORKSPACE_FEEDS: 140,
@@ -120,17 +110,7 @@ function createTestConfig(overrides?: Partial<Config>): Config {
     BACKEND_API_DEFAULT_TIMEZONE: "UTC",
     BACKEND_API_DEFAULT_DATE_LANGUAGE: "en",
 
-    BACKEND_API_SUBSCRIPTIONS_ENABLED: false,
-    BACKEND_API_SUBSCRIPTIONS_HOST: undefined,
-    BACKEND_API_SUBSCRIPTIONS_ACCESS_TOKEN: undefined,
-
-    BACKEND_API_ENABLE_SUPPORTERS: false,
-    BACKEND_API_DEFAULT_MAX_SUPPORTER_USER_FEEDS: 5,
-    BACKEND_API_MAX_DAILY_ARTICLES_SUPPORTER: 100,
-    BACKEND_API_MAX_DAILY_ARTICLES_DEFAULT: 0,
-    BACKEND_API_SUPPORTER_GUILD_ID: undefined,
-    BACKEND_API_SUPPORTER_ROLE_ID: undefined,
-    BACKEND_API_SUPPORTER_SUBROLE_IDS: undefined,
+    BACKEND_API_MAX_DAILY_ARTICLES_DEFAULT: 100,
 
     BACKEND_API_SMTP_HOST: undefined,
     BACKEND_API_SMTP_USERNAME: undefined,
@@ -147,12 +127,7 @@ function createTestConfig(overrides?: Partial<Config>): Config {
     BACKEND_API_SOURCE_URL: undefined,
     ICESIGNAL_VERSION: undefined,
 
-    BACKEND_API_PADDLE_KEY: undefined,
-    BACKEND_API_PADDLE_URL: undefined,
-    BACKEND_API_PADDLE_WEBHOOK_SECRET: undefined,
-
     BACKEND_API_ALLOW_LEGACY_REVERSION: false,
-
 
     BACKEND_API_ENCRYPTION_KEY_HEX: undefined,
 
@@ -302,19 +277,6 @@ export async function createAppTestContext(
           });
         },
       };
-    },
-
-    async createSupporter(data: CreateSupporterData) {
-      await container.supporterRepository.create({
-        id: data.id,
-        guilds: data.guilds ?? [],
-        expireAt: data.expireAt,
-        maxFeeds: data.maxFeeds,
-        maxUserFeeds: data.maxUserFeeds,
-        maxGuilds: data.maxGuilds,
-        allowCustomPlaceholders: data.allowCustomPlaceholders,
-        patron: false,
-      });
     },
 
     async teardown() {

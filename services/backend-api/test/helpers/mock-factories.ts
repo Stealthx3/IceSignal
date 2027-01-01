@@ -1,17 +1,11 @@
 import { mock, type Mock } from "node:test";
 import type { UserFeedsServiceDeps } from "../../src/services/user-feeds/types";
-import type { SupportersServiceDeps } from "../../src/services/supporters/supporters.service";
-import type { PatronBenefits } from "../../src/services/patrons/types";
 import { GetArticlesResponseRequestStatus } from "../../src/services/feed-handler/types";
 import type { IDiscordChannelConnection } from "../../src/repositories/interfaces/feed-connection.types";
 import type { FeedConnectionDisabledCode } from "../../src/repositories/shared/enums";
 import type { SessionAccessToken } from "../../src/services/discord-auth/types";
-import type { FeedBenefitsScope } from "../../src/services/supporters/feed-benefits-scope";
-import {
-  PREMIUM_FEED_ALLOWANCES,
-  FREE_PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS,
-  resolveWorkspacePremiumAllowance,
-} from "../../src/shared/utils/billing";
+import type { LimitsScope } from "../../src/services/limits/limits-scope";
+import type { FeedLimits } from "../../src/services/limits/limits.service";
 import { generateTestId } from "./test-id";
 
 export function createMockAccessToken(userId: string): SessionAccessToken {
@@ -86,86 +80,38 @@ export function createMockFeedsService(
   } as unknown as UserFeedsServiceDeps["feedsService"];
 }
 
-export interface MockSupportersOptions {
+export interface MockLimitsOptions {
   maxUserFeeds?: number;
+  workspaceMaxFeeds?: number;
   maxDailyArticles?: number;
   refreshRateSeconds?: number;
-  isSupporter?: boolean;
-  billingEnabled?: boolean;
-  defaultMaxUserFeeds?: number;
-  defaultRefreshRateSeconds?: number;
-  defaultSupporterRefreshRateSeconds?: number;
-  workspaceMaxFeeds?: number;
-  workspaceMaxDailyArticles?: number;
-  workspaceRefreshRateSeconds?: number;
-  workspaceAllowWebhooks?: boolean;
+  minimumRefreshRateSeconds?: number;
 }
 
-export function createMockSupportersService(
-  options: MockSupportersOptions = {},
-): UserFeedsServiceDeps["supportersService"] {
-  const personalBenefits = {
-    maxUserFeeds: options.maxUserFeeds ?? 5,
-    maxDailyArticles: options.maxDailyArticles ?? 100,
-    refreshRateSeconds: options.refreshRateSeconds ?? 600,
-    isSupporter: options.isSupporter ?? false,
-  };
-  const workspaceBenefits = {
-    maxFeeds: options.workspaceMaxFeeds ?? 5,
-    maxDailyArticles: options.workspaceMaxDailyArticles ?? 100,
-    refreshRateSeconds: options.workspaceRefreshRateSeconds ?? 600,
-    premiumFeedAllowance: resolveWorkspacePremiumAllowance(
-      options.workspaceMaxFeeds ?? 5,
-    ),
-    isSupporter: true,
-    allowWebhooks: options.workspaceAllowWebhooks ?? false,
-    dormant: false,
-  };
+export function createMockLimitsService(
+  options: MockLimitsOptions = {},
+): UserFeedsServiceDeps["limitsService"] {
+  const maxUserFeeds = options.maxUserFeeds ?? 5;
+  const maxDailyArticles = options.maxDailyArticles ?? 100;
+  const refreshRateSeconds = options.refreshRateSeconds ?? 600;
+  const minimumRefreshRateSeconds =
+    options.minimumRefreshRateSeconds ?? refreshRateSeconds;
 
   return {
-    defaultMaxUserFeeds: options.defaultMaxUserFeeds ?? 5,
-    defaultRefreshRateSeconds: options.defaultRefreshRateSeconds ?? 600,
-    defaultSupporterRefreshRateSeconds:
-      options.defaultSupporterRefreshRateSeconds ?? 120,
-    getBenefitsOfDiscordUser: async () => personalBenefits,
-    getWorkspaceBenefits: async () => workspaceBenefits,
-    resolveFeedBenefits: async (scope: FeedBenefitsScope) =>
-      scope.scope === "workspace"
-        ? {
-            ...workspaceBenefits,
-            allowCustomPlaceholders: true,
-            allowExternalProperties: true,
-            articleRateLimits: [
-              {
-                max: workspaceBenefits.maxDailyArticles,
-                timeWindowSeconds: 86400,
-              },
-            ],
-          }
-        : {
-            isSupporter: personalBenefits.isSupporter,
-            maxFeeds: personalBenefits.maxUserFeeds,
-            maxDailyArticles: personalBenefits.maxDailyArticles,
-            refreshRateSeconds: personalBenefits.refreshRateSeconds,
-            premiumFeedAllowance: personalBenefits.isSupporter
-              ? PREMIUM_FEED_ALLOWANCES.personal
-              : options.billingEnabled ? PREMIUM_FEED_ALLOWANCES.freePersonal : 0,
-            premiumFeedRefreshRateFloorSeconds:
-              !personalBenefits.isSupporter && options.billingEnabled
-                ? FREE_PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS
-                : 0,
-            allowWebhooks: personalBenefits.isSupporter,
-            allowCustomPlaceholders: personalBenefits.isSupporter,
-            allowExternalProperties: personalBenefits.isSupporter,
-            articleRateLimits: [
-              {
-                max: personalBenefits.maxDailyArticles,
-                timeWindowSeconds: 86400,
-              },
-            ],
-            dormant: false,
-          },
-  } as unknown as UserFeedsServiceDeps["supportersService"];
+    maxDailyArticles,
+    refreshRateSeconds,
+    minimumRefreshRateSeconds,
+    getMaxUserFeeds: async () => maxUserFeeds,
+    getFeedLimits: async (scope: LimitsScope): Promise<FeedLimits> => ({
+      maxFeeds:
+        scope.scope === "workspace"
+          ? (options.workspaceMaxFeeds ?? 5)
+          : maxUserFeeds,
+      maxDailyArticles,
+      refreshRateSeconds,
+      minimumRefreshRateSeconds,
+    }),
+  } as unknown as UserFeedsServiceDeps["limitsService"];
 }
 
 export function createMockUsersService(
@@ -185,151 +131,6 @@ export function createMockUsersService(
     }),
     syncLookupKeys: async () => {},
   } as unknown as UserFeedsServiceDeps["usersService"];
-}
-
-export const DEFAULT_PATRON_BENEFITS: PatronBenefits = {
-  existsAndIsValid: true,
-  maxFeeds: 10,
-  maxUserFeeds: 10,
-  allowWebhooks: true,
-  maxGuilds: 15,
-  refreshRateSeconds: 2,
-  allowCustomPlaceholders: true,
-  maxPatreonPledge: 500,
-};
-
-export interface MockPatronsServiceOptions {
-  isValidPatron?: boolean | (() => boolean);
-  maxBenefits?: Partial<PatronBenefits>;
-}
-
-export interface MockPatronsService {
-  isValidPatron: Mock<() => boolean>;
-  getMaxBenefitsFromPatrons: Mock<() => PatronBenefits>;
-}
-
-export function createMockPatronsService(
-  options: MockPatronsServiceOptions = {},
-): MockPatronsService {
-  const isValidFn = () =>
-    typeof options.isValidPatron === "function"
-      ? options.isValidPatron()
-      : (options.isValidPatron ?? true);
-
-  return {
-    isValidPatron: mock.fn(isValidFn),
-    getMaxBenefitsFromPatrons: mock.fn(() => ({
-      ...DEFAULT_PATRON_BENEFITS,
-      ...options.maxBenefits,
-    })),
-  };
-}
-
-export interface MockGuildSubscriptionsServiceOptions {
-  subscriptions?: unknown[];
-}
-
-export interface MockGuildSubscriptionsService {
-  getAllSubscriptions: Mock<() => Promise<unknown[]>>;
-}
-
-export function createMockGuildSubscriptionsService(
-  options: MockGuildSubscriptionsServiceOptions = {},
-): MockGuildSubscriptionsService {
-  return {
-    getAllSubscriptions: mock.fn(async () => options.subscriptions ?? []),
-  };
-}
-
-export interface MockDiscordApiServiceOptions {
-  guildMember?: { roles: string[] } | null;
-  addRoleError?: Error;
-  removeRoleError?: Error;
-}
-
-export interface MockDiscordApiServiceForSupporters {
-  getGuildMember: Mock<() => Promise<{ roles: string[] } | null>>;
-  addGuildMemberRole: Mock<() => Promise<void>>;
-  removeGuildMemberRole: Mock<() => Promise<void>>;
-}
-
-export function createMockDiscordApiServiceForSupporters(
-  options: MockDiscordApiServiceOptions = {},
-): MockDiscordApiServiceForSupporters {
-  return {
-    getGuildMember: mock.fn(async () => options.guildMember ?? { roles: [] }),
-    addGuildMemberRole: mock.fn(async () => {
-      if (options.addRoleError) throw options.addRoleError;
-    }),
-    removeGuildMemberRole: mock.fn(async () => {
-      if (options.removeRoleError) throw options.removeRoleError;
-    }),
-  };
-}
-
-export interface MockSupporterRepositoryOptions {
-  findByIdResult?: unknown;
-  aggregateWithPatronsResult?: unknown[];
-  aggregateSupportersForGuildsResult?: unknown[];
-  aggregateAllSupportersWithPatronsResult?: unknown[];
-  aggregateAllSupportersWithGuildsResult?: unknown[];
-}
-
-export interface MockSupporterRepository {
-  findById: Mock<() => Promise<unknown>>;
-  findByPaddleEmail: Mock<() => Promise<unknown>>;
-  create: Mock<(supporter: unknown) => Promise<unknown>>;
-  updateGuilds: Mock<() => Promise<unknown>>;
-  deleteAll: Mock<() => Promise<void>>;
-  aggregateWithPatronsAndOverrides: Mock<() => Promise<unknown[]>>;
-  aggregateSupportersForGuilds: Mock<() => Promise<unknown[]>>;
-  aggregateAllSupportersWithPatrons: Mock<() => Promise<unknown[]>>;
-  aggregateAllSupportersWithGuilds: Mock<() => Promise<unknown[]>>;
-}
-
-export function createMockSupporterRepository(
-  options: MockSupporterRepositoryOptions = {},
-): MockSupporterRepository {
-  return {
-    findById: mock.fn(async () => options.findByIdResult ?? null),
-    findByPaddleEmail: mock.fn(async () => null),
-    create: mock.fn(async (supporter: unknown) => supporter),
-    updateGuilds: mock.fn(async () => null),
-    deleteAll: mock.fn(async () => {}),
-    aggregateWithPatronsAndOverrides: mock.fn(
-      async () => options.aggregateWithPatronsResult ?? [],
-    ),
-    aggregateSupportersForGuilds: mock.fn(
-      async () => options.aggregateSupportersForGuildsResult ?? [],
-    ),
-    aggregateAllSupportersWithPatrons: mock.fn(
-      async () => options.aggregateAllSupportersWithPatronsResult ?? [],
-    ),
-    aggregateAllSupportersWithGuilds: mock.fn(
-      async () => options.aggregateAllSupportersWithGuildsResult ?? [],
-    ),
-  };
-}
-
-export interface MockUserFeedLimitOverrideRepositoryOptions {
-  findByIdResult?: unknown;
-  findByIdsNotInResult?: unknown[];
-}
-
-export interface MockUserFeedLimitOverrideRepository {
-  findById: Mock<() => Promise<unknown>>;
-  findByIdsNotIn: Mock<() => Promise<unknown[]>>;
-  deleteAll: Mock<() => Promise<void>>;
-}
-
-export function createMockUserFeedLimitOverrideRepository(
-  options: MockUserFeedLimitOverrideRepositoryOptions = {},
-): MockUserFeedLimitOverrideRepository {
-  return {
-    findById: mock.fn(async () => options.findByIdResult ?? null),
-    findByIdsNotIn: mock.fn(async () => options.findByIdsNotInResult ?? []),
-    deleteAll: mock.fn(async () => {}),
-  };
 }
 
 export interface MockFeedFetcherServiceOptions {

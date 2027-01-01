@@ -13,27 +13,6 @@ import { FeedRejectCode } from "../../src/shared/enums/feed-reject-code";
 describe("MessageBrokerEventsService", { concurrency: true }, () => {
   const harness = createMessageBrokerEventsHarness();
 
-  describe("handleSyncSupporterDiscordRoles", () => {
-    it("should call supportersService.syncDiscordSupporterRoles with the userId", async () => {
-      const ctx = harness.createContext();
-      const userId = "user-123";
-
-      await ctx.service.handleSyncSupporterDiscordRoles({
-        data: { userId },
-      });
-
-      assert.strictEqual(
-        ctx.supportersService.syncDiscordSupporterRoles.mock.callCount(),
-        1,
-      );
-      assert.deepStrictEqual(
-        ctx.supportersService.syncDiscordSupporterRoles.mock.calls[0]
-          ?.arguments,
-        [userId],
-      );
-    });
-  });
-
   describe("handleUrlFailing", () => {
     it("should update health status to Failing by url when no lookupKey", async () => {
       const ctx = harness.createContext();
@@ -253,156 +232,7 @@ describe("MessageBrokerEventsService", { concurrency: true }, () => {
       );
     });
 
-    it("should check premium benefits when feed has custom placeholders", async () => {
-      const mockFeed = {
-        id: "feed-123",
-        url: "https://example.com/feed.xml",
-        maxDailyArticles: 100,
-        connections: {
-          discordChannels: [
-            {
-              id: "conn-1",
-              customPlaceholders: [{ id: "placeholder-1", steps: [] }],
-              details: { channel: { id: "ch-1", guildId: "g-1" } },
-            },
-          ],
-        },
-        user: {
-          discordUserId: "user-123",
-        },
-        users: [{}],
-        workspaces: [],
-      };
-
-      const ctx = harness.createContext({
-        userFeedRepository: {
-          iterateFeedsForDeliveryResult: (async function* () {
-            yield mockFeed;
-          })(),
-        },
-        supportersService: {
-          getBenefitsResult: {
-            allowCustomPlaceholders: true,
-            allowExternalProperties: false,
-          },
-        },
-      });
-
-      await ctx.service.handleUrlFetchCompletedEvent({
-        data: {
-          url: "https://example.com/feed.xml",
-          rateSeconds: 600,
-        },
-      });
-
-      assert.strictEqual(
-        ctx.supportersService.resolveFeedBenefits.mock.callCount(),
-        1,
-      );
-      assert.deepStrictEqual(
-        ctx.supportersService.resolveFeedBenefits.mock.calls[0]?.arguments,
-        [{ scope: "personal", discordUserId: "user-123" }],
-      );
-    });
-
-    it("should check premium benefits when feed has external properties", async () => {
-      const mockFeed = {
-        id: "feed-123",
-        url: "https://example.com/feed.xml",
-        maxDailyArticles: 100,
-        externalProperties: [
-          {
-            id: "prop-1",
-            sourceField: "title",
-            cssSelector: ".title",
-            label: "Title",
-          },
-        ],
-        connections: {
-          discordChannels: [
-            {
-              id: "conn-1",
-              details: { channel: { id: "ch-1", guildId: "g-1" } },
-            },
-          ],
-        },
-        user: {
-          discordUserId: "user-123",
-        },
-        users: [{}],
-        workspaces: [],
-      };
-
-      const ctx = harness.createContext({
-        userFeedRepository: {
-          iterateFeedsForDeliveryResult: (async function* () {
-            yield mockFeed;
-          })(),
-        },
-        supportersService: {
-          getBenefitsResult: {
-            allowCustomPlaceholders: false,
-            allowExternalProperties: true,
-          },
-        },
-      });
-
-      await ctx.service.handleUrlFetchCompletedEvent({
-        data: {
-          url: "https://example.com/feed.xml",
-          rateSeconds: 600,
-        },
-      });
-
-      assert.strictEqual(
-        ctx.supportersService.resolveFeedBenefits.mock.callCount(),
-        1,
-      );
-    });
-
-    it("should not check premium benefits when feed has no premium features", async () => {
-      const mockFeed = {
-        id: "feed-123",
-        url: "https://example.com/feed.xml",
-        maxDailyArticles: 100,
-        connections: {
-          discordChannels: [
-            {
-              id: "conn-1",
-              details: { channel: { id: "ch-1", guildId: "g-1" } },
-            },
-          ],
-        },
-        user: {
-          discordUserId: "user-123",
-        },
-        users: [{}],
-        workspaces: [],
-      };
-
-      const ctx = harness.createContext({
-        userFeedRepository: {
-          iterateFeedsForDeliveryResult: (async function* () {
-            yield mockFeed;
-          })(),
-        },
-      });
-
-      await ctx.service.handleUrlFetchCompletedEvent({
-        data: {
-          url: "https://example.com/feed.xml",
-          rateSeconds: 600,
-        },
-      });
-
-      assert.strictEqual(
-        ctx.supportersService.resolveFeedBenefits.mock.callCount(),
-        0,
-      );
-    });
-
     it("should continue processing other feeds when one feed fails", async () => {
-      let callCount = 0;
       const mockFeed1 = {
         id: "feed-1",
         url: "https://example.com/feed1.xml",
@@ -437,26 +267,14 @@ describe("MessageBrokerEventsService", { concurrency: true }, () => {
             yield mockFeed2;
           })(),
         },
-        supportersService: {
-          getBenefitsResult: {
-            allowCustomPlaceholders: true,
-            allowExternalProperties: false,
-          },
-        },
-      });
+        publishMessageFn: async (_queue, message) => {
+          const { data } = message as { data: { feed: { id: string } } };
 
-      ctx.supportersService.resolveFeedBenefits.mock.mockImplementation(
-        async () => {
-          callCount++;
-          if (callCount === 1) {
+          if (data.feed.id === "feed-1") {
             throw new Error("Simulated error");
           }
-          return {
-            allowCustomPlaceholders: false,
-            allowExternalProperties: false,
-          };
         },
-      );
+      });
 
       await ctx.service.handleUrlFetchCompletedEvent({
         data: {
@@ -465,7 +283,7 @@ describe("MessageBrokerEventsService", { concurrency: true }, () => {
         },
       });
 
-      assert.strictEqual(ctx.publishMessage.mock.callCount(), 1);
+      assert.strictEqual(ctx.publishMessage.mock.callCount(), 2);
     });
   });
 
@@ -1170,19 +988,8 @@ describe("MessageBrokerEventsService", { concurrency: true }, () => {
       );
     });
 
-    it("publishes workspace-granted custom placeholders and external properties", async () => {
-      const ctx = harness.createContext({
-        supportersService: {
-          getBenefitsResult: {
-            allowCustomPlaceholders: false,
-            allowExternalProperties: false,
-          },
-          resolveFeedBenefitsResult: {
-            allowCustomPlaceholders: true,
-            allowExternalProperties: true,
-          },
-        },
-      });
+    it("publishes a feed's custom placeholders and external properties", async () => {
+      const ctx = harness.createContext();
       const customPlaceholder = { id: "placeholder-1", steps: [] };
       const externalProperty = {
         id: "property-1",
@@ -1211,9 +1018,9 @@ describe("MessageBrokerEventsService", { concurrency: true }, () => {
         externalProperties: [externalProperty],
       };
 
-      await ctx.service.emitDeliverFeedArticlesEventWithPremiumCheck(
-        userFeed as never,
-      );
+      await ctx.service.emitDeliverFeedArticlesEvent({
+        userFeed: userFeed as never,
+      });
 
       const [, message] = ctx.publishMessage.mock.calls[0]?.arguments || [];
       const data = (
@@ -1266,9 +1073,6 @@ describe("MessageBrokerEventsService", { concurrency: true }, () => {
 
       await ctx.service.emitDeliverFeedArticlesEvent({
         userFeed: userFeed as never,
-        maxDailyArticles: 100,
-        parseCustomPlaceholders: false,
-        parseExternalProperties: false,
         user: { externalCredentials: [], preferences: {} } as never,
       });
 
@@ -1327,9 +1131,6 @@ describe("MessageBrokerEventsService", { concurrency: true }, () => {
 
       await ctx.service.emitDeliverFeedArticlesEvent({
         userFeed: userFeed as never,
-        maxDailyArticles: 100,
-        parseCustomPlaceholders: false,
-        parseExternalProperties: false,
       });
 
       const [, message] = ctx.publishMessage.mock.calls[0]?.arguments || [];

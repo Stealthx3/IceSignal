@@ -12,12 +12,12 @@ import {
   type ServiceTestContext,
 } from "./test-context";
 import {
-  createMockSupportersService,
-  type MockSupportersOptions,
+  createMockLimitsService,
+  type MockLimitsOptions,
 } from "./mock-factories";
 import { generateTestId } from "./test-id";
 
-export interface TestContextOptions extends MockSupportersOptions {}
+export interface TestContextOptions extends MockLimitsOptions {}
 
 export interface CreateFeedWithInviteInput {
   ownerDiscordUserId?: string;
@@ -92,10 +92,10 @@ export function createUserFeedManagementInvitesHarness(): UserFeedManagementInvi
 
       const serviceDeps: UserFeedManagementInvitesServiceDeps = {
         userFeedRepository,
-        supportersService: createMockSupportersService({
+        limitsService: createMockLimitsService({
           maxUserFeeds: options.maxUserFeeds ?? 100,
           ...options,
-        }) as unknown as UserFeedManagementInvitesServiceDeps["supportersService"],
+        }) as unknown as UserFeedManagementInvitesServiceDeps["limitsService"],
       };
 
       const service = new UserFeedManagementInvitesService(serviceDeps);

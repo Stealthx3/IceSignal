@@ -1341,11 +1341,6 @@ describe(
         const webhookId = generateSnowflake();
         const webhookToken = "wh-token-1";
 
-        await ctx.createSupporter({
-          id: discordUserId,
-          expireAt: new Date("2030-12-31"),
-        });
-
         setupDiscordMocks(channelId, guildId, user.accessToken.access_token);
 
         ctx.discordMockServer.registerRoute(

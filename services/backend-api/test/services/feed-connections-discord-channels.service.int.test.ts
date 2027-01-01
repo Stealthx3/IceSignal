@@ -28,10 +28,6 @@ import {
   type AppTestContext,
 } from "../helpers/test-context";
 import type { IUserFeed } from "../../src/repositories/interfaces/user-feed.types";
-import {
-  getFeedBenefitsScope,
-  type FeedBenefitsScope,
-} from "../../src/services/supporters/feed-benefits-scope";
 import type { IDiscordChannelConnection } from "../../src/repositories/interfaces/feed-connection.types";
 import {
   FeedConnectionDisabledCode,
@@ -148,10 +144,6 @@ describe(
       validateFilters: ReturnType<typeof mock.fn>;
       sendTestArticle: ReturnType<typeof mock.fn>;
     };
-    let mockSupportersService: {
-      getBenefitsOfDiscordUser: ReturnType<typeof mock.fn>;
-      resolveFeedBenefits: ReturnType<typeof mock.fn>;
-    };
     let mockUsersService: {
       getOrCreateUserByDiscordId: ReturnType<typeof mock.fn>;
     };
@@ -168,26 +160,6 @@ describe(
           Promise.resolve({ status: TestDeliveryStatus.Success }),
         ),
       };
-      const getBenefitsOfDiscordUser = mock.fn((_discordUserId?: string) =>
-        Promise.resolve({
-          allowCustomPlaceholders: true,
-          allowExternalProperties: true,
-        }),
-      );
-      mockSupportersService = {
-        getBenefitsOfDiscordUser,
-        resolveFeedBenefits: mock.fn(async (scope: FeedBenefitsScope) => ({
-          maxFeeds: 5,
-          maxDailyArticles: 100,
-          refreshRateSeconds: 600,
-          allowWebhooks: true,
-          articleRateLimits: [],
-          dormant: false,
-          ...(await getBenefitsOfDiscordUser(
-            scope.scope === "personal" ? scope.discordUserId : undefined,
-          )),
-        })),
-      };
       mockUsersService = {
         getOrCreateUserByDiscordId: mock.fn(() =>
           Promise.resolve({ preferences: {} }),
@@ -200,10 +172,6 @@ describe(
         mockFeedHandlerService.validateFilters;
       (ctx.container.feedHandlerService as any).sendTestArticle =
         mockFeedHandlerService.sendTestArticle;
-      (ctx.container.supportersService as any).getBenefitsOfDiscordUser =
-        mockSupportersService.getBenefitsOfDiscordUser;
-      (ctx.container.supportersService as any).resolveFeedBenefits =
-        mockSupportersService.resolveFeedBenefits;
       (ctx.container.usersService as any).getOrCreateUserByDiscordId =
         mockUsersService.getOrCreateUserByDiscordId;
     });
@@ -216,8 +184,6 @@ describe(
       mockFeedsService.canUseChannel.mock.resetCalls();
       mockFeedHandlerService.validateFilters.mock.resetCalls();
       mockFeedHandlerService.sendTestArticle.mock.resetCalls();
-      mockSupportersService.getBenefitsOfDiscordUser.mock.resetCalls();
-      mockSupportersService.resolveFeedBenefits.mock.resetCalls();
       mockUsersService.getOrCreateUserByDiscordId.mock.resetCalls();
 
       mockFeedsService.canUseChannel.mock.mockImplementation(() =>
@@ -228,26 +194,6 @@ describe(
       );
       mockFeedHandlerService.sendTestArticle.mock.mockImplementation(() =>
         Promise.resolve({ status: TestDeliveryStatus.Success }),
-      );
-      mockSupportersService.getBenefitsOfDiscordUser.mock.mockImplementation(
-        () =>
-          Promise.resolve({
-            allowCustomPlaceholders: true,
-            allowExternalProperties: true,
-          }),
-      );
-      mockSupportersService.resolveFeedBenefits.mock.mockImplementation(
-        async (scope: FeedBenefitsScope) => ({
-          maxFeeds: 5,
-          maxDailyArticles: 100,
-          refreshRateSeconds: 600,
-          allowWebhooks: true,
-          articleRateLimits: [],
-          dormant: false,
-          ...(await mockSupportersService.getBenefitsOfDiscordUser(
-            scope.scope === "personal" ? scope.discordUserId : undefined,
-          )),
-        }),
       );
       mockUsersService.getOrCreateUserByDiscordId.mock.mockImplementation(() =>
         Promise.resolve({ preferences: {} }),
@@ -827,7 +773,6 @@ describe(
         const updateInput = {
           accessToken: "access-token",
           oldConnection,
-          benefitsScope: getFeedBenefitsScope(undefined, "user-id"),
           updates: {
             name: "updatedName",
             filters: { expression: { foo: "bar" } },
@@ -966,7 +911,6 @@ describe(
           connectionIdToUse,
           {
             accessToken: "access-token",
-            benefitsScope: getFeedBenefitsScope(undefined, createdFeed.user.discordUserId),
             oldConnection,
             updates: {
               disabledCode: FeedConnectionDisabledCode.BadFormat,
@@ -1007,7 +951,6 @@ describe(
           {
             accessToken: "access-token",
             oldConnection,
-            benefitsScope: getFeedBenefitsScope(undefined, createdFeed.user.discordUserId),
             updates: { splitOptions },
           },
         );
@@ -1054,7 +997,6 @@ describe(
           {
             accessToken: "access-token",
             oldConnection,
-            benefitsScope: getFeedBenefitsScope(undefined, createdFeed.user.discordUserId),
             updates: {
               filters: null,
               disabledCode: null,
@@ -1108,7 +1050,6 @@ describe(
               connectionIdToUse,
               {
                 accessToken: "access-token",
-                benefitsScope: getFeedBenefitsScope(undefined, createdFeed.user.discordUserId),
                 oldConnection,
                 updates: {
                   details: { channel: { id: "updatedChannelId" } },
@@ -1147,7 +1088,6 @@ describe(
               connectionIdToUse,
               {
                 accessToken: "access-token",
-                benefitsScope: getFeedBenefitsScope(undefined, createdFeed.user.discordUserId),
                 oldConnection,
                 updates: {
                   details: { channel: { id: "updatedChannelId" } },
@@ -1187,7 +1127,6 @@ describe(
               {
                 accessToken: "access-token",
                 oldConnection,
-                benefitsScope: getFeedBenefitsScope(undefined, createdFeed.user.discordUserId),
                 updates: {
                   filters: {
                     expression: { foo: "bar", baz: "qux" },
@@ -1622,17 +1561,15 @@ describe(
         assert.deepStrictEqual(result, testResult);
       });
 
-      it("strips custom placeholders when user is not allowed", async () => {
+      it("sends custom placeholders", async () => {
         const connectionIdToUse = objectId();
         const guildId = "guild-id";
-
-        mockSupportersService.getBenefitsOfDiscordUser.mock.mockImplementation(
-          () =>
-            Promise.resolve({
-              allowCustomPlaceholders: false,
-              allowExternalProperties: true,
-            }),
-        );
+        const customPlaceholder = {
+          id: "placeholder-1",
+          referenceName: "test",
+          sourcePlaceholder: "title",
+          steps: [],
+        };
 
         const createdFeed = await createFeed(ctx, {
           connections: {
@@ -1657,14 +1594,7 @@ describe(
           targetConnection,
           {
             previewInput: {
-              customPlaceholders: [
-                {
-                  id: "placeholder-1",
-                  referenceName: "test",
-                  sourcePlaceholder: "title",
-                  steps: [],
-                },
-              ],
+              customPlaceholders: [customPlaceholder],
             },
           },
         );
@@ -1684,21 +1614,18 @@ describe(
         };
         assert.deepStrictEqual(
           callArg.details.mediumDetails.customPlaceholders,
-          [],
+          [customPlaceholder],
         );
       });
 
-      it("strips external properties when user is not allowed", async () => {
+      it("sends external properties", async () => {
         const connectionIdToUse = objectId();
         const guildId = "guild-id";
-
-        mockSupportersService.getBenefitsOfDiscordUser.mock.mockImplementation(
-          () =>
-            Promise.resolve({
-              allowCustomPlaceholders: true,
-              allowExternalProperties: false,
-            }),
-        );
+        const externalProperty = {
+          sourceField: "field1",
+          label: "Label 1",
+          cssSelector: ".selector",
+        };
 
         const createdFeed = await createFeed(ctx, {
           connections: {
@@ -1723,13 +1650,7 @@ describe(
           targetConnection,
           {
             previewInput: {
-              externalProperties: [
-                {
-                  sourceField: "field1",
-                  label: "Label 1",
-                  cssSelector: ".selector",
-                },
-              ],
+              externalProperties: [externalProperty],
             },
           },
         );
@@ -1747,7 +1668,9 @@ describe(
             };
           };
         };
-        assert.deepStrictEqual(callArg.details.feed.externalProperties, []);
+        assert.deepStrictEqual(callArg.details.feed.externalProperties, [
+          externalProperty,
+        ]);
       });
 
       it("filters out embed fields without name or value", async () => {

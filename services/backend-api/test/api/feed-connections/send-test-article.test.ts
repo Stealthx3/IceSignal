@@ -7,7 +7,6 @@ import {
 } from "../../helpers/test-context";
 import { generateSnowflake, generateTestId } from "../../helpers/test-id";
 import { createMockFeedHandlerApi } from "../../helpers/mock-apis";
-import { buildPaddleCustomer } from "../../helpers/paddle-fixtures";
 import { UserFeedManagerStatus } from "../../../src/repositories/shared/enums";
 
 const feedHandler = createMockFeedHandlerApi();
@@ -148,15 +147,10 @@ describe(
       assert.strictEqual(body.result.status, "SUCCESS");
     });
 
-    it("uses workspace subscription entitlements for premium preview fields", async () => {
+    it("sends custom placeholders and external properties for a workspace feed", async () => {
       const localFeedHandler = createMockFeedHandlerApi();
       const localCtx = await createAppTestContext({
         mockApis: { feedHandler: localFeedHandler },
-        configOverrides: {
-          BACKEND_API_ENABLE_SUPPORTERS: true,
-          BACKEND_API_PADDLE_KEY: "test-paddle-key",
-          BACKEND_API_PADDLE_URL: localFeedHandler.server.host,
-        },
       });
 
       try {
@@ -169,22 +163,11 @@ describe(
         const workspace =
           await localCtx.container.workspaceRepository.createWorkspaceWithOwner(
             {
-              name: "Premium Preview Workspace",
-              slug: `premium-preview-${generateTestId()}`,
+              name: "Preview Workspace",
+              slug: `preview-${generateTestId()}`,
               ownerUserId: storedUser.id,
             },
           );
-
-        await localCtx.connection.collection("workspaces").updateOne(
-          { _id: new Types.ObjectId(workspace.id) },
-          {
-            $set: {
-              paddleCustomer: buildPaddleCustomer({
-                subscriptionId: generateTestId(),
-              }),
-            },
-          },
-        );
 
         const connectionId = generateTestId();
         const feed = await localCtx.container.userFeedRepository.create({

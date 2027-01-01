@@ -1,7 +1,6 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert";
 import {
-  FeedConnectionDisabledCode,
   UserFeedDisabledCode,
 } from "../../src/repositories/shared/enums";
 import {
@@ -249,24 +248,19 @@ describe("UserFeedsService", { concurrency: true }, () => {
     });
   });
 
-  describe("premium feeds (access, refresh rate)", () => {
+  describe("platform feeds", () => {
     const REDDIT_URL = "https://www.reddit.com/r/gaming";
     const OTHER_PLATFORM_URL = "https://x.com/someuser";
     const FLOOR_SECONDS = 3600;
-    // The harness default tier rate (600s) sits below the floor, so every
-    // floor-bearing platform write-path assertion exercises the clamp. The
-    // raised feed caps keep the regular feed limit out of the way of the
-    // allowance assertions.
-    const supporterOptions = {
-      billingEnabled: true,
-      isSupporter: true,
+    // The harness default rate (600s) sits below the floor, so every
+    // floor-bearing platform write-path assertion exercises the clamp.
+    const redditOptions = {
       maxUserFeeds: 20,
-      workspaceMaxFeeds: 20,
       feedHandler: { url: REDDIT_URL, feedTitle: "gaming" },
     };
     // These options classify the mock fetch as x.com.
-    const floorSupporterOptions = {
-      ...supporterOptions,
+    const platformOptions = {
+      ...redditOptions,
       feedHandler: { url: OTHER_PLATFORM_URL, feedTitle: "X" },
     };
 
@@ -286,46 +280,29 @@ describe("UserFeedsService", { concurrency: true }, () => {
         { url: OTHER_PLATFORM_URL },
       );
 
-    describe("access gate", () => {
-      it("creates a metered feed for a paid plan", async () => {
-        const ctx = await harness.createContext({
-          billingEnabled: true,
-          isSupporter: true,
-          feedHandler: { url: OTHER_PLATFORM_URL, feedTitle: "X" },
-        });
+    describe("adding", () => {
+      it("creates a metered feed, and a second one", async () => {
+        const ctx = await harness.createContext(platformOptions);
 
         const feed = await addOtherPlatform(ctx);
+        const second = await addOtherPlatform(ctx);
 
-        assert.ok(feed.id);
         assert.strictEqual(feed.isMeteredPlatformFeed, true);
         assert.strictEqual(feed.refreshRateSeconds, FLOOR_SECONDS);
+        assert.strictEqual(second.isMeteredPlatformFeed, true);
       });
 
-      it("allows reddit without a paid plan when its grant is active", async () => {
-        const ctx = await harness.createContext({
-          billingEnabled: true,
-          isSupporter: false,
-          feedHandler: { url: REDDIT_URL, feedTitle: "gaming" },
-        });
+      it("creates a reddit feed when its grant is active", async () => {
+        const ctx = await harness.createContext(redditOptions);
 
         const feed = await addReddit(ctx);
 
         assert.ok(feed.id);
       });
 
-      it("allows a metered feed when billing is disabled (self-host)", async () => {
-        const ctx = await harness.createContext({
-          feedHandler: { url: OTHER_PLATFORM_URL, feedTitle: "X" },
-        });
-
-        const feed = await addOtherPlatform(ctx);
-
-        assert.strictEqual(feed.isMeteredPlatformFeed, true);
-      });
-
       it("fails closed when classification is unavailable", async () => {
         const ctx = await harness.createContext({
-          ...supporterOptions,
+          ...redditOptions,
           feedFetcherApiService: {
             classifyUrlsError: new Error("feed-requests unreachable"),
           },
@@ -337,7 +314,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
 
     describe("refresh-rate floor", () => {
       it("clamps the created refreshRateSeconds to the floor", async () => {
-        const ctx = await harness.createContext(floorSupporterOptions);
+        const ctx = await harness.createContext(platformOptions);
 
         const feed = await addOtherPlatform(ctx);
 
@@ -347,7 +324,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
 
       it("leaves non-premium refresh rates untouched", async () => {
         const ctx = await harness.createContext({
-          ...supporterOptions,
+          ...redditOptions,
           feedHandler: {
             url: "https://example.com/feed.xml",
             feedTitle: "Example",
@@ -363,7 +340,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
       });
 
       it("rejects a user refresh rate below the floor on a platform feed", async () => {
-        const ctx = await harness.createContext(floorSupporterOptions);
+        const ctx = await harness.createContext(platformOptions);
 
         const feed = await addOtherPlatform(ctx);
 
@@ -377,7 +354,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
       });
 
       it("allows a user refresh rate at the floor", async () => {
-        const ctx = await harness.createContext(floorSupporterOptions);
+        const ctx = await harness.createContext(platformOptions);
 
         const feed = await addOtherPlatform(ctx);
 
@@ -390,7 +367,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
       });
 
       it("clamps the stored base rate when a URL change makes a feed premium", async () => {
-        const ctx = await harness.createContext(floorSupporterOptions);
+        const ctx = await harness.createContext(platformOptions);
 
         const feed = await ctx.createFeed({});
 
@@ -403,7 +380,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
       });
 
       it("rejects a sub-floor user rate sent alongside a URL change to platform", async () => {
-        const ctx = await harness.createContext(floorSupporterOptions);
+        const ctx = await harness.createContext(platformOptions);
 
         const feed = await ctx.createFeed({});
 
@@ -417,7 +394,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
       });
 
       it("drops a sub-floor user rate when cloning onto a platform URL", async () => {
-        const ctx = await harness.createContext(floorSupporterOptions);
+        const ctx = await harness.createContext(platformOptions);
 
         const feed = await addOtherPlatform(ctx);
         // Stamp a sub-floor user rate directly; the update path would reject it.
@@ -432,7 +409,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
       });
 
       it("keeps an at-floor user rate when cloning a platform feed", async () => {
-        const ctx = await harness.createContext(floorSupporterOptions);
+        const ctx = await harness.createContext(platformOptions);
 
         const feed = await addOtherPlatform(ctx);
         await ctx.service.updateFeedById(
@@ -448,18 +425,18 @@ describe("UserFeedsService", { concurrency: true }, () => {
 
       describe("reddit exemption", () => {
         it("does not clamp a reddit feed's created rate to the floor", async () => {
-          const ctx = await harness.createContext(supporterOptions);
+          const ctx = await harness.createContext(redditOptions);
 
           const feed = await addReddit(ctx);
 
-          // Reddit is platform-gated but its credentialed fetches are not
-          // metered, so it inherits the regular tier rate.
+          // Reddit is a platform, but its credentialed fetches are not
+          // metered, so it gets the instance's rate.
           assert.strictEqual(feed.isMeteredPlatformFeed, undefined);
           assert.strictEqual(feed.refreshRateSeconds, 600);
         });
 
         it("allows a reddit user rate below the floor", async () => {
-          const ctx = await harness.createContext(supporterOptions);
+          const ctx = await harness.createContext(redditOptions);
 
           const feed = await addReddit(ctx);
 
@@ -472,7 +449,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
         });
 
         it("does not clamp the stored base rate when a URL change makes a feed reddit", async () => {
-          const ctx = await harness.createContext(supporterOptions);
+          const ctx = await harness.createContext(redditOptions);
 
           const feed = await ctx.createFeed({});
 
@@ -487,7 +464,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
 
         it("clears the metered flag when cloning onto a reddit URL", async () => {
           const ctx = await harness.createContext({
-            ...floorSupporterOptions,
+            ...platformOptions,
             feedHandler: {
               url: "https://www.reddit.com/r/other",
               feedTitle: "other",
@@ -508,7 +485,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
         });
 
         it("keeps a sub-floor user rate when cloning a reddit feed", async () => {
-          const ctx = await harness.createContext(supporterOptions);
+          const ctx = await harness.createContext(redditOptions);
 
           const feed = await addReddit(ctx);
           await ctx.service.updateFeedById(
@@ -526,7 +503,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
 
     describe("copy-settings floor", () => {
       it("drops a sub-floor source rate on platform targets but keeps it on regular and reddit targets", async () => {
-        const ctx = await harness.createContext(floorSupporterOptions);
+        const ctx = await harness.createContext(platformOptions);
 
         const platformTarget = await addOtherPlatform(ctx);
         const regularTarget = await ctx.createFeed({});
@@ -561,7 +538,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
       });
 
       it("copies an at-floor source rate to platform and reddit targets", async () => {
-        const ctx = await harness.createContext(floorSupporterOptions);
+        const ctx = await harness.createContext(platformOptions);
 
         const platformTarget = await addOtherPlatform(ctx);
         const redditTarget = await ctx.createFeed({ url: REDDIT_URL });
@@ -595,7 +572,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
     describe("scheduling seam", () => {
       it("emits a premium feed created through addFeed on its rate bucket", async () => {
         const ctx = await harness.createContext({
-          ...supporterOptions,
+          ...redditOptions,
           refreshRateSeconds: 120,
         });
 
@@ -614,8 +591,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
           // The feed carries a lookup key and the harness credential, so
           // fetch resolution needs the decryption key to attach the token.
           config: { BACKEND_API_ENCRYPTION_KEY_HEX: ctx.encryptionKey },
-          supportersService: {},
-          userFeedsService: ctx.service,
+          limitsService: {},
           usersService: {},
           userFeedRepository: ctx.userFeedRepository,
           messageBrokerService: {},
@@ -1150,7 +1126,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
       );
     });
 
-    it("unsets userRefreshRateSeconds if it equals the user's default rate", async () => {
+    it("unsets userRefreshRateSeconds if it equals the instance's rate", async () => {
       const userDefaultRate = 600;
       const ctx = await harness.createContext({
         refreshRateSeconds: userDefaultRate,
@@ -1167,7 +1143,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
       assert.strictEqual(result.userRefreshRateSeconds, undefined);
     });
 
-    it("sets userRefreshRateSeconds if it is slower than the user's default rate", async () => {
+    it("sets userRefreshRateSeconds if it is slower than the instance's rate", async () => {
       const userDefaultRate = 600;
       const slowerRate = 1200;
       const ctx = await harness.createContext({
@@ -1198,6 +1174,28 @@ describe("UserFeedsService", { concurrency: true }, () => {
             { id: feed.id },
             { userRefreshRateSeconds: fasterRate },
           ),
+        RefreshRateNotAllowedException,
+      );
+    });
+
+    it("allows a faster rate down to the instance's minimum", async () => {
+      const ctx = await harness.createContext({
+        refreshRateSeconds: 600,
+        minimumRefreshRateSeconds: 120,
+      });
+      const feed = await ctx.createFeed({});
+
+      const atMinimum = await ctx.service.updateFeedById(
+        { id: feed.id },
+        { userRefreshRateSeconds: 120 },
+      );
+
+      assert.strictEqual(atMinimum?.userRefreshRateSeconds, 120);
+      await assert.rejects(
+        ctx.service.updateFeedById(
+          { id: feed.id },
+          { userRefreshRateSeconds: 60 },
+        ),
         RefreshRateNotAllowedException,
       );
     });
@@ -1267,58 +1265,9 @@ describe("UserFeedsService", { concurrency: true }, () => {
       assert.strictEqual(result.feedTitle, "My Awesome Feed");
     });
 
-    it("uses platform provider routing during URL validation for an eligible user", async () => {
+    it("uses platform provider routing for a platform URL", async () => {
       let capturedInput: unknown = null;
       const ctx = await harness.createContext({
-        billingEnabled: true,
-        isSupporter: true,
-        feedHandler: {
-          url: "https://www.instagram.com/adrienbrody",
-          feedTitle: "Instagram @adrienbrody posts",
-          onGetArticles: (input) => {
-            capturedInput = input;
-          },
-        },
-      });
-
-      await ctx.service.validateFeedUrl(
-        { discordUserId: ctx.discordUserId },
-        { url: "https://www.instagram.com/adrienbrody" },
-      );
-
-      assert.strictEqual(
-        (capturedInput as GetArticlesInput | null)?.usePlatformProvider,
-        true,
-      );
-    });
-
-    it("uses platform provider routing when billing is disabled", async () => {
-      let capturedInput: unknown = null;
-      const ctx = await harness.createContext({
-        feedHandler: {
-          url: "https://www.instagram.com/adrienbrody",
-          onGetArticles: (input) => {
-            capturedInput = input;
-          },
-        },
-      });
-
-      await ctx.service.validateFeedUrl(
-        { discordUserId: ctx.discordUserId },
-        { url: "https://www.instagram.com/adrienbrody" },
-      );
-
-      assert.strictEqual(
-        (capturedInput as GetArticlesInput | null)?.usePlatformProvider,
-        true,
-      );
-    });
-
-    it("uses platform provider routing for a free premium feed", async () => {
-      let capturedInput: unknown = null;
-      const ctx = await harness.createContext({
-        billingEnabled: true,
-        isSupporter: false,
         feedHandler: {
           url: "https://www.instagram.com/adrienbrody",
           onGetArticles: (input) => {
@@ -1357,504 +1306,6 @@ describe("UserFeedsService", { concurrency: true }, () => {
       assert.strictEqual(
         (capturedInput as GetArticlesInput | null)?.usePlatformProvider,
         false,
-      );
-    });
-  });
-
-  describe("enforceUserFeedLimit", () => {
-    describe("supporter limits", () => {
-      it("disables feeds when supporter exceeds their limit", async () => {
-        const ctx = await harness.createContext({
-          isSupporter: true,
-          maxUserFeeds: 2,
-        });
-
-        const feed1 = await ctx.createFeed({ title: "Feed 1" });
-        const feed2 = await ctx.createFeed({ title: "Feed 2" });
-        const feed3 = await ctx.createFeed({ title: "Feed 3" });
-
-        await ctx.setCreatedAt(feed1.id, new Date("2020-01-01"));
-        await ctx.setCreatedAt(feed2.id, new Date("2021-01-01"));
-        await ctx.setCreatedAt(feed3.id, new Date("2022-01-01"));
-
-        await ctx.service.deleteFeedById(feed3.id);
-        await ctx.service.enforceUserFeedLimit(ctx.discordUserId);
-
-        const updated1 = await ctx.findById(feed1.id);
-        const updated2 = await ctx.findById(feed2.id);
-
-        assert.strictEqual(updated1?.disabledCode, undefined);
-        assert.strictEqual(updated2?.disabledCode, undefined);
-      });
-
-      it("disables oldest feeds first when over limit", async () => {
-        const ctx = await harness.createContext({
-          isSupporter: true,
-          maxUserFeeds: 2,
-        });
-
-        const feed1 = await ctx.createFeed({ title: "Oldest Feed" });
-        const feed2 = await ctx.createFeed({ title: "Middle Feed" });
-        const feed3 = await ctx.createFeed({ title: "Newest Feed" });
-
-        await ctx.setCreatedAt(feed1.id, new Date("2020-01-01"));
-        await ctx.setCreatedAt(feed2.id, new Date("2021-01-01"));
-        await ctx.setCreatedAt(feed3.id, new Date("2022-01-01"));
-
-        await ctx.service.bulkDisable([feed1.id]);
-        await ctx.service.enforceUserFeedLimit(ctx.discordUserId);
-
-        const updated1 = await ctx.findById(feed1.id);
-        const updated2 = await ctx.findById(feed2.id);
-        const updated3 = await ctx.findById(feed3.id);
-
-        assert.strictEqual(updated1?.disabledCode, UserFeedDisabledCode.Manual);
-        assert.strictEqual(updated2?.disabledCode, undefined);
-        assert.strictEqual(updated3?.disabledCode, undefined);
-      });
-
-      it("does not disable feeds when at or under limit", async () => {
-        const ctx = await harness.createContext({
-          isSupporter: true,
-          maxUserFeeds: 3,
-        });
-
-        const feed1 = await ctx.createFeed({ title: "Feed 1" });
-        const feed2 = await ctx.createFeed({ title: "Feed 2" });
-
-        await ctx.service.bulkDisable([feed1.id]);
-        await ctx.service.bulkEnable([feed1.id], ctx.discordUserId);
-        await ctx.service.enforceUserFeedLimit(ctx.discordUserId);
-
-        const updated1 = await ctx.findById(feed1.id);
-        const updated2 = await ctx.findById(feed2.id);
-
-        assert.strictEqual(updated1?.disabledCode, undefined);
-        assert.strictEqual(updated2?.disabledCode, undefined);
-      });
-
-      it("does not enable manually disabled feeds when under limit", async () => {
-        const ctx = await harness.createContext({
-          isSupporter: true,
-          maxUserFeeds: 5,
-        });
-
-        const feed1 = await ctx.createFeed({ title: "Feed 1" });
-        await ctx.setDisabledCode(feed1.id, UserFeedDisabledCode.Manual);
-
-        await ctx.service.bulkDisable([feed1.id]);
-        await ctx.service.enforceUserFeedLimit(ctx.discordUserId);
-
-        const updated = await ctx.findById(feed1.id);
-        assert.strictEqual(updated?.disabledCode, UserFeedDisabledCode.Manual);
-      });
-
-      it("does not enable feeds disabled for other reasons when under limit", async () => {
-        const ctx = await harness.createContext({
-          isSupporter: true,
-          maxUserFeeds: 5,
-        });
-
-        const feed = await ctx.createFeed({ title: "Bad Format Feed" });
-        await ctx.setDisabledCode(feed.id, UserFeedDisabledCode.BadFormat);
-
-        await ctx.service.deleteFeedById((await ctx.createFeed({})).id);
-        await ctx.service.enforceUserFeedLimit(ctx.discordUserId);
-
-        const updated = await ctx.findById(feed.id);
-        assert.strictEqual(
-          updated?.disabledCode,
-          UserFeedDisabledCode.BadFormat,
-        );
-      });
-
-      it("re-enables newest disabled feeds first when under limit", async () => {
-        const ctx = await harness.createContext({
-          isSupporter: true,
-          maxUserFeeds: 2,
-        });
-
-        const oldDisabled = await ctx.createDisabled(
-          UserFeedDisabledCode.ExceededFeedLimit,
-        );
-        const newDisabled = await ctx.createDisabled(
-          UserFeedDisabledCode.ExceededFeedLimit,
-        );
-
-        await ctx.setCreatedAt(oldDisabled.id, new Date("2020-01-01"));
-        await ctx.setCreatedAt(newDisabled.id, new Date("2022-01-01"));
-
-        await ctx.service.enforceUserFeedLimit(ctx.discordUserId);
-
-        const updatedOld = await ctx.findById(oldDisabled.id);
-        const updatedNew = await ctx.findById(newDisabled.id);
-
-        assert.strictEqual(updatedOld?.disabledCode, undefined);
-        assert.strictEqual(updatedNew?.disabledCode, undefined);
-      });
-    });
-
-    describe("non-supporter (default) limits", () => {
-      it("disables feeds when non-supporter exceeds default limit", async () => {
-        const ctx = await harness.createContext({
-          isSupporter: false,
-          maxUserFeeds: 2,
-          defaultMaxUserFeeds: 2,
-        });
-
-        const feed1 = await ctx.createFeed({ title: "Feed 1" });
-        const feed2 = await ctx.createFeed({ title: "Feed 2" });
-        const feed3 = await ctx.createFeed({ title: "Feed 3" });
-
-        await ctx.setCreatedAt(feed1.id, new Date("2020-01-01"));
-        await ctx.setCreatedAt(feed2.id, new Date("2021-01-01"));
-        await ctx.setCreatedAt(feed3.id, new Date("2022-01-01"));
-
-        await ctx.service.enforceUserFeedLimit(ctx.discordUserId);
-
-        const updated1 = await ctx.findById(feed1.id);
-        const updated2 = await ctx.findById(feed2.id);
-        const updated3 = await ctx.findById(feed3.id);
-
-        assert.strictEqual(
-          updated1?.disabledCode,
-          UserFeedDisabledCode.ExceededFeedLimit,
-        );
-        assert.strictEqual(updated2?.disabledCode, undefined);
-        assert.strictEqual(updated3?.disabledCode, undefined);
-      });
-
-      it("enables feeds when non-supporter is under default limit", async () => {
-        const ctx = await harness.createContext({
-          isSupporter: false,
-          maxUserFeeds: 3,
-          defaultMaxUserFeeds: 3,
-        });
-
-        const feed1 = await ctx.createFeed({ title: "Enabled Feed" });
-        const feed2 = await ctx.createDisabled(
-          UserFeedDisabledCode.ExceededFeedLimit,
-        );
-        const feed3 = await ctx.createDisabled(
-          UserFeedDisabledCode.ExceededFeedLimit,
-        );
-
-        await ctx.setCreatedAt(feed2.id, new Date("2020-01-01"));
-        await ctx.setCreatedAt(feed3.id, new Date("2022-01-01"));
-
-        await ctx.service.deleteFeedById(feed1.id);
-        await ctx.service.enforceUserFeedLimit(ctx.discordUserId);
-
-        const updated2 = await ctx.findById(feed2.id);
-        const updated3 = await ctx.findById(feed3.id);
-
-        assert.strictEqual(updated2?.disabledCode, undefined);
-        assert.strictEqual(updated3?.disabledCode, undefined);
-      });
-
-      it("does not enable feeds disabled for other reasons when under limit", async () => {
-        const ctx = await harness.createContext({
-          isSupporter: false,
-          maxUserFeeds: 5,
-          defaultMaxUserFeeds: 5,
-        });
-
-        const feed = await ctx.createFeed({});
-        await ctx.setDisabledCode(feed.id, UserFeedDisabledCode.FailedRequests);
-
-        await ctx.service.deleteFeedById((await ctx.createFeed({})).id);
-        await ctx.service.enforceUserFeedLimit(ctx.discordUserId);
-
-        const updated = await ctx.findById(feed.id);
-        assert.strictEqual(
-          updated?.disabledCode,
-          UserFeedDisabledCode.FailedRequests,
-        );
-      });
-
-      it("treats manually disabled feeds as not counting against limit", async () => {
-        const ctx = await harness.createContext({
-          isSupporter: false,
-          maxUserFeeds: 2,
-          defaultMaxUserFeeds: 2,
-        });
-
-        const feed1 = await ctx.createFeed({ title: "Feed 1" });
-        const feed2 = await ctx.createFeed({ title: "Feed 2" });
-        await ctx.setDisabledCode(feed2.id, UserFeedDisabledCode.Manual);
-        const feed3 = await ctx.createFeed({ title: "Feed 3" });
-
-        await ctx.service.bulkDisable([feed3.id]);
-        await ctx.service.bulkEnable([feed3.id], ctx.discordUserId);
-        await ctx.service.enforceUserFeedLimit(ctx.discordUserId);
-
-        const updated1 = await ctx.findById(feed1.id);
-        const updated2 = await ctx.findById(feed2.id);
-        const updated3 = await ctx.findById(feed3.id);
-
-        assert.strictEqual(updated1?.disabledCode, undefined);
-        assert.strictEqual(updated2?.disabledCode, UserFeedDisabledCode.Manual);
-        assert.strictEqual(updated3?.disabledCode, undefined);
-      });
-
-      it("does not enable manually disabled feeds when under limit", async () => {
-        const ctx = await harness.createContext({
-          isSupporter: false,
-          maxUserFeeds: 5,
-          defaultMaxUserFeeds: 5,
-        });
-
-        const feed = await ctx.createDisabled(UserFeedDisabledCode.Manual);
-
-        await ctx.service.deleteFeedById((await ctx.createFeed({})).id);
-        await ctx.service.enforceUserFeedLimit(ctx.discordUserId);
-
-        const updated = await ctx.findById(feed.id);
-        assert.strictEqual(updated?.disabledCode, UserFeedDisabledCode.Manual);
-      });
-    });
-
-    describe("refresh rate enforcement", () => {
-      it("unsets userRefreshRateSeconds when non-supporter has supporter rate set", async () => {
-        const supporterRefreshRate = 120;
-        const ctx = await harness.createContext({
-          isSupporter: false,
-          maxUserFeeds: 5,
-          defaultMaxUserFeeds: 5,
-          refreshRateSeconds: 600,
-          defaultSupporterRefreshRateSeconds: supporterRefreshRate,
-        });
-
-        const feed = await ctx.createFeed({ title: "Feed 1" });
-        await ctx.setFields(feed.id, {
-          userRefreshRateSeconds: supporterRefreshRate,
-        });
-
-        await ctx.service.deleteFeedById((await ctx.createFeed({})).id);
-        await ctx.service.enforceUserFeedLimit(ctx.discordUserId);
-
-        const updated = await ctx.findById(feed.id);
-        assert.strictEqual(updated?.userRefreshRateSeconds, undefined);
-      });
-
-      it("does not unset userRefreshRateSeconds for supporter at supporter rate", async () => {
-        const supporterRefreshRate = 120;
-        const ctx = await harness.createContext({
-          isSupporter: true,
-          maxUserFeeds: 5,
-          refreshRateSeconds: supporterRefreshRate,
-          defaultSupporterRefreshRateSeconds: supporterRefreshRate,
-        });
-
-        const feed = await ctx.createFeed({ title: "Feed 1" });
-        await ctx.setFields(feed.id, {
-          userRefreshRateSeconds: supporterRefreshRate,
-        });
-
-        await ctx.service.deleteFeedById((await ctx.createFeed({})).id);
-        await ctx.service.enforceUserFeedLimit(ctx.discordUserId);
-
-        const updated = await ctx.findById(feed.id);
-        assert.strictEqual(
-          updated?.userRefreshRateSeconds,
-          supporterRefreshRate,
-        );
-      });
-    });
-  });
-
-  describe("enforceWebhookConnections", () => {
-    it("disables webhooks if the user is not a supporter", async () => {
-      const ctx = await harness.createContext();
-      const secondDiscordUserId = ctx.discordUserId + "2";
-      const thirdDiscordUserId = ctx.discordUserId + "3";
-
-      const feed1 = await ctx.createFeedWithConnections({
-        discordUserId: ctx.discordUserId,
-        title: "title1",
-        connections: {
-          discordChannels: [
-            {
-              ...createMockDiscordChannelConnection({
-                details: {
-                  webhook: {
-                    id: "1",
-                    guildId: "1",
-                    token: "1",
-                  },
-                },
-              }),
-              disabledCode: FeedConnectionDisabledCode.MissingMedium,
-            },
-            {
-              ...createMockDiscordChannelConnection({
-                details: {
-                  webhook: {
-                    id: "1",
-                    guildId: "1",
-                    token: "1",
-                  },
-                },
-              }),
-            },
-            {
-              ...createMockDiscordChannelConnection(),
-            },
-          ],
-        },
-      });
-
-      const feed2 = await ctx.createFeedWithConnections({
-        discordUserId: secondDiscordUserId,
-        title: "title2",
-        connections: {
-          discordChannels: [
-            {
-              ...createMockDiscordChannelConnection({
-                details: {
-                  webhook: {
-                    id: "1",
-                    guildId: "1",
-                    token: "1",
-                  },
-                },
-              }),
-            },
-          ],
-        },
-      });
-
-      const feed3 = await ctx.createFeedWithConnections({
-        discordUserId: thirdDiscordUserId,
-        title: "title3",
-        connections: {
-          discordChannels: [
-            {
-              ...createMockDiscordChannelConnection({
-                details: {
-                  webhook: {
-                    id: "1",
-                    guildId: "1",
-                    token: "1",
-                  },
-                },
-              }),
-            },
-          ],
-        },
-      });
-
-      await ctx.enforceWebhookConnections({
-        type: "all-users",
-        supporterDiscordUserIds: [secondDiscordUserId],
-      });
-
-      const updated1 = await ctx.findById(feed1.id);
-      const updated2 = await ctx.findById(feed2.id);
-      const updated3 = await ctx.findById(feed3.id);
-
-      assert.ok(updated1);
-      assert.ok(updated2);
-      assert.ok(updated3);
-
-      assert.strictEqual(
-        updated1.connections?.discordChannels[0]?.disabledCode,
-        FeedConnectionDisabledCode.NotPaidSubscriber,
-      );
-      assert.strictEqual(
-        updated1.connections?.discordChannels[1]?.disabledCode,
-        FeedConnectionDisabledCode.NotPaidSubscriber,
-      );
-      assert.strictEqual(
-        updated1.connections?.discordChannels[2]?.disabledCode,
-        FeedConnectionDisabledCode.NotPaidSubscriber,
-      );
-
-      assert.strictEqual(
-        updated2.connections?.discordChannels[0]?.disabledCode,
-        undefined,
-      );
-
-      assert.strictEqual(
-        updated3.connections?.discordChannels[0]?.disabledCode,
-        FeedConnectionDisabledCode.NotPaidSubscriber,
-      );
-    });
-
-    it("does not disable manually-disabled webhook connections if user is not a supporter", async () => {
-      const ctx = await harness.createContext();
-
-      const feed = await ctx.createFeedWithConnections({
-        discordUserId: ctx.discordUserId,
-        title: "title1",
-        connections: {
-          discordChannels: [
-            {
-              ...createMockDiscordChannelConnection({
-                disabledCode: FeedConnectionDisabledCode.Manual,
-                details: {
-                  webhook: {
-                    id: "1",
-                    guildId: "1",
-                    token: "1",
-                  },
-                },
-              }),
-            },
-          ],
-        },
-      });
-
-      await ctx.enforceWebhookConnections({
-        type: "single-user",
-        discordUserId: ctx.discordUserId,
-        allowWebhooks: false,
-      });
-
-      const updated = await ctx.findById(feed.id);
-
-      assert.ok(updated);
-      assert.strictEqual(
-        updated.connections?.discordChannels[0]?.disabledCode,
-        FeedConnectionDisabledCode.Manual,
-      );
-    });
-
-    it("enables webhooks if the user is a supporter", async () => {
-      const ctx = await harness.createContext();
-
-      const feed = await ctx.createFeedWithConnections({
-        discordUserId: ctx.discordUserId,
-        title: "title1",
-        connections: {
-          discordChannels: [
-            {
-              ...createMockDiscordChannelConnection({
-                disabledCode: FeedConnectionDisabledCode.NotPaidSubscriber,
-                details: {
-                  webhook: {
-                    id: "1",
-                    guildId: "1",
-                    token: "1",
-                  },
-                },
-              }),
-            },
-          ],
-        },
-      });
-
-      await ctx.enforceWebhookConnections({
-        type: "all-users",
-        supporterDiscordUserIds: [ctx.discordUserId],
-      });
-
-      const updated = await ctx.findById(feed.id);
-
-      assert.ok(updated);
-      assert.strictEqual(
-        updated.connections?.discordChannels[0]?.disabledCode,
-        undefined,
       );
     });
   });

@@ -1,13 +1,8 @@
-import { Types, type Connection } from "mongoose";
 import type { Config } from "../../src/config";
-import type {
-  IUserFeed,
-  WebhookEnforcementTarget,
-} from "../../src/repositories/interfaces/user-feed.types";
+import type { IUserFeed } from "../../src/repositories/interfaces/user-feed.types";
 import type { IDiscordChannelConnection } from "../../src/repositories/interfaces/feed-connection.types";
 import { UserFeedMongooseRepository } from "../../src/repositories/mongoose/user-feed.mongoose.repository";
 import { UserMongooseRepository } from "../../src/repositories/mongoose/user.mongoose.repository";
-import { SupporterMongooseRepository } from "../../src/repositories/mongoose/supporter.mongoose.repository";
 import { WorkspaceMongooseRepository } from "../../src/repositories/mongoose/workspace.mongoose.repository";
 import { WorkspacesService } from "../../src/features/workspaces/workspaces.service";
 import { RedditApiService } from "../../src/services/reddit-api/reddit-api.service";
@@ -29,7 +24,7 @@ import {
   createMockFeedsService,
   createMockFeedFetcherService,
   createMockFeedFetcherApiService,
-  createMockSupportersService,
+  createMockLimitsService,
   createMockUsersService,
   createMockFeedConnectionsDiscordChannelsService,
   type MockFeedHandlerOptions,
@@ -53,14 +48,8 @@ export interface TestContextOptions {
   maxUserFeeds?: number;
   maxDailyArticles?: number;
   refreshRateSeconds?: number;
-  isSupporter?: boolean;
-  defaultMaxUserFeeds?: number;
-  defaultRefreshRateSeconds?: number;
-  defaultSupporterRefreshRateSeconds?: number;
+  minimumRefreshRateSeconds?: number;
   workspaceMaxFeeds?: number;
-  workspaceMaxDailyArticles?: number;
-  workspaceRefreshRateSeconds?: number;
-  workspaceAllowWebhooks?: boolean;
   feedHandler?: MockFeedHandlerOptions;
   feedFetcherService?: MockFeedFetcherServiceOptions;
   feedFetcherApiService?: MockFeedFetcherApiServiceOptions;
@@ -70,9 +59,6 @@ export interface TestContextOptions {
   redditClientId?: string;
   /** BACKEND_API_ENABLE_REDDIT_ACCOUNTS; on unless a test turns it off. */
   redditAccounts?: boolean;
-  // Billing-enabled posture (hosted instance): supporters + Paddle creds set.
-  // Absent keeps the self-host posture where premium-feed gates never fire.
-  billingEnabled?: boolean;
   premiumFeedsMinRefreshRateSeconds?: number;
   externalCredentials?: Array<{
     type: string;
@@ -122,12 +108,10 @@ export interface TestContext {
     ownerDiscordUserId: string,
     status?: UserFeedManagerStatus,
   ): Promise<IUserFeed>;
-  setConversionInProgress(workspaceId: string, at?: Date): Promise<void>;
   setDisabledCode(id: string, code: UserFeedDisabledCode | null): Promise<void>;
   setFields(id: string, fields: Record<string, unknown>): Promise<void>;
   setCreatedAt(id: string, date: Date): Promise<void>;
   findById(id: string): Promise<IUserFeed | null>;
-  enforceWebhookConnections(target: WebhookEnforcementTarget): Promise<void>;
   generateId(): string;
 }
 
@@ -162,9 +146,6 @@ export function createUserFeedsHarness(mongoUri?: string): UserFeedsHarness {
         workspaceRepository,
         userRepository,
         userFeedRepository,
-        supporterRepository: new SupporterMongooseRepository(
-          testContext.connection,
-        ),
         emailVerificationService: {} as EmailVerificationService,
         redditApiService: new RedditApiService({} as Config),
       });
@@ -188,13 +169,6 @@ export function createUserFeedsHarness(mongoUri?: string): UserFeedsHarness {
         BACKEND_API_ENCRYPTION_KEY_HEX: DEFAULT_ENCRYPTION_KEY,
         BACKEND_API_REDDIT_CLIENT_ID: options.redditClientId,
         BACKEND_API_ENABLE_REDDIT_ACCOUNTS: options.redditAccounts ?? true,
-        ...(options.billingEnabled
-          ? {
-              BACKEND_API_ENABLE_SUPPORTERS: true,
-              BACKEND_API_PADDLE_KEY: "test-paddle-key",
-              BACKEND_API_PADDLE_URL: "https://sandbox.paddle.com",
-            }
-          : {}),
         BACKEND_API_PREMIUM_FEEDS_MIN_REFRESH_RATE_SECONDS:
           options.premiumFeedsMinRefreshRateSeconds ?? 3600,
       } as UserFeedsServiceDeps["config"];
@@ -240,24 +214,14 @@ export function createUserFeedsHarness(mongoUri?: string): UserFeedsHarness {
         userFeedRepository,
         userRepository,
         feedsService: createMockFeedsService(options.bannedFeedDetails ?? null),
-        supportersService: createMockSupportersService({
+        limitsService: createMockLimitsService({
           maxUserFeeds: options.maxUserFeeds ?? DEFAULT_MAX_USER_FEEDS,
           maxDailyArticles:
             options.maxDailyArticles ?? DEFAULT_MAX_DAILY_ARTICLES,
           refreshRateSeconds:
             options.refreshRateSeconds ?? DEFAULT_REFRESH_RATE_SECONDS,
-          isSupporter: options.isSupporter ?? false,
-          billingEnabled: options.billingEnabled,
-          defaultMaxUserFeeds:
-            options.defaultMaxUserFeeds ?? DEFAULT_MAX_USER_FEEDS,
-          defaultRefreshRateSeconds:
-            options.defaultRefreshRateSeconds ?? DEFAULT_REFRESH_RATE_SECONDS,
-          defaultSupporterRefreshRateSeconds:
-            options.defaultSupporterRefreshRateSeconds ?? 120,
+          minimumRefreshRateSeconds: options.minimumRefreshRateSeconds,
           workspaceMaxFeeds: options.workspaceMaxFeeds,
-          workspaceMaxDailyArticles: options.workspaceMaxDailyArticles,
-          workspaceRefreshRateSeconds: options.workspaceRefreshRateSeconds,
-          workspaceAllowWebhooks: options.workspaceAllowWebhooks,
         }),
         feedFetcherApiService: createMockFeedFetcherApiService(
           options.feedFetcherApiService,
@@ -419,18 +383,6 @@ export function createUserFeedsHarness(mongoUri?: string): UserFeedsHarness {
           });
         },
 
-        async setConversionInProgress(workspaceId, at) {
-          // Seed the guard directly so tests can stamp an arbitrary (e.g.
-          // expired) timestamp; the production setter is an atomic
-          // compare-and-set that only stamps "now".
-          await testContext.connection
-            .collection("workspaces")
-            .updateOne(
-              { _id: new Types.ObjectId(workspaceId) },
-              { $set: { conversionInProgressAt: at ?? new Date() } },
-            );
-        },
-
         async setDisabledCode(id, code) {
           if (code === null) {
             await userFeedRepository.updateById(id, {
@@ -455,10 +407,6 @@ export function createUserFeedsHarness(mongoUri?: string): UserFeedsHarness {
 
         async findById(id) {
           return userFeedRepository.findById(id);
-        },
-
-        async enforceWebhookConnections(target) {
-          return userFeedRepository.enforceWebhookConnections(target);
         },
       };
     },

@@ -6,8 +6,8 @@ import {
 } from "../../src/services/user-feeds/refresh-rate-limits";
 
 describe("resolveRefreshRateLimits", () => {
-  it("uses the plan minimum when no platform floor applies", () => {
-    const limits = resolveRefreshRateLimits({ planMinimumSeconds: 600 });
+  it("uses the instance's minimum when no platform floor applies", () => {
+    const limits = resolveRefreshRateLimits({ instanceMinimumSeconds: 600 });
 
     assert.deepStrictEqual(limits, {
       minimumSeconds: 600,
@@ -16,9 +16,9 @@ describe("resolveRefreshRateLimits", () => {
     });
   });
 
-  it("keeps the plan minimum when the platform floor is faster", () => {
+  it("keeps the instance's minimum when the platform floor is faster", () => {
     const limits = resolveRefreshRateLimits({
-      planMinimumSeconds: 600,
+      instanceMinimumSeconds: 600,
       premiumFloorSeconds: 300,
     });
 
@@ -28,7 +28,7 @@ describe("resolveRefreshRateLimits", () => {
 
   it("raises the minimum to the platform floor and reports the platform bound", () => {
     const limits = resolveRefreshRateLimits({
-      planMinimumSeconds: 600,
+      instanceMinimumSeconds: 600,
       premiumFloorSeconds: 7200,
     });
 
@@ -36,9 +36,9 @@ describe("resolveRefreshRateLimits", () => {
     assert.strictEqual(limits.limitedBy, "platform");
   });
 
-  it("marks the platform as the bound when it equals the plan minimum", () => {
+  it("marks the platform as the bound when it equals the instance's minimum", () => {
     const limits = resolveRefreshRateLimits({
-      planMinimumSeconds: 600,
+      instanceMinimumSeconds: 600,
       premiumFloorSeconds: 600,
     });
 

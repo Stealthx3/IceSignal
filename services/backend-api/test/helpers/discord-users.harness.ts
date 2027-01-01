@@ -2,10 +2,10 @@ import { mock } from "node:test";
 import { DiscordUsersService } from "../../src/services/discord-users/discord-users.service";
 import type { Config } from "../../src/config";
 import type { DiscordApiService } from "../../src/services/discord-api/discord-api.service";
-import type { SupportersService } from "../../src/services/supporters/supporters.service";
+import { createMockLimitsService, type MockLimitsOptions } from "./mock-factories";
 import { generateTestId } from "./test-id";
 
-const DEFAULT_CONFIG = {} as Config;
+const DEFAULT_CONFIG = { BACKEND_API_DEFAULT_MAX_FEEDS: 5 } as Config;
 
 export interface DiscordApiServiceMockOptions {
   executeBearerRequest?: () => Promise<unknown>;
@@ -13,16 +13,10 @@ export interface DiscordApiServiceMockOptions {
   executeBotRequest?: () => Promise<unknown>;
 }
 
-export interface SupportersServiceMockOptions {
-  getBenefitsOfServers?: () => Promise<unknown[]>;
-  getBenefitsOfDiscordUser?: () => Promise<unknown>;
-  setGuilds?: () => Promise<void>;
-}
-
 export interface DiscordUsersContextOptions {
   config?: Partial<Config>;
   discordApiService?: DiscordApiServiceMockOptions;
-  supportersService?: SupportersServiceMockOptions;
+  limits?: MockLimitsOptions;
 }
 
 export interface MockDiscordApiService {
@@ -31,16 +25,9 @@ export interface MockDiscordApiService {
   executeBotRequest: ReturnType<typeof mock.fn>;
 }
 
-export interface MockSupportersService {
-  getBenefitsOfServers: ReturnType<typeof mock.fn>;
-  getBenefitsOfDiscordUser: ReturnType<typeof mock.fn>;
-  setGuilds: ReturnType<typeof mock.fn>;
-}
-
 export interface DiscordUsersContext {
   service: DiscordUsersService;
   discordApiService: MockDiscordApiService;
-  supportersService: MockSupportersService;
   generateId(): string;
 }
 
@@ -69,37 +56,15 @@ export function createDiscordUsersHarness(): DiscordUsersHarness {
         ),
       };
 
-      const supportersService: MockSupportersService = {
-        getBenefitsOfServers: mock.fn(
-          options.supportersService?.getBenefitsOfServers ??
-            (() => Promise.resolve([])),
-        ),
-        getBenefitsOfDiscordUser: mock.fn(
-          options.supportersService?.getBenefitsOfDiscordUser ??
-            (() =>
-              Promise.resolve({
-                maxFeeds: 0,
-                maxGuilds: 0,
-                guilds: [],
-                maxUserFeeds: 0,
-                maxUserFeedsComposition: { base: 0, legacy: 0 },
-              })),
-        ),
-        setGuilds: mock.fn(
-          options.supportersService?.setGuilds ?? (() => Promise.resolve()),
-        ),
-      };
-
       const service = new DiscordUsersService({
         config,
         discordApiService: discordApiService as unknown as DiscordApiService,
-        supportersService: supportersService as unknown as SupportersService,
+        limitsService: createMockLimitsService(options.limits),
       });
 
       return {
         service,
         discordApiService,
-        supportersService,
         generateId: generateTestId,
       };
     },

@@ -6,8 +6,6 @@ import {
 } from "../../src/services/message-broker-events/message-broker-events.service";
 import type { Config } from "../../src/config";
 import type { IUserFeedRepository } from "../../src/repositories/interfaces/user-feed.types";
-import type { FeedBenefitsScope } from "../../src/services/supporters/feed-benefits-scope";
-import type { SupportersService } from "../../src/services/supporters/supporters.service";
 import type { NotificationsService } from "../../src/services/notifications/notifications.service";
 import { generateTestId } from "./test-id";
 
@@ -30,21 +28,9 @@ export interface UserFeedRepositoryMockOptions {
   disableFeedsByFilterIfNotDisabledResult?: number;
 }
 
-export interface SupportersServiceMockOptions {
-  getBenefitsResult?: {
-    allowCustomPlaceholders: boolean;
-    allowExternalProperties: boolean;
-  };
-  resolveFeedBenefitsResult?: {
-    allowCustomPlaceholders: boolean;
-    allowExternalProperties: boolean;
-  };
-}
-
 export interface MessageBrokerEventsContextOptions {
   config?: Partial<Config>;
   userFeedRepository?: UserFeedRepositoryMockOptions;
-  supportersService?: SupportersServiceMockOptions;
   publishMessageFn?: (
     queue: string,
     message: unknown,
@@ -64,18 +50,11 @@ export interface MockUserFeedRepository {
   claimScheduledDeliveryOccurrence: ReturnType<typeof mock.fn>;
   findIdsWithoutDisabledCode: ReturnType<typeof mock.fn>;
   findById: ReturnType<typeof mock.fn>;
-  disableFeedsByIds: ReturnType<typeof mock.fn>;
   setConnectionDisabledCode: ReturnType<typeof mock.fn>;
   disableFeedsAndSetHealthStatus: ReturnType<typeof mock.fn>;
   disableFeedByIdIfNotDisabled: ReturnType<typeof mock.fn>;
   disableFeedsByFilterIfNotDisabled: ReturnType<typeof mock.fn>;
   clearDisabledCodeForRecoveredFeeds: ReturnType<typeof mock.fn>;
-}
-
-export interface MockSupportersService {
-  syncDiscordSupporterRoles: ReturnType<typeof mock.fn>;
-  getBenefitsOfDiscordUser: ReturnType<typeof mock.fn>;
-  resolveFeedBenefits: ReturnType<typeof mock.fn>;
 }
 
 export interface MockNotificationsService {
@@ -86,7 +65,6 @@ export interface MockNotificationsService {
 export interface MessageBrokerEventsContext {
   service: MessageBrokerEventsService;
   userFeedRepository: MockUserFeedRepository;
-  supportersService: MockSupportersService;
   notificationsService: MockNotificationsService;
   publishMessage: ReturnType<typeof mock.fn>;
   generateId(): string;
@@ -157,7 +135,6 @@ export function createMessageBrokerEventsHarness(): MessageBrokerEventsHarness {
         findById: mock.fn(() =>
           Promise.resolve(options.userFeedRepository?.findByIdResult ?? null),
         ),
-        disableFeedsByIds: mock.fn(() => Promise.resolve()),
         setConnectionDisabledCode: mock.fn(() => Promise.resolve()),
         disableFeedsAndSetHealthStatus: mock.fn(() => Promise.resolve()),
         disableFeedByIdIfNotDisabled: mock.fn(() =>
@@ -173,31 +150,6 @@ export function createMessageBrokerEventsHarness(): MessageBrokerEventsHarness {
           ),
         ),
         clearDisabledCodeForRecoveredFeeds: mock.fn(() => Promise.resolve(0)),
-      };
-
-      const getBenefitsOfDiscordUser = mock.fn((_discordUserId: string) =>
-        Promise.resolve(
-          options.supportersService?.getBenefitsResult ?? {
-            allowCustomPlaceholders: false,
-            allowExternalProperties: false,
-          },
-        ),
-      );
-      const supportersService: MockSupportersService = {
-        syncDiscordSupporterRoles: mock.fn(() => Promise.resolve()),
-        getBenefitsOfDiscordUser,
-        resolveFeedBenefits: mock.fn(async (scope: FeedBenefitsScope) => ({
-          maxFeeds: 0,
-          maxDailyArticles: 0,
-          refreshRateSeconds: 600,
-          allowWebhooks: false,
-          articleRateLimits: [],
-          dormant: false,
-          ...(options.supportersService?.resolveFeedBenefitsResult ??
-            (scope.scope === "personal"
-              ? await getBenefitsOfDiscordUser(scope.discordUserId)
-              : { allowCustomPlaceholders: false, allowExternalProperties: false })),
-        })),
       };
 
       const notificationsService: MockNotificationsService = {
@@ -216,7 +168,6 @@ export function createMessageBrokerEventsHarness(): MessageBrokerEventsHarness {
         connection,
         userFeedRepository:
           userFeedRepository as unknown as IUserFeedRepository,
-        supportersService: supportersService as unknown as SupportersService,
         notificationsService:
           notificationsService as unknown as NotificationsService,
         publishMessage,
@@ -226,7 +177,6 @@ export function createMessageBrokerEventsHarness(): MessageBrokerEventsHarness {
       return {
         service,
         userFeedRepository,
-        supportersService,
         notificationsService,
         publishMessage,
         generateId: generateTestId,

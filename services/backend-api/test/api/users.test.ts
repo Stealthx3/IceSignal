@@ -114,11 +114,7 @@ describe("PATCH /api/v1/users/@me", { concurrency: true }, () => {
     let ctx: AppTestContext;
 
     before(async () => {
-      ctx = await createAppTestContext({
-        configOverrides: {
-          BACKEND_API_ENABLE_SUPPORTERS: true,
-        },
-      });
+      ctx = await createAppTestContext();
     });
 
     after(async () => {
@@ -296,11 +292,7 @@ describe("PATCH /api/v1/users/@me", { concurrency: true }, () => {
     let ctx: AppTestContext;
 
     before(async () => {
-      ctx = await createAppTestContext({
-        configOverrides: {
-          BACKEND_API_ENABLE_SUPPORTERS: true,
-        },
-      });
+      ctx = await createAppTestContext();
     });
 
     after(async () => {

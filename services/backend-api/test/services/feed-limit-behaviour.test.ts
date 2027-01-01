@@ -28,7 +28,6 @@ describe("Feed limit behaviour", () => {
   async function overLimitContext() {
     return harness.createContext({
       maxUserFeeds: 1,
-      defaultMaxUserFeeds: 1,
       workspaceMaxFeeds: 1,
     });
   }
@@ -121,7 +120,6 @@ describe("Feed limit behaviour", () => {
       it("refuses a whole bulk enable that does not fit and names the feeds", async () => {
         const ctx = await harness.createContext({
           maxUserFeeds: 2,
-          defaultMaxUserFeeds: 2,
           workspaceMaxFeeds: 2,
         });
         const create = await feedFactory(ctx);
@@ -164,7 +162,6 @@ describe("Feed limit behaviour", () => {
       it("turns on manual and limit-disabled feeds in one action when they fit", async () => {
         const ctx = await harness.createContext({
           maxUserFeeds: 2,
-          defaultMaxUserFeeds: 2,
           workspaceMaxFeeds: 2,
         });
         const create = await feedFactory(ctx);
@@ -192,7 +189,6 @@ describe("Feed limit behaviour", () => {
       it("gives the last slot to one of several simultaneous enables", async () => {
         const ctx = await harness.createContext({
           maxUserFeeds: 1,
-          defaultMaxUserFeeds: 1,
           workspaceMaxFeeds: 1,
         });
         const create = await feedFactory(ctx);
@@ -233,10 +229,7 @@ describe("Feed limit behaviour", () => {
       });
 
       it("keeps a paused webhook connection paused", async () => {
-        const ctx = await harness.createContext({
-          isSupporter: true,
-          workspaceAllowWebhooks: true,
-        });
+        const ctx = await harness.createContext();
         const create = await feedFactory(ctx);
         const feed = await create("With webhook");
         const other = await create("Other");
@@ -265,7 +258,6 @@ describe("Feed limit behaviour", () => {
   it("lets a bulk enable or a single enable through, never both, when only one fits", async () => {
     const ctx = await harness.createContext({
       maxUserFeeds: 3,
-      defaultMaxUserFeeds: 3,
     });
     await ctx.createFeed({ title: "Already on" });
     const [single, first, second] = await ctx.createMany(3);
@@ -288,7 +280,6 @@ describe("Feed limit behaviour", () => {
   it("does not count a feed someone else owns when adding", async () => {
     const ctx = await harness.createContext({
       maxUserFeeds: 1,
-      defaultMaxUserFeeds: 1,
       feedHandler: { url: "https://example.com/own.xml" },
     });
     await ctx.createSharedFeed(ctx.generateId());
@@ -409,7 +400,6 @@ describe("Feed limit behaviour", () => {
     it("can be retried while the person is over their limit", async () => {
       const ctx = await harness.createContext({
         maxUserFeeds: 1,
-        defaultMaxUserFeeds: 1,
         feedFetcherApiService: { requestStatus: "SUCCESS" },
       });
       await ctx.createMany(2);
@@ -445,7 +435,6 @@ describe("Feed limit behaviour", () => {
   it("keeps the owner's figures from a co-manager", async () => {
     const ctx = await harness.createContext({
       maxUserFeeds: 2,
-      defaultMaxUserFeeds: 2,
     });
     await ctx.createMany(2);
     const feed = await ctx.createDisabled(UserFeedDisabledCode.Manual);
@@ -480,7 +469,6 @@ describe("Feed limit behaviour", () => {
   it("gives the last slot to one of several simultaneous personal adds", async () => {
     const ctx = await harness.createContext({
       maxUserFeeds: 2,
-      defaultMaxUserFeeds: 2,
     });
     await ctx.createFeed();
 
@@ -514,7 +502,6 @@ describe("Feed limit behaviour", () => {
   it("tells the person the limit and their count when an add is refused", async () => {
     const ctx = await harness.createContext({
       maxUserFeeds: 2,
-      defaultMaxUserFeeds: 2,
       feedHandler: { url: "https://example.com/new.xml" },
     });
     await ctx.createMany(2);

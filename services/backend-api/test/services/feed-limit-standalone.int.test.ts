@@ -109,7 +109,6 @@ describe(
     it("lets a bulk enable or a single enable through, never both, when only one fits", async () => {
       const ctx = await harness.createContext({
         maxUserFeeds: 2,
-        defaultMaxUserFeeds: 2,
       });
       const [single, first, second] = await ctx.createMany(3);
       for (const feed of [single!, first!, second!]) {

@@ -14,6 +14,7 @@ import {
   createServiceTestContext,
   type ServiceTestContext,
 } from "./test-context";
+import { createMockLimitsService, type MockLimitsOptions } from "./mock-factories";
 import { generateTestId } from "./test-id";
 import { encrypt } from "../../src/utils/encrypt";
 
@@ -25,44 +26,10 @@ export function generateEncryptionKey(): string {
   return randomBytes(32).toString("hex");
 }
 
-export interface MockWorkspaceBenefits {
-  maxFeeds: number;
-  maxDailyArticles: number;
-  refreshRateSeconds: number;
-  allowWebhooks: boolean;
-}
-
-export interface MockSupportersServiceOptions {
-  allUserBenefits?: Array<{
-    discordUserId: string;
-    maxUserFeeds: number;
-    maxDailyArticles: number;
-    refreshRateSeconds: number;
-    isSupporter: boolean;
-  }>;
-  maxDailyArticlesDefault?: number;
-  // Per-workspace benefits resolved by getWorkspaceBenefits(workspaceId).
-  // Workspaces not listed fall back to the default (free-tier) benefits.
-  workspaceBenefits?: Record<string, MockWorkspaceBenefits>;
-}
-
 export interface MockMessageBrokerService {
   publishUrlFetchBatch: Mock<
     (data: { rateSeconds: number; data: unknown[] }) => Promise<void>
   >;
-}
-
-export interface MockUserFeedsService {
-  enforceAllUserFeedLimits: Mock<
-    (
-      limits: Array<{
-        discordUserId: string;
-        maxUserFeeds: number;
-        refreshRateSeconds: number;
-      }>,
-    ) => Promise<void>
-  >;
-  enforceAllWorkspaceFeedLimits: Mock<() => Promise<void>>;
 }
 
 export interface MockUsersService {
@@ -70,7 +37,7 @@ export interface MockUsersService {
 }
 
 export interface ScheduleHandlerContextOptions {
-  supportersService?: MockSupportersServiceOptions;
+  limits?: MockLimitsOptions;
   encryptionKey?: string;
   /** BACKEND_API_ENABLE_REDDIT_ACCOUNTS; on unless a test turns it off. */
   redditAccounts?: boolean;
@@ -99,7 +66,6 @@ export interface ScheduleHandlerContext {
   userRepository: UserMongooseRepository;
   workspaceRepository: WorkspaceMongooseRepository;
   messageBrokerService: MockMessageBrokerService;
-  userFeedsService: MockUserFeedsService;
   usersService: MockUsersService;
   generateId(): string;
   createFeed(overrides?: {
@@ -147,49 +113,6 @@ export interface ScheduleHandlerHarness {
   ): ScheduleHandlerContext;
 }
 
-function createMockSupportersService(
-  options: MockSupportersServiceOptions = {},
-): ScheduleHandlerServiceDeps["supportersService"] {
-  const allUserBenefits = options.allUserBenefits ?? [];
-  const maxDailyArticlesDefault =
-    options.maxDailyArticlesDefault ?? DEFAULT_MAX_DAILY_ARTICLES;
-
-  return {
-    maxDailyArticlesDefault,
-    defaultMaxUserFeeds: 5,
-    defaultRefreshRateSeconds: DEFAULT_REFRESH_RATE_SECONDS,
-    defaultSupporterRefreshRateSeconds: 120,
-    getBenefitsOfAllDiscordUsers: mock.fn(async () => allUserBenefits),
-    getBenefitsOfDiscordUser: mock.fn(async () => ({
-      maxUserFeeds: 5,
-      maxDailyArticles: DEFAULT_MAX_DAILY_ARTICLES,
-      refreshRateSeconds: DEFAULT_REFRESH_RATE_SECONDS,
-      isSupporter: false,
-    })),
-    getWorkspaceBenefits: mock.fn(async (workspaceId: string) => {
-      const override = options.workspaceBenefits?.[workspaceId];
-
-      if (override) {
-        return override;
-      }
-
-      return {
-        maxFeeds: 5,
-        maxDailyArticles: DEFAULT_MAX_DAILY_ARTICLES,
-        refreshRateSeconds: DEFAULT_REFRESH_RATE_SECONDS,
-        allowWebhooks: false,
-      };
-    }),
-  } as unknown as ScheduleHandlerServiceDeps["supportersService"];
-}
-
-function createMockUserFeedsService(): MockUserFeedsService {
-  return {
-    enforceAllUserFeedLimits: mock.fn(async () => {}),
-    enforceAllWorkspaceFeedLimits: mock.fn(async () => {}),
-  };
-}
-
 function createMockUsersService(): MockUsersService {
   return {
     syncLookupKeys: mock.fn(async () => {}),
@@ -229,7 +152,6 @@ export function createScheduleHandlerHarness(): ScheduleHandlerHarness {
     ): ScheduleHandlerContext {
       const discordUserId = generateTestId();
       const messageBrokerService = createMockMessageBrokerService();
-      const userFeedsService = createMockUserFeedsService();
       const usersService = createMockUsersService();
       const encryptionKey = options.encryptionKey;
 
@@ -241,11 +163,11 @@ export function createScheduleHandlerHarness(): ScheduleHandlerHarness {
           BACKEND_API_ENCRYPTION_KEY_HEX: encryptionKey,
           BACKEND_API_ENABLE_REDDIT_ACCOUNTS: options.redditAccounts ?? true,
         } as unknown as ScheduleHandlerServiceDeps["config"],
-        supportersService: createMockSupportersService(
-          options.supportersService,
-        ),
-        userFeedsService:
-          userFeedsService as unknown as ScheduleHandlerServiceDeps["userFeedsService"],
+        limitsService: createMockLimitsService({
+          refreshRateSeconds: DEFAULT_REFRESH_RATE_SECONDS,
+          maxDailyArticles: DEFAULT_MAX_DAILY_ARTICLES,
+          ...options.limits,
+        }),
         usersService:
           usersService as unknown as ScheduleHandlerServiceDeps["usersService"],
         userFeedRepository,
@@ -264,7 +186,6 @@ export function createScheduleHandlerHarness(): ScheduleHandlerHarness {
         userRepository,
         workspaceRepository,
         messageBrokerService,
-        userFeedsService,
         usersService,
         generateId: generateTestId,
 

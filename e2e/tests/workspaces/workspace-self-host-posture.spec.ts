@@ -3,11 +3,9 @@ import { getDiscordUserIdFromPage } from "../../helpers/session";
 import { enableWorkspacesFeatureInDb, setVerifiedEmailInDb } from "../../helpers/workspaces-db";
 import { MOCK_RSS_FEED_URL } from "../../helpers/constants";
 
-// Self-host posture: the mock stack runs WITHOUT Paddle configured, which is
-// exactly the open-source/self-host configuration. Workspaces must be fully
-// active with the default benefits and no billing UI may appear anywhere — no
-// dormant banner, no activation empty state, no Billing settings entry, and no
-// workspace-creation cap.
+// Workspaces are fully active with the instance's limits, and no billing UI
+// appears anywhere: no dormant banner, no activation empty state, no billing
+// settings entry, and no workspace-creation cap.
 
 async function waitForAuthenticatedApp(page: Page): Promise<void> {
   await expect(page.getByRole("button", { name: "Account settings" })).toBeVisible({
@@ -39,7 +37,7 @@ async function expectNoBillingUi(page: Page): Promise<void> {
   await expect(page.getByRole("link", { name: /activate workspace/i })).toHaveCount(0);
 }
 
-test.describe("Workspace self-host posture (Paddle not configured)", () => {
+test.describe("Workspace self-host posture", () => {
   test("workspaces are fully active with no billing UI and no creation cap", async ({ page }) => {
     // One long journey (two workspace creations + a feed add), not one action.
     test.setTimeout(120_000);
