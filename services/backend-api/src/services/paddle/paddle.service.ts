@@ -7,13 +7,11 @@ import {
 } from "../../shared/exceptions/paddle.exceptions";
 import type {
   SubscriptionProductKey,
-  PaddleCustomerCreditBalanceResponse,
   PaddleCustomerResponse,
   PaddleProductsResponse,
   PaddleProductResponse,
   PaddleSubscriptionResponse,
 } from "./types";
-import type { PaddleSubscriptionUpdatePaymentMethodResponse } from "../supporter-subscriptions/types";
 
 export class PaddleService {
   private readonly PADDLE_URL?: string;
@@ -22,15 +20,6 @@ export class PaddleService {
   constructor(private readonly config: Config) {
     this.PADDLE_URL = config.BACKEND_API_PADDLE_URL;
     this.PADDLE_KEY = config.BACKEND_API_PADDLE_KEY;
-  }
-
-  async getCustomerCreditBalanace(customerId: string) {
-    const response =
-      await this.executeApiCall<PaddleCustomerCreditBalanceResponse>(
-        `/customers/${customerId}/credit-balances`,
-      );
-
-    return response;
   }
 
   async getProducts() {
@@ -101,20 +90,6 @@ export class PaddleService {
     );
   }
 
-  // Mints a Paddle transaction the client opens in the update-payment-method
-  // overlay. Shared by the personal and workspace billing services so the
-  // endpoint/response shape lives in one place.
-  async getUpdatePaymentMethodTransaction(
-    subscriptionId: string,
-  ): Promise<{ id: string }> {
-    const response =
-      await this.executeApiCall<PaddleSubscriptionUpdatePaymentMethodResponse>(
-        `/subscriptions/${subscriptionId}/update-payment-method-transaction`,
-      );
-
-    return { id: response.data.id };
-  }
-
   // The one shape Paddle accepts for changing a subscription's item set
   // (tier changes and add-on quantity changes alike), shared by the personal
   // and workspace billing services. `preview` prices the change without
@@ -148,19 +123,6 @@ export class PaddleService {
         }),
       },
     );
-  }
-
-  // Re-points a live subscription's custom_data in place (no cancel/recreate,
-  // no proration). Paddle re-emits subscription.updated in response, which the
-  // webhook handler routes by the new custom_data.
-  async updateSubscriptionCustomData(
-    subscriptionId: string,
-    customData: Record<string, unknown>,
-  ): Promise<void> {
-    await this.executeApiCall(`/subscriptions/${subscriptionId}`, {
-      method: "PATCH",
-      body: JSON.stringify({ custom_data: customData }),
-    });
   }
 
   async executeApiCall<T>(endpoint: string, data?: RequestInit): Promise<T> {

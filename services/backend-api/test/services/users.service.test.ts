@@ -2,12 +2,10 @@ import { describe, it } from "node:test";
 import assert from "node:assert";
 import { createUsersHarness } from "../helpers/users.harness";
 import { UsersService } from "../../src/services/users/users.service";
-import { SubscriptionStatus } from "../../src/repositories/shared/enums";
 import type { Config } from "../../src/config";
 import type { IUserRepository } from "../../src/repositories/interfaces/user.types";
 import type { IUserFeedRepository } from "../../src/repositories/interfaces/user-feed.types";
 import type { ISupporterRepository } from "../../src/repositories/interfaces/supporter.types";
-import type { SupportersService } from "../../src/services/supporters/supporters.service";
 import type { PaddleService } from "../../src/services/paddle/paddle.service";
 
 describe("UsersService", { concurrency: true }, () => {
@@ -191,61 +189,25 @@ describe("UsersService", { concurrency: true }, () => {
   });
 
   describe("getByDiscordId", { concurrency: true }, () => {
-    it("returns user with free subscription when no email", async () => {
-      const existingUser = { ...harness.createContext().defaultUser };
-      const ctx = harness.createContext({
-        userRepository: {
-          findByDiscordId: () => Promise.resolve(existingUser),
-        },
-      });
-
-      const result = await ctx.service.getByDiscordId("discord-user-id");
-
-      assert.ok(result);
-      assert.strictEqual(result.user.discordUserId, "discord-user-id");
-      assert.strictEqual(result.subscription.product.key, "free");
-      assert.strictEqual(result.subscription.status, SubscriptionStatus.Active);
-      assert.strictEqual(result.creditBalance.availableFormatted, "0");
-    });
-
-    it("returns subscription details when user has active subscription", async () => {
+    it("returns the user and the state of their external accounts", async () => {
       const existingUser = {
         ...harness.createContext().defaultUser,
-        email: "test@test.com",
+        externalCredentials: [
+          { id: "credential-id", type: "reddit", status: "ACTIVE", data: {} },
+        ],
       };
       const ctx = harness.createContext({
         userRepository: {
           findByDiscordId: () => Promise.resolve(existingUser),
         },
-        supportersService: {
-          getSupporterSubscription: () =>
-            Promise.resolve({
-              customer: { id: "cust-id", currencyCode: "USD" },
-              subscription: {
-                id: "sub-id",
-                product: { key: "tier1" },
-                status: SubscriptionStatus.Active,
-                billingInterval: "month",
-                billingPeriod: {
-                  start: new Date(),
-                  end: new Date(),
-                },
-                updatedAt: new Date(),
-                addons: [],
-              },
-            }),
-        },
-        paddleService: {
-          getCustomerCreditBalanace: () => Promise.resolve({ data: [] }),
-        },
       });
 
       const result = await ctx.service.getByDiscordId("discord-user-id");
 
-      assert.ok(result);
-      assert.strictEqual(result.subscription.product.key, "tier1");
-      assert.strictEqual(result.subscription.product.name, "Tier 1");
-      assert.strictEqual(result.subscription.status, SubscriptionStatus.Active);
+      assert.deepStrictEqual(result, {
+        user: existingUser,
+        externalAccounts: [{ type: "reddit", status: "ACTIVE" }],
+      });
     });
   });
 
@@ -310,8 +272,7 @@ describe("UsersService", { concurrency: true }, () => {
 
       assert.ok(result);
       assert.ok(result.user);
-      assert.ok(result.subscription);
-      assert.ok(result.creditBalance);
+      assert.deepStrictEqual(result.externalAccounts, []);
     });
 
     it("creates user if they do not exist and updates preferences", async () => {
@@ -389,8 +350,6 @@ describe("UsersService", { concurrency: true }, () => {
           ctx.userFeedRepository as unknown as IUserFeedRepository,
         supporterRepository:
           ctx.supporterRepository as unknown as ISupporterRepository,
-        supportersService:
-          ctx.supportersService as unknown as SupportersService,
         paddleService: ctx.paddleService as unknown as PaddleService,
         redditApiService: {
           revokeRefreshToken: () => Promise.resolve(),

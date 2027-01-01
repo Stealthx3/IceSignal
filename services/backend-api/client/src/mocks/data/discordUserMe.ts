@@ -8,10 +8,6 @@ const mockDiscordUserMe: DiscordMeUser = {
   maxFeeds: 10,
   maxUserFeeds: 5,
   allowCustomPlaceholders: true,
-  maxUserFeedsComposition: {
-    base: 10,
-    legacy: 2,
-  },
 };
 
 export default mockDiscordUserMe;

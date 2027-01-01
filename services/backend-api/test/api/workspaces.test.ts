@@ -17,7 +17,6 @@ interface WorkspaceResult {
     name: string;
     slug: string;
     role?: string | null;
-    subscription?: { status: string; billingEmail?: string } | null;
   };
 }
 interface WorkspaceListResult {
@@ -26,7 +25,6 @@ interface WorkspaceListResult {
     name: string;
     slug: string;
     role: string;
-    needsBilling: boolean;
   }>;
 }
 interface ErrorResult {
@@ -97,9 +95,6 @@ describe("Workspaces API", { concurrency: true }, () => {
     assert.strictEqual(list.result.length, 1);
     assert.strictEqual(list.result[0]?.slug, slug);
     assert.strictEqual(list.result[0]?.role, "owner");
-    // Billing is disabled in this context (self-host posture), so no workspace
-    // ever needs billing: it behaves as fully active without a subscription.
-    assert.strictEqual(list.result[0]?.needsBilling, false);
   });
 
   it("rejects workspace creation without a verified email", async () => {
@@ -326,64 +321,6 @@ describe("Workspaces API", { concurrency: true }, () => {
     );
   });
 
-  it("exposes the workspace billing email to the owner but not to an admin member", async () => {
-    const ownerId = randomUUID();
-    await seedWorkspaceUser(ctx, ownerId);
-    const owner = await ctx.asUser(ownerId);
-
-    const created = await readJson<WorkspaceResult>(
-      await owner.fetch("/api/v1/workspaces", {
-        method: "POST",
-        body: JSON.stringify({ name: "Billed", slug: `billed-${ownerId.slice(0, 8)}` }),
-      }),
-    );
-
-    await ctx.connection.collection("workspaces").updateOne(
-      { _id: new Types.ObjectId(created.result.id) },
-      {
-        $set: {
-          paddleCustomer: {
-            customerId: "ctm_billed",
-            email: "owner-billing@example.com",
-            subscription: {
-              productKey: "tier2",
-              status: "ACTIVE",
-              billingInterval: "month",
-              billingPeriodEnd: new Date(),
-              currencyCode: "USD",
-              addons: [],
-            },
-          },
-        },
-      },
-    );
-
-    const ownerView = await readJson<WorkspaceResult>(
-      await owner.fetch(`/api/v1/workspaces/${created.result.slug}`),
-    );
-    assert.strictEqual(
-      ownerView.result.subscription?.billingEmail,
-      "owner-billing@example.com",
-    );
-
-    const adminId = randomUUID();
-    const adminInternalId = await seedWorkspaceUser(ctx, adminId);
-    await ctx.connection.collection("workspacememberships").insertOne({
-      workspaceId: new Types.ObjectId(created.result.id),
-      userId: new Types.ObjectId(adminInternalId),
-      role: "admin",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
-    const admin = await ctx.asUser(adminId);
-
-    const adminView = await readJson<WorkspaceResult>(
-      await admin.fetch(`/api/v1/workspaces/${created.result.slug}`),
-    );
-    assert.strictEqual(adminView.result.subscription?.status, "ACTIVE");
-    assert.strictEqual(adminView.result.subscription?.billingEmail, undefined);
-  });
-
   it("returns 404 for an unknown slug", async () => {
     const discordId = randomUUID();
     await seedWorkspaceUser(ctx, discordId);
@@ -512,65 +449,6 @@ describe("Workspaces API", { concurrency: true }, () => {
       const body = await readJson<WorkspaceResult>(res);
       assert.strictEqual(body.result.slug, slug);
       assert.strictEqual(body.result.role, null);
-    } finally {
-      await adminCtx.teardown();
-    }
-  });
-
-  it("exposes the workspace billing email to a site admin reading another's workspace", async () => {
-    const adminUserId = new Types.ObjectId().toHexString();
-    const adminDiscordId = randomUUID();
-
-    const adminCtx = await createAppTestContext({
-      configOverrides: { BACKEND_API_ADMIN_USER_IDS: [adminUserId] },
-    });
-
-    try {
-      await adminCtx.connection.collection("users").insertOne({
-        _id: new Types.ObjectId(adminUserId),
-        discordUserId: adminDiscordId,
-      });
-
-      const ownerId = randomUUID();
-      await seedWorkspaceUser(adminCtx, ownerId);
-      const owner = await adminCtx.asUser(ownerId);
-      const slug = `admin-billing-${ownerId.slice(0, 8)}`;
-      const created = await readJson<WorkspaceResult>(
-        await owner.fetch("/api/v1/workspaces", {
-          method: "POST",
-          body: JSON.stringify({ name: "Billed Elsewhere", slug }),
-        }),
-      );
-
-      await adminCtx.connection.collection("workspaces").updateOne(
-        { _id: new Types.ObjectId(created.result.id) },
-        {
-          $set: {
-            paddleCustomer: {
-              customerId: "ctm_admin_billed",
-              email: "owner-billing@example.com",
-              subscription: {
-                productKey: "tier2",
-                status: "ACTIVE",
-                billingInterval: "month",
-                billingPeriodEnd: new Date(),
-                currencyCode: "USD",
-                addons: [],
-              },
-            },
-          },
-        },
-      );
-
-      const admin = await adminCtx.asUser(adminDiscordId);
-      const view = await readJson<WorkspaceResult>(
-        await admin.fetch(`/api/v1/workspaces/${slug}`),
-      );
-      assert.strictEqual(view.result.subscription?.status, "ACTIVE");
-      assert.strictEqual(
-        view.result.subscription?.billingEmail,
-        "owner-billing@example.com",
-      );
     } finally {
       await adminCtx.teardown();
     }
@@ -705,113 +583,6 @@ describe("Workspaces API", { concurrency: true }, () => {
     assert.strictEqual(res.status, 400);
   });
 
-});
-
-describe("Workspaces API list needsBilling (billing enabled)", { concurrency: true }, () => {
-  let ctx: AppTestContext;
-
-  before(async () => {
-    ctx = await createAppTestContext({
-      configOverrides: {
-        BACKEND_API_ENABLE_SUPPORTERS: true,
-        BACKEND_API_PADDLE_KEY: "test-paddle-key",
-        BACKEND_API_PADDLE_URL: "https://sandbox-api.paddle.com",
-      },
-    });
-  });
-
-  after(async () => {
-    await ctx.teardown();
-  });
-
-  // Seeds a workspace with the given paddle subscription state and returns its id.
-  async function createWorkspaceWithSubscription(
-    discordId: string,
-    slug: string,
-    subscription: Record<string, unknown> | null,
-  ): Promise<void> {
-    const user = await ctx.asUser(discordId);
-    const created = await readJson<WorkspaceResult>(
-      await user.fetch("/api/v1/workspaces", {
-        method: "POST",
-        body: JSON.stringify({ name: slug, slug }),
-      }),
-    );
-
-    await ctx.connection.collection("workspaces").updateOne(
-      { _id: new Types.ObjectId(created.result.id) },
-      {
-        $set: {
-          paddleCustomer: { customerId: `ctm_${slug}`, email: "o@e.com", subscription },
-        },
-      },
-    );
-  }
-
-  async function listItem(discordId: string, slug: string) {
-    const user = await ctx.asUser(discordId);
-    const list = await readJson<WorkspaceListResult>(
-      await user.fetch("/api/v1/workspaces"),
-    );
-    return list.result.find((w) => w.slug === slug);
-  }
-
-  it("flags a never-activated workspace as needing billing", async () => {
-    const discordId = randomUUID();
-    await seedWorkspaceUser(ctx, discordId);
-    const slug = `dormant-${discordId.slice(0, 8)}`;
-    await createWorkspaceWithSubscription(discordId, slug, null);
-
-    assert.strictEqual((await listItem(discordId, slug))?.needsBilling, true);
-  });
-
-  it("flags a lapsed (cancelled, nullified) workspace as needing billing", async () => {
-    // A fully cancelled subscription is nullified off the workspace by the
-    // webhook, so it presents exactly like a never-activated one: subscription
-    // null. The user owns a workspace that needs paying for again.
-    const discordId = randomUUID();
-    await seedWorkspaceUser(ctx, discordId);
-    const slug = `lapsed-${discordId.slice(0, 8)}`;
-    await createWorkspaceWithSubscription(discordId, slug, null);
-
-    assert.strictEqual((await listItem(discordId, slug))?.needsBilling, true);
-  });
-
-  it("does not flag a workspace with an active subscription", async () => {
-    const discordId = randomUUID();
-    await seedWorkspaceUser(ctx, discordId);
-    const slug = `active-${discordId.slice(0, 8)}`;
-    await createWorkspaceWithSubscription(discordId, slug, {
-      productKey: "tier2",
-      status: "ACTIVE",
-      billingInterval: "month",
-      billingPeriodEnd: new Date(),
-      currencyCode: "USD",
-      addons: [],
-    });
-
-    assert.strictEqual((await listItem(discordId, slug))?.needsBilling, false);
-  });
-
-  it("does not flag a workspace scheduled to cancel but still live", async () => {
-    // A subscription with a cancellationDate is still present (live until the
-    // period ends), so the owner is still paying and should not be prompted to
-    // re-bill. Only a fully gone subscription needs billing.
-    const discordId = randomUUID();
-    await seedWorkspaceUser(ctx, discordId);
-    const slug = `scheduled-${discordId.slice(0, 8)}`;
-    await createWorkspaceWithSubscription(discordId, slug, {
-      productKey: "tier2",
-      status: "ACTIVE",
-      cancellationDate: new Date(),
-      billingInterval: "month",
-      billingPeriodEnd: new Date(),
-      currencyCode: "USD",
-      addons: [],
-    });
-
-    assert.strictEqual((await listItem(discordId, slug))?.needsBilling, false);
-  });
 });
 
 describe("Workspaces API without a replica set", () => {

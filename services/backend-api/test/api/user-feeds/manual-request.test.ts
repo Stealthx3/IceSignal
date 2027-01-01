@@ -15,10 +15,7 @@ import {
   UserFeedManagerStatus,
 } from "../../../src/repositories/shared/enums";
 import type { MockApi } from "../../helpers/mock-apis";
-import {
-  TEST_PADDLE_WEBHOOK_SECRET,
-  createMockPaddleApi,
-} from "../../helpers/paddle-fixtures";
+import { createMockPaddleApi } from "../../helpers/paddle-fixtures";
 
 let ctx: AppTestContext;
 let feedApiMockServer: TestHttpServer;
@@ -694,7 +691,6 @@ describe(
       workspaceFeedApiMockServer = createTestHttpServer();
       workspaceCtx = await createAppTestContext({
         configOverrides: {
-          BACKEND_API_PADDLE_WEBHOOK_SECRET: TEST_PADDLE_WEBHOOK_SECRET,
           BACKEND_API_ENABLE_SUPPORTERS: true,
           BACKEND_API_PADDLE_URL: paddleApi.server.host,
           BACKEND_API_PADDLE_KEY: "test-paddle-key",

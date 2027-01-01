@@ -26,17 +26,9 @@ ENV SKIP_PREFLIGHT_CHECK=true
 
 RUN cd client && npm run build:compile
 
-FROM node:24 AS policy-check
-WORKDIR /usr/src/app
-COPY services/backend-api/scripts/sync-premium-feed-policy.cjs ./scripts/sync-premium-feed-policy.cjs
-COPY services/backend-api/src/shared/premium-feed-policy.json ./src/shared/premium-feed-policy.json
-COPY services/backend-api/client/src/shared/premium-feed-policy.json ./client/src/shared/premium-feed-policy.json
-RUN node scripts/sync-premium-feed-policy.cjs --check && touch /tmp/policy-checked
-
 # Compose builds schedule-emitter from this target under the monolith image tag, so keep all runtime artifacts here.
 # app.ts serves the control panel from services/backend-api/client/dist (dist/../../backend-api/client/dist).
 FROM backend-build AS build
-COPY --from=policy-check /tmp/policy-checked /tmp/policy-checked
 COPY --from=client-build /usr/src/app/client/dist ./client/dist
 
 FROM build AS build-prod

@@ -3,46 +3,7 @@ import type {
   IUserPreferences,
   IUserExternalCredential,
 } from "../../repositories/interfaces/user.types";
-import type {
-  SubscriptionStatus,
-  UserExternalCredentialStatus,
-} from "../../repositories/shared/enums";
-
-export interface CreditBalanceDetails {
-  availableFormatted: string;
-}
-
-export interface SubscriptionProductDetails {
-  key: string;
-  name: string;
-}
-
-export interface SubscriptionAddon {
-  key: string;
-  quantity: number;
-}
-
-export interface SubscriptionDetails {
-  subscriptionId?: string | null;
-  product: SubscriptionProductDetails;
-  addons: SubscriptionAddon[];
-  status: SubscriptionStatus;
-  cancellationDate?: Date | null;
-  nextBillDate?: Date | null;
-  billingInterval?: "month" | "year";
-  billingPeriod?: {
-    start: Date;
-    end: Date;
-  };
-  updatedAt: Date;
-  pastDueGracePeriodEndDate?: Date;
-}
-
-export interface SupporterFeatures {
-  exrternalProperties: {
-    enabled: boolean;
-  };
-}
+import type { UserExternalCredentialStatus } from "../../repositories/shared/enums";
 
 export interface ExternalAccountInfo {
   type: "reddit";
@@ -50,11 +11,7 @@ export interface ExternalAccountInfo {
 }
 
 export interface GetUserByDiscordIdOutput {
-  user: IUser & { enableBilling: boolean };
-  creditBalance: CreditBalanceDetails;
-  subscription: SubscriptionDetails;
-  isOnPatreon?: boolean;
-  supporterFeatures: SupporterFeatures;
+  user: IUser;
   externalAccounts: ExternalAccountInfo[];
 }
 

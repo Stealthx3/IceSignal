@@ -21,25 +21,11 @@ import {
   CreateWorkspaceBodySchema,
   CreateWorkspaceInviteBodySchema,
   UpdateWorkspaceBodySchema,
-  WorkspaceBillingConvertBodySchema,
-  WorkspaceBillingEmailBodySchema,
-  WorkspaceBillingUpdateBodySchema,
   WorkspaceInviteParamsSchema,
   WorkspaceMemberParamsSchema,
   WorkspacePersonalFeedMovesBodySchema,
   WorkspaceSlugParamsSchema,
 } from "./workspaces.schemas";
-import { withExceptionFilter } from "../../shared/filters/exception-filter";
-import {
-  previewWorkspaceBillingChangeHandler,
-  updateWorkspaceBillingEmailHandler,
-  updateWorkspaceBillingHandler,
-  updateWorkspacePaymentMethodHandler,
-  cancelWorkspaceBillingHandler,
-  resumeWorkspaceBillingHandler,
-  convertWorkspaceBillingHandler,
-} from "./workspace-billing.handlers";
-import { WORKSPACE_BILLING_EXCEPTION_ERROR_CODES } from "./workspace-billing.exception-codes";
 
 export async function workspacesRoutes(app: FastifyInstance): Promise<void> {
   app.post("/", {
@@ -65,7 +51,7 @@ export async function workspacesRoutes(app: FastifyInstance): Promise<void> {
     handler: updateWorkspaceHandler,
   });
 
-  // Owner-only. Cancels any active Paddle subscription as part of deletion.
+  // Owner-only.
   app.delete("/:workspaceSlug", {
     preHandler: [requireAuthHook, requireWorkspacesFeatureHook],
     schema: { params: WorkspaceSlugParamsSchema },
@@ -122,93 +108,6 @@ export async function workspacesRoutes(app: FastifyInstance): Promise<void> {
     handler: movePersonalFeedsToWorkspaceHandler,
   });
 
-  // Workspace billing management (owner-only; mirrors the personal
-  // supporter-subscription surface, scoped to the workspace's own
-  // subscription). Checkout itself is client-side Paddle overlay with
-  // custom data carrying the workspace id.
-  app.post("/:workspaceSlug/billing/update-preview", {
-    preHandler: [requireAuthHook, requireWorkspacesFeatureHook],
-    schema: {
-      params: WorkspaceSlugParamsSchema,
-      body: WorkspaceBillingUpdateBodySchema,
-    },
-    handler: withExceptionFilter(
-      WORKSPACE_BILLING_EXCEPTION_ERROR_CODES,
-      previewWorkspaceBillingChangeHandler,
-    ),
-  });
-
-  app.post("/:workspaceSlug/billing/update", {
-    preHandler: [requireAuthHook, requireWorkspacesFeatureHook],
-    schema: {
-      params: WorkspaceSlugParamsSchema,
-      body: WorkspaceBillingUpdateBodySchema,
-    },
-    handler: withExceptionFilter(
-      WORKSPACE_BILLING_EXCEPTION_ERROR_CODES,
-      updateWorkspaceBillingHandler,
-    ),
-  });
-
-  // Fetches a Paddle update-payment-method transaction for the workspace's own
-  // subscription; the client opens the Paddle overlay with it. POST despite
-  // being read-like because it mints a transaction on Paddle's side and to
-  // match the family convention.
-  app.post("/:workspaceSlug/billing/update-payment-method", {
-    preHandler: [requireAuthHook, requireWorkspacesFeatureHook],
-    schema: { params: WorkspaceSlugParamsSchema },
-    handler: withExceptionFilter(
-      WORKSPACE_BILLING_EXCEPTION_ERROR_CODES,
-      updateWorkspacePaymentMethodHandler,
-    ),
-  });
-
-  app.post("/:workspaceSlug/billing/cancel", {
-    preHandler: [requireAuthHook, requireWorkspacesFeatureHook],
-    schema: { params: WorkspaceSlugParamsSchema },
-    handler: withExceptionFilter(
-      WORKSPACE_BILLING_EXCEPTION_ERROR_CODES,
-      cancelWorkspaceBillingHandler,
-    ),
-  });
-
-  app.post("/:workspaceSlug/billing/resume", {
-    preHandler: [requireAuthHook, requireWorkspacesFeatureHook],
-    schema: { params: WorkspaceSlugParamsSchema },
-    handler: withExceptionFilter(
-      WORKSPACE_BILLING_EXCEPTION_ERROR_CODES,
-      resumeWorkspaceBillingHandler,
-    ),
-  });
-
-  // Converts the owner's personal subscription into this workspace, bringing
-  // the selected personal feeds along.
-  app.post("/:workspaceSlug/billing/convert", {
-    preHandler: [requireAuthHook, requireWorkspacesFeatureHook],
-    schema: {
-      params: WorkspaceSlugParamsSchema,
-      body: WorkspaceBillingConvertBodySchema,
-    },
-    handler: withExceptionFilter(
-      WORKSPACE_BILLING_EXCEPTION_ERROR_CODES,
-      convertWorkspaceBillingHandler,
-    ),
-  });
-
-  // Owner-editable billing email for exactly one workspace. The service updates
-  // the provider first and the local record only on success.
-  app.patch("/:workspaceSlug/billing/email", {
-    preHandler: [requireAuthHook, requireWorkspacesFeatureHook],
-    schema: {
-      params: WorkspaceSlugParamsSchema,
-      body: WorkspaceBillingEmailBodySchema,
-    },
-    handler: withExceptionFilter(
-      WORKSPACE_BILLING_EXCEPTION_ERROR_CODES,
-      updateWorkspaceBillingEmailHandler,
-    ),
-  });
-
   // One route covers both remove-other (:userId) and leave (@me); the handler
   // routes by identity.
   app.delete("/:workspaceSlug/members/:userId", {
@@ -218,9 +117,7 @@ export async function workspacesRoutes(app: FastifyInstance): Promise<void> {
   });
 
   // Transfers the owner role to an existing admin member (owner only). A pure
-  // role swap; the workspace keeps its billing email and subscription, and the
-  // new owner can edit the billing email and payment method from the billing
-  // area immediately.
+  // role swap.
   app.post("/:workspaceSlug/members/:userId/transfer-ownership", {
     preHandler: [requireAuthHook, requireWorkspacesFeatureHook],
     schema: { params: WorkspaceMemberParamsSchema },

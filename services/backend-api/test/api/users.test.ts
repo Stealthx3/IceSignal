@@ -4,16 +4,7 @@ import {
   createAppTestContext,
   type AppTestContext,
 } from "../helpers/test-context";
-import { generateSnowflake, generateTestId } from "../helpers/test-id";
-import {
-  createTestHttpServer,
-  type TestHttpServer,
-} from "../helpers/test-http-server";
-import type { MockApi } from "../helpers/mock-apis";
-import {
-  SubscriptionProductKey,
-  SubscriptionStatus,
-} from "../../src/repositories/shared/enums";
+import { generateSnowflake } from "../helpers/test-id";
 
 interface UserResponse {
   result: {
@@ -21,28 +12,7 @@ interface UserResponse {
     discordUserId: string;
     email?: string;
     preferences: Record<string, unknown>;
-    subscription: {
-      product: { key: string; name: string };
-      status: string;
-    };
-    creditBalance: { availableFormatted: string };
-    enableBilling: boolean;
     featureFlags: Record<string, unknown>;
-  };
-}
-
-function createMockPaddleApi(): MockApi & { server: TestHttpServer } {
-  const server = createTestHttpServer();
-
-  return {
-    server,
-    configKey: "BACKEND_API_PADDLE_URL",
-    intercept() {
-      return generateTestId();
-    },
-    async stop() {
-      await server.stop();
-    },
   };
 }
 
@@ -68,22 +38,14 @@ describe("GET /api/v1/users/@me", { concurrency: true }, () => {
     let ctx: AppTestContext;
 
     before(async () => {
-      ctx = await createAppTestContext({
-        configOverrides: {
-          // enableBilling is on only when billing is fully enabled: supporters
-          // plus Paddle configured.
-          BACKEND_API_ENABLE_SUPPORTERS: true,
-          BACKEND_API_PADDLE_KEY: "test-paddle-key",
-          BACKEND_API_PADDLE_URL: "https://sandbox-api.paddle.com",
-        },
-      });
+      ctx = await createAppTestContext();
     });
 
     after(async () => {
       await ctx.teardown();
     });
 
-    it("returns user profile with free subscription when user has no email", async () => {
+    it("returns the user profile, without an email, plan or balance", async () => {
       const discordUserId = generateSnowflake();
       const user = await ctx.asUser(discordUserId);
 
@@ -96,17 +58,8 @@ describe("GET /api/v1/users/@me", { concurrency: true }, () => {
           discordUserId: string;
           email?: string;
           preferences: Record<string, unknown>;
-          subscription: {
-            product: { key: string; name: string };
-            status: string;
-          };
-          creditBalance: { availableFormatted: string };
-          enableBilling: boolean;
           featureFlags: Record<string, unknown>;
           capabilities: { workspaces: boolean; redditAccounts: boolean; emailVerification: boolean };
-          supporterFeatures: {
-            exrternalProperties: { enabled: boolean };
-          };
           externalAccounts: Array<{ type: string; status: string }>;
         };
       };
@@ -115,269 +68,24 @@ describe("GET /api/v1/users/@me", { concurrency: true }, () => {
       assert.strictEqual(body.result.discordUserId, discordUserId);
       assert.strictEqual(body.result.email, undefined);
       assert.deepStrictEqual(body.result.preferences, {});
-      assert.strictEqual(body.result.subscription.product.key, "free");
-      assert.strictEqual(body.result.subscription.product.name, "Free");
-      assert.strictEqual(
-        body.result.subscription.status,
-        SubscriptionStatus.Active,
-      );
-      assert.strictEqual(body.result.creditBalance.availableFormatted, "0");
-      assert.strictEqual(body.result.enableBilling, true);
       assert.deepStrictEqual(body.result.featureFlags, {});
       assert.deepStrictEqual(body.result.capabilities, {
         workspaces: false,
         redditAccounts: true,
         emailVerification: false,
       });
-      assert.ok(body.result.supporterFeatures);
-      assert.strictEqual(
-        body.result.supporterFeatures.exrternalProperties.enabled,
-        false,
-      );
+      for (const field of [
+        "subscription",
+        "creditBalance",
+        "isOnPatreon",
+        "enableBilling",
+        "supporterFeatures",
+      ]) {
+        assert.ok(!(field in body.result), `${field} should be gone`);
+      }
       assert.ok(Array.isArray(body.result.externalAccounts));
     });
   });
-
-  describe(
-    "Authenticated user with Paddle subscription",
-    { concurrency: true },
-    () => {
-      let ctx: AppTestContext;
-      let paddleApi: MockApi & { server: TestHttpServer };
-
-      before(async () => {
-        paddleApi = createMockPaddleApi();
-        ctx = await createAppTestContext({
-          configOverrides: {
-            BACKEND_API_ENABLE_SUPPORTERS: true,
-            BACKEND_API_PADDLE_URL: paddleApi.server.host,
-            BACKEND_API_PADDLE_KEY: "test-paddle-key",
-          },
-          mockApis: {
-            paddle: paddleApi,
-          },
-        });
-      });
-
-      after(async () => {
-        await ctx.teardown();
-        await paddleApi.stop();
-      });
-
-      it("returns user profile with active subscription details", async () => {
-        const discordUserId = generateSnowflake();
-        const customerId = generateTestId();
-
-        await ctx.container.userRepository.create({
-          discordUserId,
-          email: `${discordUserId}@test.com`,
-        });
-
-        const billingPeriodStart = new Date("2025-01-01");
-        const billingPeriodEnd = new Date("2025-02-01");
-
-        await ctx.container.supporterRepository.create({
-          id: discordUserId,
-          guilds: [],
-          paddleCustomer: {
-            customerId,
-            email: `${discordUserId}@billing.com`,
-            lastCurrencyCodeUsed: "USD",
-            subscription: {
-              id: generateTestId(),
-              productKey: SubscriptionProductKey.Tier1,
-              status: SubscriptionStatus.Active,
-              currencyCode: "USD",
-              billingPeriodStart,
-              billingPeriodEnd,
-              billingInterval: "month",
-              benefits: {
-                maxUserFeeds: 35,
-                allowWebhooks: true,
-                dailyArticleLimit: 1000,
-                refreshRateSeconds: 120,
-              },
-              createdAt: new Date(),
-              updatedAt: new Date(),
-            },
-            createdAt: new Date(),
-            updatedAt: new Date(),
-          },
-        });
-
-        paddleApi.server.registerRoute(
-          "GET",
-          `/customers/${customerId}/credit-balances`,
-          {
-            status: 200,
-            body: {
-              data: [
-                {
-                  currency_code: "USD",
-                  balance: {
-                    available: "500",
-                    reserved: "0",
-                    used: "0",
-                  },
-                },
-              ],
-            },
-          },
-        );
-
-        const user = await ctx.asUser(discordUserId);
-        const response = await user.fetch("/api/v1/users/@me");
-
-        assert.strictEqual(response.status, 200);
-        const body = (await response.json()) as {
-          result: {
-            id: string;
-            discordUserId: string;
-            email: string;
-            subscription: {
-              product: { key: string; name: string };
-              status: string;
-              billingInterval: string;
-              billingPeriod: { start: string; end: string };
-            };
-            creditBalance: { availableFormatted: string };
-            enableBilling: boolean;
-          };
-        };
-
-        assert.ok(body.result);
-        assert.strictEqual(body.result.discordUserId, discordUserId);
-        assert.strictEqual(body.result.email, `${discordUserId}@test.com`);
-        assert.strictEqual(body.result.subscription.product.key, "tier1");
-        assert.strictEqual(body.result.subscription.product.name, "Tier 1");
-        assert.strictEqual(
-          body.result.subscription.status,
-          SubscriptionStatus.Active,
-        );
-        assert.strictEqual(body.result.subscription.billingInterval, "month");
-        assert.ok(body.result.subscription.billingPeriod);
-        assert.strictEqual(body.result.creditBalance.availableFormatted, "$5");
-        assert.strictEqual(body.result.enableBilling, true);
-      });
-    },
-  );
-
-  describe(
-    "Authenticated user with a stored Paddle customer but billing disabled",
-    { concurrency: true },
-    () => {
-      // Self-host posture: a user can carry a leftover paddleCustomer (e.g. from
-      // prior hosted use) while the instance runs with billing off. The credit
-      // balance must NOT be fetched from Paddle, since no Paddle client is
-      // configured and the call would throw on every page load.
-      let ctx: AppTestContext;
-
-      before(async () => {
-        ctx = await createAppTestContext();
-      });
-
-      after(async () => {
-        await ctx.teardown();
-      });
-
-      it("returns the profile with a zero credit balance and never calls Paddle", async () => {
-        const discordUserId = generateSnowflake();
-
-        await ctx.container.userRepository.create({
-          discordUserId,
-          email: `${discordUserId}@test.com`,
-        });
-
-        await ctx.container.supporterRepository.create({
-          id: discordUserId,
-          guilds: [],
-          paddleCustomer: {
-            customerId: generateTestId(),
-            email: `${discordUserId}@billing.com`,
-            lastCurrencyCodeUsed: "USD",
-            createdAt: new Date(),
-            updatedAt: new Date(),
-          },
-        });
-
-        const user = await ctx.asUser(discordUserId);
-        const response = await user.fetch("/api/v1/users/@me");
-
-        assert.strictEqual(response.status, 200);
-        const body = (await response.json()) as {
-          result: {
-            discordUserId: string;
-            subscription: { product: { key: string } };
-            creditBalance: { availableFormatted: string };
-            enableBilling: boolean;
-          };
-        };
-
-        assert.strictEqual(body.result.discordUserId, discordUserId);
-        assert.strictEqual(body.result.subscription.product.key, "free");
-        assert.strictEqual(body.result.creditBalance.availableFormatted, "0");
-        assert.strictEqual(body.result.enableBilling, false);
-      });
-    },
-  );
-
-  describe(
-    "Authenticated user with supporter (manual)",
-    { concurrency: true },
-    () => {
-      let ctx: AppTestContext;
-
-      before(async () => {
-        ctx = await createAppTestContext({
-          configOverrides: {
-            BACKEND_API_ENABLE_SUPPORTERS: true,
-          },
-        });
-      });
-
-      after(async () => {
-        await ctx.teardown();
-      });
-
-      it("returns user profile with free subscription for manual supporter", async () => {
-        const discordUserId = generateSnowflake();
-
-        await ctx.container.userRepository.create({
-          discordUserId,
-          email: `${discordUserId}@test.com`,
-        });
-
-        await ctx.container.supporterRepository.create({
-          id: discordUserId,
-          guilds: [],
-          maxFeeds: 50,
-          maxGuilds: 5,
-          expireAt: new Date("2030-12-31"),
-        });
-
-        const user = await ctx.asUser(discordUserId);
-        const response = await user.fetch("/api/v1/users/@me");
-
-        assert.strictEqual(response.status, 200);
-        const body = (await response.json()) as {
-          result: {
-            discordUserId: string;
-            email: string;
-            subscription: {
-              product: { key: string; name: string };
-            };
-            creditBalance: { availableFormatted: string };
-          };
-        };
-
-        assert.ok(body.result);
-        assert.strictEqual(body.result.discordUserId, discordUserId);
-        assert.strictEqual(body.result.email, `${discordUserId}@test.com`);
-        assert.strictEqual(body.result.subscription.product.key, "free");
-        assert.strictEqual(body.result.creditBalance.availableFormatted, "0");
-      });
-    },
-  );
 });
 
 describe("PATCH /api/v1/users/@me", { concurrency: true }, () => {
@@ -909,10 +617,6 @@ describe("PATCH /api/v1/users/@me", { concurrency: true }, () => {
 
       assert.ok(body.result.id);
       assert.strictEqual(body.result.discordUserId, discordUserId);
-      assert.ok(body.result.subscription);
-      assert.ok(body.result.subscription.product);
-      assert.ok(body.result.creditBalance);
-      assert.ok(typeof body.result.enableBilling === "boolean");
       assert.ok(body.result.featureFlags);
     });
   });

@@ -139,16 +139,13 @@ describe("WorkspaceDeleteSection", () => {
     expect(screen.getByRole("alertdialog")).toBeInTheDocument();
   });
 
-  it.each([
-    ["WORKSPACE_INSUFFICIENT_ROLE", /you do not have permission/i],
-    [
-      "WORKSPACE_HAS_ACTIVE_SUBSCRIPTION",
-      "This workspace still has a subscription record. Ask the administrator of this instance.",
-    ],
-  ])("shows its own text for %s, not the raw string", async (errorCode, text) => {
+  it("shows its own text for a known error, not the raw string", async () => {
     asRole("owner");
     h.deleteWorkspace.mockRejectedValue(new Error("raw server detail"));
-    h.deleteError.current = { message: "raw server detail", errorCode };
+    h.deleteError.current = {
+      message: "raw server detail",
+      errorCode: "WORKSPACE_INSUFFICIENT_ROLE",
+    };
 
     renderSection();
 
@@ -158,7 +155,7 @@ describe("WorkspaceDeleteSection", () => {
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete workspace" }));
 
-    expect(await within(dialog).findByText(text)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/you do not have permission/i)).toBeInTheDocument();
     expect(within(dialog).queryByText(/raw server detail/i)).not.toBeInTheDocument();
   });
 

@@ -8,7 +8,6 @@ import {
 } from "../helpers/test-context";
 import { WorkspacesService } from "../../src/features/workspaces/workspaces.service";
 import type { SmtpTransport } from "../../src/infra/smtp";
-import { buildPaddleCustomer } from "../helpers/paddle-fixtures";
 
 async function readJson<T>(res: Response): Promise<T> {
   return (await res.json()) as T;
@@ -55,7 +54,6 @@ describe("Workspace ownership transfer API", () => {
       workspaceRepository: ctx.container.workspaceRepository,
       userRepository: ctx.container.userRepository,
       userFeedRepository: ctx.container.userFeedRepository,
-      supporterRepository: ctx.container.supporterRepository,
       emailVerificationService: ctx.container.emailVerificationService,
       redditApiService: ctx.container.redditApiService,
     });
@@ -180,34 +178,7 @@ describe("Workspace ownership transfer API", () => {
       "the notification should go to the new owner's verified email",
     );
     assert.match(sent[0]?.html ?? "", /now the owner/i);
-    // No live subscription on this workspace, so no billing-tail note.
-    assert.doesNotMatch(sent[0]?.html ?? "", /payment method/i);
-  });
-
-  it("includes the billing-tail note when the workspace has a live subscription", async () => {
-    const owner = await seedUser();
-    const workspace = await seedWorkspace(owner.internalId);
-    await ctx.container.workspaceRepository.upsertPaddleCustomer(
-      workspace.id,
-      buildPaddleCustomer({ subscriptionId: randomUUID() }),
-    );
-
-    const target = await seedUser({ verifiedEmail: true });
-    await addMembership(workspace.id, target.internalId, "admin");
-
-    const ownerAuthed = await ctx.asUser(owner.discordUserId);
-    const res = await ownerAuthed.fetch(
-      `/api/v1/workspaces/${workspace.slug}/members/${target.internalId}/transfer-ownership`,
-      { method: "POST" },
-    );
-    assert.strictEqual(res.status, 200);
-
-    assert.strictEqual(sent.length, 1);
-    assert.match(
-      sent[0]?.html ?? "",
-      /payment method/i,
-      "a workspace with a subscription should mention updating the payment method",
-    );
+    assert.doesNotMatch(sent[0]?.html ?? "", /billing|payment/i);
   });
 
   it("does not fail the transfer when SMTP is unavailable", async () => {
@@ -217,7 +188,6 @@ describe("Workspace ownership transfer API", () => {
       workspaceRepository: ctx.container.workspaceRepository,
       userRepository: ctx.container.userRepository,
       userFeedRepository: ctx.container.userFeedRepository,
-      supporterRepository: ctx.container.supporterRepository,
       emailVerificationService: ctx.container.emailVerificationService,
       redditApiService: ctx.container.redditApiService,
     });
@@ -260,7 +230,6 @@ describe("Workspace ownership transfer API", () => {
       workspaceRepository: ctx.container.workspaceRepository,
       userRepository: ctx.container.userRepository,
       userFeedRepository: ctx.container.userFeedRepository,
-      supporterRepository: ctx.container.supporterRepository,
       emailVerificationService: ctx.container.emailVerificationService,
       redditApiService: ctx.container.redditApiService,
     });

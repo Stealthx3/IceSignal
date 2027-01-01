@@ -6,14 +6,7 @@ import {
   type AppTestContext,
 } from "../../helpers/test-context";
 import { generateTestId } from "../../helpers/test-id";
-import type { TestHttpServer } from "../../helpers/test-http-server";
-import type { MockApi } from "../../helpers/mock-apis";
-import {
-  TEST_PADDLE_WEBHOOK_SECRET,
-  createWebhookSignature,
-  createMockPaddleApi,
-} from "../../helpers/paddle-fixtures";
-import { SubscriptionProductKey } from "../../../src/repositories/shared/enums";
+import { buildPaddleCustomer } from "../../helpers/paddle-fixtures";
 
 async function readJson<T>(res: Response): Promise<T> {
   return (await res.json()) as T;
@@ -49,26 +42,19 @@ describe(
   { concurrency: true },
   () => {
     let ctx: AppTestContext;
-    let paddleApi: MockApi & { server: TestHttpServer };
 
     before(async () => {
-      paddleApi = createMockPaddleApi();
       ctx = await createAppTestContext({
         configOverrides: {
-          BACKEND_API_PADDLE_WEBHOOK_SECRET: TEST_PADDLE_WEBHOOK_SECRET,
           BACKEND_API_ENABLE_SUPPORTERS: true,
-          BACKEND_API_PADDLE_URL: paddleApi.server.host,
+          BACKEND_API_PADDLE_URL: "http://localhost:1",
           BACKEND_API_PADDLE_KEY: "test-paddle-key",
-        },
-        mockApis: {
-          paddle: paddleApi,
         },
       });
     });
 
     after(async () => {
       await ctx.teardown();
-      await paddleApi.stop();
     });
 
     async function createWorkspace(
@@ -88,60 +74,10 @@ describe(
       workspaceId: string,
       subscriptionId = generateTestId(),
     ) {
-      const productId = generateTestId();
-      const customerId = generateTestId();
-
-      paddleApi.server.registerRoute("GET", `/products/${productId}`, {
-        status: 200,
-        body: {
-          data: {
-            id: productId,
-            custom_data: { key: SubscriptionProductKey.Tier2 },
-          },
-        },
-      });
-      paddleApi.server.registerRoute("GET", `/customers/${customerId}`, {
-        status: 200,
-        body: { data: { email: "owner-billing@example.com" } },
-      });
-
-      const now = new Date().toISOString();
-      const event = {
-        event_type: "subscription.activated",
-        data: {
-          id: subscriptionId,
-          status: "active",
-          customer_id: customerId,
-          created_at: now,
-          custom_data: { workspaceId },
-          updated_at: now,
-          items: [
-            {
-              quantity: 1,
-              price: { id: generateTestId(), product_id: productId },
-            },
-          ],
-          billing_cycle: { interval: "month", frequency: 1 },
-          currency_code: "USD",
-          next_billed_at: now,
-          scheduled_change: null,
-          current_billing_period: { ends_at: now, starts_at: now },
-        },
-      };
-
-      const body = JSON.stringify(event);
-      const res = await ctx.fetch(
-        "/api/v1/subscription-products/paddle-webhook",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Paddle-Signature": createWebhookSignature(body),
-          },
-          body,
-        },
+      await ctx.container.workspaceRepository.upsertPaddleCustomer(
+        workspaceId,
+        buildPaddleCustomer({ subscriptionId }),
       );
-      assert.strictEqual(res.status, 200);
     }
 
     it("rejects a second workspace while the user owns a never-activated one", async () => {
@@ -178,26 +114,9 @@ describe(
       // active first workspace must not re-enter the cap.
       await activateWorkspaceSubscription(second.result.id);
 
-      const cancelBody = JSON.stringify({
-        event_type: "subscription.canceled",
-        data: {
-          id: subscriptionId,
-          status: "canceled",
-          customer_id: generateTestId(),
-        },
-      });
-      const cancelRes = await ctx.fetch(
-        "/api/v1/subscription-products/paddle-webhook",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Paddle-Signature": createWebhookSignature(cancelBody),
-          },
-          body: cancelBody,
-        },
+      await ctx.container.workspaceRepository.nullifySubscriptionBySubscriptionId(
+        subscriptionId,
       );
-      assert.strictEqual(cancelRes.status, 200);
 
       const thirdRes = await createWorkspace(user, "Third");
       assert.strictEqual(thirdRes.status, 201);

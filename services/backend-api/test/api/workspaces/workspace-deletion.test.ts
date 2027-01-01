@@ -7,12 +7,7 @@ import {
   type AppTestContext,
 } from "../../helpers/test-context";
 import { generateTestId } from "../../helpers/test-id";
-import type { TestHttpServer } from "../../helpers/test-http-server";
-import type { MockApi } from "../../helpers/mock-apis";
-import {
-  createMockPaddleApi,
-  buildPaddleCustomer,
-} from "../../helpers/paddle-fixtures";
+import { buildPaddleCustomer } from "../../helpers/paddle-fixtures";
 
 async function seedWorkspaceUser(
   ctx: AppTestContext,
@@ -41,25 +36,19 @@ async function seedWorkspaceUser(
 
 describe("Workspace deletion", { concurrency: true }, () => {
   let ctx: AppTestContext;
-  let paddleApi: MockApi & { server: TestHttpServer };
 
   before(async () => {
-    paddleApi = createMockPaddleApi();
     ctx = await createAppTestContext({
       configOverrides: {
         BACKEND_API_ENABLE_SUPPORTERS: true,
-        BACKEND_API_PADDLE_URL: paddleApi.server.host,
+        BACKEND_API_PADDLE_URL: "http://localhost:1",
         BACKEND_API_PADDLE_KEY: "test-paddle-key",
-      },
-      mockApis: {
-        paddle: paddleApi,
       },
     });
   });
 
   after(async () => {
     await ctx.teardown();
-    await paddleApi.stop();
   });
 
   async function createWorkspaceAsUser(discordUserId: string) {
@@ -74,37 +63,7 @@ describe("Workspace deletion", { concurrency: true }, () => {
     return { user, workspaceId: created.result.id, slug };
   }
 
-  it("refuses to delete a workspace with a live subscription", async () => {
-    const discordUserId = randomUUID();
-    await seedWorkspaceUser(ctx, discordUserId);
-    const { user, workspaceId, slug } =
-      await createWorkspaceAsUser(discordUserId);
-
-    const subscriptionId = generateTestId();
-    await ctx.container.workspaceRepository.upsertPaddleCustomer(
-      workspaceId,
-      buildPaddleCustomer({ subscriptionId }),
-    );
-
-    const res = await user.fetch(`/api/v1/workspaces/${slug}`, {
-      method: "DELETE",
-    });
-    assert.strictEqual(res.status, 409);
-    const body = (await res.json()) as { code: string };
-    assert.strictEqual(body.code, "WORKSPACE_HAS_ACTIVE_SUBSCRIPTION");
-
-    // No cancellation is attempted; the owner must cancel billing themselves.
-    const cancelRequests = paddleApi.server.getRequestsForPath(
-      `/subscriptions/${subscriptionId}/cancel`,
-    );
-    assert.strictEqual(cancelRequests.length, 0);
-
-    // The workspace is untouched.
-    const readRes = await user.fetch(`/api/v1/workspaces/${slug}`);
-    assert.strictEqual(readRes.status, 200);
-  });
-
-  it("deletes a workspace whose subscription is already scheduled to cancel", async () => {
+  it("deletes a workspace that still has a stored subscription record", async () => {
     const discordUserId = randomUUID();
     await seedWorkspaceUser(ctx, discordUserId);
     const { user, workspaceId, slug } =
@@ -112,10 +71,7 @@ describe("Workspace deletion", { concurrency: true }, () => {
 
     await ctx.container.workspaceRepository.upsertPaddleCustomer(
       workspaceId,
-      buildPaddleCustomer({
-        subscriptionId: generateTestId(),
-        cancellationDate: new Date(),
-      }),
+      buildPaddleCustomer({ subscriptionId: generateTestId() }),
     );
 
     const res = await user.fetch(`/api/v1/workspaces/${slug}`, {
@@ -127,7 +83,7 @@ describe("Workspace deletion", { concurrency: true }, () => {
     assert.strictEqual(readRes.status, 404);
   });
 
-  it("deletes an unsubscribed workspace, its memberships, and its feeds without touching Paddle", async () => {
+  it("deletes a workspace, its memberships, and its feeds", async () => {
     const discordUserId = randomUUID();
     const userId = await seedWorkspaceUser(ctx, discordUserId);
     const { user, workspaceId, slug } =
@@ -159,10 +115,6 @@ describe("Workspace deletion", { concurrency: true }, () => {
       .collection("workspacememberships")
       .countDocuments({ workspaceId: new Types.ObjectId(workspaceId) });
     assert.strictEqual(remainingMemberships, 0);
-
-    // No Paddle assertion needed: this workspace has no subscription and no
-    // cancel route is registered for it, so any attempted cancellation would
-    // have failed the deletion (the 204 above proves none was attempted).
   });
 
   it("remains owner-only: admins get 403, non-members 404", async () => {

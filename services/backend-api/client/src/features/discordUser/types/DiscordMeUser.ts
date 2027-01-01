@@ -7,10 +7,6 @@ export const DiscordMeUserSchema = object({
   iconUrl: string().optional(),
   maxFeeds: number().required(),
   maxUserFeeds: number().required(),
-  maxUserFeedsComposition: object({
-    base: number().required(),
-    legacy: number().required(),
-  }),
   allowCustomPlaceholders: bool(),
 });
 

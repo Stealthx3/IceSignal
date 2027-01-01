@@ -6,16 +6,10 @@ import type {
 } from "../../repositories/interfaces/user.types";
 import type { IUserFeedRepository } from "../../repositories/interfaces/user-feed.types";
 import type { ISupporterRepository } from "../../repositories/interfaces/supporter.types";
-import type { SupportersService } from "../supporters/supporters.service";
 import type { PaddleService } from "../paddle/paddle.service";
 import type { RedditApiService } from "../reddit-api/reddit-api.service";
 import { decrypt } from "../../shared/utils/decrypt";
-import {
-  SubscriptionStatus,
-  SubscriptionProductKey,
-  UserExternalCredentialType,
-} from "../../repositories/shared/enums";
-import { formatCurrency } from "../../shared/utils/format-currency";
+import { UserExternalCredentialType } from "../../repositories/shared/enums";
 import { encrypt } from "../../utils/encrypt";
 import { reconcileFeedLookupKeys } from "../../shared/utils/reconcile-feed-lookup-keys";
 import { isBillingEnabled } from "../../shared/utils/billing";
@@ -26,31 +20,20 @@ import type {
   SetRedditCredentialsInput,
 } from "./types";
 
-function getPrettySubscriptionNameFromKey(key: string): string {
-  if (key === "free") return "Free";
-  if (key === "tier1") return "Tier 1";
-  if (key === "tier2") return "Tier 2";
-  if (key === "tier3") return "Tier 3";
-  return key;
-}
-
 export interface UsersServiceDeps {
   config: Config;
   userRepository: IUserRepository;
   userFeedRepository: IUserFeedRepository;
   supporterRepository: ISupporterRepository;
-  supportersService: SupportersService;
   paddleService: PaddleService;
   redditApiService: RedditApiService;
 }
 
 export class UsersService {
   private encryptionKeyHex?: string;
-  private billingEnabled: boolean;
 
   constructor(private readonly deps: UsersServiceDeps) {
     this.encryptionKeyHex = deps.config.BACKEND_API_ENCRYPTION_KEY_HEX;
-    this.billingEnabled = isBillingEnabled(deps.config);
   }
 
   async initDiscordUser(
@@ -119,122 +102,13 @@ export class UsersService {
   ): Promise<GetUserByDiscordIdOutput | null> {
     const user = await this.getOrCreateUserByDiscordId(discordUserId);
 
-    const freeSubscription = {
-      product: {
-        key: SubscriptionProductKey.Free,
-        name: "Free",
-      },
-      addons: [],
-      status: SubscriptionStatus.Active,
-      updatedAt: new Date(2020, 1, 1),
-    };
-
     const externalAccounts =
       user.externalCredentials?.map((c) => ({
         type: c.type as "reddit",
         status: c.status,
       })) || [];
 
-    const { maxPatreonPledge, allowExternalProperties } =
-      await this.deps.supportersService.getBenefitsOfDiscordUser(discordUserId);
-
-    const isOnPatreon = !!maxPatreonPledge;
-
-    if (!user.email) {
-      return {
-        user: {
-          ...user,
-          enableBilling: this.billingEnabled,
-        },
-        creditBalance: {
-          availableFormatted: "0",
-        },
-        subscription: freeSubscription,
-        supporterFeatures: {
-          exrternalProperties: {
-            enabled: allowExternalProperties,
-          },
-        },
-        externalAccounts,
-      };
-    }
-
-    const { subscription, customer } =
-      await this.deps.supportersService.getSupporterSubscription({
-        discordUserId: user.discordUserId,
-      });
-
-    let creditAvailableBalanceFormatted = "0";
-
-    if (customer && isBillingEnabled(this.deps.config)) {
-      const { data: creditBalances } =
-        await this.deps.paddleService.getCustomerCreditBalanace(customer.id);
-
-      const creditBalanceInCurrency = creditBalances.find(
-        (d: { currency_code: string }) =>
-          d.currency_code === customer.currencyCode,
-      );
-
-      creditAvailableBalanceFormatted = formatCurrency(
-        creditBalanceInCurrency?.balance.available || "0",
-        customer.currencyCode,
-      );
-    }
-
-    if (!subscription || subscription.status === SubscriptionStatus.Cancelled) {
-      return {
-        user: {
-          ...user,
-          enableBilling: this.billingEnabled,
-        },
-        creditBalance: {
-          availableFormatted: creditAvailableBalanceFormatted,
-        },
-        externalAccounts,
-        subscription: freeSubscription,
-        isOnPatreon,
-        supporterFeatures: {
-          exrternalProperties: {
-            enabled: allowExternalProperties,
-          },
-        },
-      };
-    }
-
-    return {
-      user: {
-        ...user,
-        enableBilling: this.billingEnabled,
-      },
-      creditBalance: {
-        availableFormatted: creditAvailableBalanceFormatted,
-      },
-      externalAccounts,
-      subscription: {
-        subscriptionId: subscription.id,
-        product: {
-          key: subscription.product.key,
-          name: getPrettySubscriptionNameFromKey(subscription.product.key),
-        },
-        addons: subscription.addons || [],
-        status: subscription.status,
-        cancellationDate: subscription.cancellationDate,
-        nextBillDate: subscription.nextBillDate,
-        billingInterval: subscription.billingInterval,
-        billingPeriod: {
-          start: subscription.billingPeriod.start,
-          end: subscription.billingPeriod.end,
-        },
-        updatedAt: subscription.updatedAt,
-        pastDueGracePeriodEndDate: subscription.pastDueGracePeriodEndDate,
-      },
-      isOnPatreon,
-      supporterFeatures: {
-        exrternalProperties: {
-          enabled: allowExternalProperties,
-        },
-      },
-    };
+    return { user, externalAccounts };
   }
 
   async getEmailsForAlerts(discordUserIds: string[]): Promise<string[]> {

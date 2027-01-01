@@ -20,10 +20,8 @@ import { decrypt } from "../../shared/utils/decrypt";
 import logger from "../../infra/logger";
 import type { UserMongooseRepository } from "../../repositories/mongoose/user.mongoose.repository";
 import type { IUserFeedRepository } from "../../repositories/interfaces/user-feed.types";
-import type { ISupporterRepository } from "../../repositories/interfaces/supporter.types";
 import {
   isBillingEnabled,
-  resolvePersonalConvertibility,
   CONVERSION_GUARD_TTL_MS,
 } from "../../shared/utils/billing";
 import type { RedditApiService } from "../../services/reddit-api/reddit-api.service";
@@ -94,18 +92,7 @@ type WorkspaceAction =
   | "removeMember"
   | "leaveWorkspace"
   | "deleteWorkspace"
-  | "transferOwnership"
-  | "manageBilling";
-
-export type ConversionEligibility =
-  | { eligible: true; feedLimit: number }
-  | { eligible: false; ineligibleReason: "PERSONAL_PLAN_INELIGIBLE" };
-
-// A workspace as returned by the list endpoint: identity, the caller's role, and
-// the derived needs-billing flag (in place of the raw subscription presence).
-export type WorkspaceListItem = Omit<IWorkspaceWithRole, "hasSubscription"> & {
-  needsBilling: boolean;
-};
+  | "transferOwnership";
 
 export interface WorkspacesServiceDeps {
   config: Config;
@@ -113,7 +100,6 @@ export interface WorkspacesServiceDeps {
   workspaceRepository: WorkspaceMongooseRepository;
   userRepository: UserMongooseRepository;
   userFeedRepository: IUserFeedRepository;
-  supporterRepository: ISupporterRepository;
   emailVerificationService: EmailVerificationService;
   redditApiService: RedditApiService;
 }
@@ -145,10 +131,6 @@ export class WorkspacesService {
       case "removeMember":
       case "deleteWorkspace":
       case "transferOwnership":
-      // Billing mutations are owner-only: the owner is the purchasing payer.
-      // Admins may read subscription status (the workspace read) but never
-      // change a plan someone else pays for.
-      case "manageBilling":
         return role === "owner";
       default:
         return false;
@@ -180,43 +162,6 @@ export class WorkspacesService {
       );
 
     return new Set(guarded);
-  }
-
-  // The conversion read model for the workspace detail response. Null when
-  // conversion is not on offer (not the owner, the workspace is already funded,
-  // or billing is not configured), so the client shows nothing. When the owner
-  // could convert but their personal plan is Free / Tier 1, eligible is false
-  // with a reason so the client can point them at buying a team plan directly.
-  async getConversionEligibility(
-    workspace: IWorkspace,
-    role: WorkspaceRole | null,
-    discordUserId: string,
-  ): Promise<ConversionEligibility | null> {
-    if (
-      !isBillingEnabled(this.deps.config) ||
-      !this.can("manageBilling", role) ||
-      workspace.paddleCustomer?.subscription ||
-      // A conversion is already in flight (guard set, subscription not yet
-      // recorded by the webhook). Don't re-offer the affordance — that would
-      // let a second tab or a refresh fire a duplicate conversion.
-      isConversionGuardLive(workspace.conversionInProgressAt)
-    ) {
-      return null;
-    }
-
-    const supporter = await this.deps.supporterRepository.findById(discordUserId);
-    const convertible = resolvePersonalConvertibility(
-      supporter?.paddleCustomer?.subscription,
-    );
-
-    if (!convertible) {
-      return { eligible: false, ineligibleReason: "PERSONAL_PLAN_INELIGIBLE" };
-    }
-
-    // feedLimit is the plan that would move, add-on capacity already folded
-    // into maxUserFeeds by the webhook handler — the same number the conversion
-    // endpoint caps on (both derive it from resolvePersonalConvertibility).
-    return { eligible: true, feedLimit: convertible.feedLimit };
   }
 
   async createWorkspace(
@@ -273,20 +218,8 @@ export class WorkspacesService {
     }
   }
 
-  async listWorkspaces(userId: string): Promise<WorkspaceListItem[]> {
-    const workspaces =
-      await this.deps.workspaceRepository.listWorkspacesForUser(userId);
-    // Needs billing = billing exists on this instance and the workspace has no
-    // usable subscription, whether it never activated one or had it cancelled
-    // (the webhook nullifies a cancelled subscription, so both look the same).
-    // Lets clients route an owner to that workspace's billing without a per-
-    // workspace detail fetch. When billing is disabled (self-host), always false.
-    const billingEnabled = isBillingEnabled(this.deps.config);
-
-    return workspaces.map(({ hasSubscription, ...workspace }) => ({
-      ...workspace,
-      needsBilling: billingEnabled && !hasSubscription,
-    }));
+  async listWorkspaces(userId: string): Promise<IWorkspaceWithRole[]> {
+    return this.deps.workspaceRepository.listWorkspacesForUser(userId);
   }
 
   // The workspace ids a user belongs to, for workspace-feed authorization.
@@ -1031,9 +964,7 @@ export class WorkspacesService {
 
   // Best-effort notification to the new owner. A send failure (or absent SMTP)
   // must never fail a transfer that has already committed, so this swallows and
-  // logs. The billing-tail note appears only when the workspace has a live
-  // subscription — billing stays with the workspace, and the new owner can
-  // update the billing email and payment method from the billing area.
+  // logs.
   private async notifyOwnershipTransferred(
     workspace: IWorkspace,
     newOwnerEmail: string,
@@ -1052,7 +983,6 @@ export class WorkspacesService {
         html: this.renderEmail(ownershipTransferredTemplate, {
           workspaceName: workspace.name,
           settingsUrl,
-          hasSubscription: !!workspace.paddleCustomer?.subscription,
         }),
       });
     } catch (err) {

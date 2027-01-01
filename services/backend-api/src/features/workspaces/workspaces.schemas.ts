@@ -59,48 +59,6 @@ export const WorkspaceInviteParamsSchema = Type.Object(
 
 export type WorkspaceInviteParams = Static<typeof WorkspaceInviteParamsSchema>;
 
-export const WorkspaceBillingUpdateBodySchema = Type.Object(
-  {
-    prices: Type.Array(
-      Type.Object(
-        {
-          priceId: Type.String({ minLength: 1 }),
-          quantity: Type.Number({ minimum: 1 }),
-        },
-        { additionalProperties: false },
-      ),
-      { minItems: 1 },
-    ),
-  },
-  { additionalProperties: false },
-);
-
-export type WorkspaceBillingUpdateBody = Static<
-  typeof WorkspaceBillingUpdateBodySchema
->;
-
-export const WorkspaceBillingConvertBodySchema = Type.Object(
-  {
-    feedIds: Type.Array(Type.String({ minLength: 1 })),
-  },
-  { additionalProperties: false },
-);
-
-export type WorkspaceBillingConvertBody = Static<
-  typeof WorkspaceBillingConvertBodySchema
->;
-
-export const WorkspaceBillingEmailBodySchema = Type.Object(
-  {
-    email: Type.String({ minLength: 3, maxLength: 254, format: "email" }),
-  },
-  { additionalProperties: false },
-);
-
-export type WorkspaceBillingEmailBody = Static<
-  typeof WorkspaceBillingEmailBodySchema
->;
-
 export const WorkspacePersonalFeedMovesBodySchema = Type.Object(
   {
     feedIds: Type.Array(Type.String({ minLength: 1 }), { minItems: 1 }),

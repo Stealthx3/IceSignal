@@ -22,7 +22,6 @@ import { discordUsersRoutes } from "./features/discord-users/discord-users.route
 import { discordServersRoutes } from "./features/discord-servers/discord-servers.routes";
 import { discordWebhooksRoutes } from "./features/discord-webhooks/discord-webhooks.routes";
 import { userFeedsRoutes } from "./features/user-feeds/user-feeds.routes";
-import { supporterSubscriptionsRoutes } from "./features/supporter-subscriptions/supporter-subscriptions.routes";
 import { userFeedManagementInvitesRoutes } from "./features/user-feed-management-invites/user-feed-management-invites.routes";
 import { usersRoutes } from "./features/users/users.routes";
 import { emailVerificationRoutes } from "./features/users/email-verification.routes";
@@ -34,7 +33,6 @@ import { errorReportsRoutes } from "./features/error-reports/error-reports.route
 import { curatedFeedsRoutes } from "./features/curated-feeds/curated-feeds.routes";
 import { discoverySearchEventsRoutes } from "./features/discovery-search-events/discovery-search-events.routes";
 import { instanceRoutes } from "./features/instance/instance.routes";
-import { legalNoticesRoutes } from "./features/legal-notices/legal-notices.routes";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -136,11 +134,6 @@ export async function createApp(
       // User feeds routes
       await instance.register(userFeedsRoutes, { prefix: "/user-feeds" });
 
-      // Supporter subscriptions routes (Paddle webhooks)
-      await instance.register(supporterSubscriptionsRoutes, {
-        prefix: "/subscription-products",
-      });
-
       // User feed management invites routes
       await instance.register(userFeedManagementInvitesRoutes, {
         prefix: "/user-feed-management-invites",
@@ -174,8 +167,6 @@ export async function createApp(
       await instance.register(discoverySearchEventsRoutes, {
         prefix: "/discovery-search-events",
       });
-
-      await instance.register(legalNoticesRoutes, { prefix: "/legal-notices" });
     },
     { prefix: "/api/v1" },
   );

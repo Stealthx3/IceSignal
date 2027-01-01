@@ -16,14 +16,7 @@ export async function getMeHandler(
     return;
   }
 
-  const {
-    user,
-    subscription,
-    creditBalance,
-    isOnPatreon,
-    supporterFeatures,
-    externalAccounts,
-  } = result;
+  const { user, externalAccounts } = result;
 
   return reply.send({
     result: {
@@ -32,10 +25,6 @@ export async function getMeHandler(
       email: user.email,
       verifiedEmail: user.verifiedEmail,
       preferences: user.preferences || {},
-      subscription,
-      creditBalance,
-      isOnPatreon,
-      enableBilling: user.enableBilling,
       featureFlags: user.featureFlags || {},
       capabilities: {
         workspaces: !!user.featureFlags?.workspaces,
@@ -44,7 +33,6 @@ export async function getMeHandler(
         emailVerification:
           request.container.emailVerificationService.canSendCodes(),
       },
-      supporterFeatures,
       externalAccounts,
     },
   });
@@ -66,14 +54,7 @@ export async function updateMeHandler(
     return;
   }
 
-  const {
-    user,
-    subscription,
-    creditBalance,
-    isOnPatreon,
-    supporterFeatures,
-    externalAccounts,
-  } = result;
+  const { user, externalAccounts } = result;
 
   return reply.send({
     result: {
@@ -82,10 +63,6 @@ export async function updateMeHandler(
       email: user.email,
       verifiedEmail: user.verifiedEmail,
       preferences: user.preferences || {},
-      subscription,
-      creditBalance,
-      isOnPatreon,
-      enableBilling: user.enableBilling,
       featureFlags: user.featureFlags || {},
       capabilities: {
         workspaces: !!user.featureFlags?.workspaces,
@@ -94,7 +71,6 @@ export async function updateMeHandler(
         emailVerification:
           request.container.emailVerificationService.canSendCodes(),
       },
-      supporterFeatures,
       externalAccounts,
     },
   });

@@ -19,4 +19,6 @@ What operators need to know, newest first. Each release's full list of changes i
 
 - The control panel no longer asks Google for the icons of the sites people follow. It shows the first letter of the site in a coloured circle instead.
 - The control panel has no billing pages any more: no plans, checkout, billing settings or Patreon notices. A link to one of them shows "not found".
+- The API has no billing routes any more, and the Paddle webhook is gone. An instance that took payments through Paddle no longer hears about them: cancel the subscriptions in Paddle itself. The stored records stay in the database.
+- A workspace with a subscription record can be deleted. That doesn't cancel the subscription in Paddle.
 - The message preview shows the browser's own emoji. It used to load a picture of each one from `twemoji.maxcdn.com`.

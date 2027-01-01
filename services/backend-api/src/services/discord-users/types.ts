@@ -21,17 +21,7 @@ export interface DiscordUserFormatted {
   email?: string;
   maxFeeds: number;
   maxUserFeeds: number;
-  maxUserFeedsComposition: {
-    base: number;
-    legacy: number;
-  };
   allowCustomPlaceholders?: boolean;
-  supporter?: {
-    guilds: string[];
-    maxFeeds: number;
-    maxGuilds: number;
-    expireAt?: Date;
-  };
 }
 
 export interface PartialUserGuild {
