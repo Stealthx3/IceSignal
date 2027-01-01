@@ -14,8 +14,6 @@ import {
   UserFeedHealthStatus,
   UserFeedManagerStatus,
 } from "../../../src/repositories/shared/enums";
-import type { MockApi } from "../../helpers/mock-apis";
-import { createMockPaddleApi } from "../../helpers/paddle-fixtures";
 
 let ctx: AppTestContext;
 let feedApiMockServer: TestHttpServer;
@@ -672,113 +670,6 @@ describe(
       );
 
       delete getArticlesOverrides[feedUrl];
-    });
-  },
-);
-
-// A dedicated context with Paddle configured so a never-subscribed workspace
-// resolves as dormant (feed limit 0).
-describe(
-  "POST /api/v1/user-feeds/:feedId/manual-request (dormant workspace)",
-  { concurrency: false },
-  () => {
-    let workspaceCtx: AppTestContext;
-    let paddleApi: MockApi & { server: TestHttpServer };
-    let workspaceFeedApiMockServer: TestHttpServer;
-
-    before(async () => {
-      paddleApi = createMockPaddleApi();
-      workspaceFeedApiMockServer = createTestHttpServer();
-      workspaceCtx = await createAppTestContext({
-        configOverrides: {
-          BACKEND_API_ENABLE_SUPPORTERS: true,
-          BACKEND_API_PADDLE_URL: paddleApi.server.host,
-          BACKEND_API_PADDLE_KEY: "test-paddle-key",
-          BACKEND_API_USER_FEEDS_API_HOST: workspaceFeedApiMockServer.host,
-          BACKEND_API_FEED_REQUESTS_API_HOST: workspaceFeedApiMockServer.host,
-        },
-        mockApis: {
-          paddle: paddleApi,
-        },
-      });
-    });
-
-    after(async () => {
-      await workspaceCtx.teardown();
-      await paddleApi.stop();
-      await workspaceFeedApiMockServer.stop();
-    });
-
-    it("returns 400 with WORKSPACE_NOT_SUBSCRIBED and keeps the feed disabled", async () => {
-      const discordUserId = generateSnowflake();
-
-      await workspaceCtx.container.userRepository.create({
-        discordUserId,
-        email: `${discordUserId}@example.com`,
-      });
-      await workspaceCtx.connection.collection("users").updateOne(
-        { discordUserId },
-        {
-          $set: {
-            "featureFlags.workspaces": true,
-            verifiedEmail: `verified-${discordUserId}@example.com`,
-            verifiedEmailVerifiedAt: new Date(),
-          },
-        },
-      );
-
-      const user = await workspaceCtx.asUser(discordUserId);
-
-      const workspaceRes = await user.fetch("/api/v1/workspaces", {
-        method: "POST",
-        body: JSON.stringify({
-          name: "Dormant Workspace",
-          slug: `dormant-${discordUserId.slice(0, 8)}`,
-        }),
-      });
-      assert.strictEqual(workspaceRes.status, 201);
-      const workspaceBody = (await workspaceRes.json()) as {
-        result: { id: string };
-      };
-      const workspaceId = workspaceBody.result.id;
-
-      // Repository-level create bypasses the creation gate; mirrors a feed
-      // left behind in a workspace whose subscription lapsed.
-      const feed = await workspaceCtx.container.userFeedRepository.create({
-        title: "Dormant Workspace Feed",
-        url: "https://example.com/dormant-workspace-manual-request.xml",
-        user: { id: generateTestId(), discordUserId },
-        workspaceId,
-      });
-
-      await workspaceCtx.container.userFeedRepository.updateById(feed.id, {
-        $set: {
-          disabledCode: UserFeedDisabledCode.FailedRequests,
-          healthStatus: UserFeedHealthStatus.Failed,
-        },
-      });
-
-      const response = await user.fetch(
-        `/api/v1/user-feeds/${feed.id}/manual-request`,
-        {
-          method: "POST",
-        },
-      );
-
-      assert.strictEqual(response.status, 400);
-      const body = (await response.json()) as { code: string };
-      assert.strictEqual(body.code, "WORKSPACE_NOT_SUBSCRIBED");
-
-      const updatedFeed =
-        await workspaceCtx.container.userFeedRepository.findById(feed.id);
-      assert.strictEqual(
-        updatedFeed?.disabledCode,
-        UserFeedDisabledCode.FailedRequests,
-      );
-      assert.strictEqual(
-        updatedFeed?.healthStatus,
-        UserFeedHealthStatus.Failed,
-      );
     });
   },
 );

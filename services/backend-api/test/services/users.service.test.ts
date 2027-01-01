@@ -73,7 +73,7 @@ describe("UsersService", { concurrency: true }, () => {
       );
     });
 
-    it("syncs email with Paddle when email changes and user has paddle customer", async () => {
+    it("does not contact Paddle when the email changes", async () => {
       const defaultUser = harness.createContext().defaultUser;
       const existingUser = { ...defaultUser, email: "old@test.com" };
       const updatedUser = { ...defaultUser, email: "new@test.com" };
@@ -94,42 +94,10 @@ describe("UsersService", { concurrency: true }, () => {
         email: "new@test.com",
       });
 
-      assert.strictEqual(ctx.paddleService.updateCustomer.mock.calls.length, 1);
       assert.strictEqual(
-        ctx.paddleService.updateCustomer.mock.calls[0]?.arguments[0],
-        "paddle-cust-123",
+        ctx.paddleService.updateCustomer.mock.calls.length,
+        0,
       );
-      assert.deepStrictEqual(
-        ctx.paddleService.updateCustomer.mock.calls[0]?.arguments[1],
-        { email: "new@test.com" },
-      );
-    });
-
-    it("does not throw when Paddle update fails", async () => {
-      const defaultUser = harness.createContext().defaultUser;
-      const existingUser = { ...defaultUser, email: "old@test.com" };
-      const updatedUser = { ...defaultUser, email: "new@test.com" };
-      const ctx = harness.createContext({
-        userRepository: {
-          findByDiscordId: () => Promise.resolve(existingUser),
-          updateEmailByDiscordId: () => Promise.resolve(updatedUser),
-        },
-        supporterRepository: {
-          findById: () =>
-            Promise.resolve({
-              paddleCustomer: { customerId: "paddle-cust-123" },
-            }),
-        },
-        paddleService: {
-          updateCustomer: () => Promise.reject(new Error("Paddle API error")),
-        },
-      });
-
-      await assert.doesNotReject(async () => {
-        await ctx.service.initDiscordUser("discord-user-id", {
-          email: "new@test.com",
-        });
-      });
     });
   });
 

@@ -12,7 +12,6 @@ import {
   BannedFeedException,
   FeedLimitReachedException,
   ManualRequestTooSoonException,
-  PremiumFeedsLimitReachedException,
   RedditConnectionRequiredException,
   RefreshRateNotAllowedException,
   SourceFeedNotFoundException,
@@ -26,7 +25,6 @@ import { createMockDiscordChannelConnection } from "../helpers/mock-factories";
 import { ScheduleHandlerService } from "../../src/services/schedule-handler/schedule-handler.service";
 import { UserFeedCopyableSetting } from "../../src/services/user-feeds/types";
 import { UserFeedTargetFeedSelectionType } from "../../src/services/feed-connections-discord-channels/types";
-import { FREE_PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS } from "../../src/shared/utils/billing";
 
 const TEST_MAX_USER_FEEDS = 5;
 const TEST_REFRESH_RATE_SECONDS = 600;
@@ -251,7 +249,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
     });
   });
 
-  describe("premium feeds (plan eligibility, allowances, refresh rate)", () => {
+  describe("premium feeds (access, refresh rate)", () => {
     const REDDIT_URL = "https://www.reddit.com/r/gaming";
     const OTHER_PLATFORM_URL = "https://x.com/someuser";
     const FLOOR_SECONDS = 3600;
@@ -334,160 +332,6 @@ describe("UserFeedsService", { concurrency: true }, () => {
         });
 
         await assert.rejects(addReddit(ctx), /feed-requests unreachable/);
-      });
-    });
-
-    describe("plan gate", () => {
-      it("allows one daily premium feed on a free personal account", async () => {
-        const ctx = await harness.createContext({
-          billingEnabled: true,
-          isSupporter: false,
-          feedHandler: { url: OTHER_PLATFORM_URL, feedTitle: "X" },
-        });
-
-        const feed = await addOtherPlatform(ctx);
-
-        assert.strictEqual(
-          feed.refreshRateSeconds,
-          FREE_PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS,
-        );
-        await assert.rejects(addOtherPlatform(ctx), PremiumFeedsLimitReachedException);
-      });
-    });
-
-    describe("allowances", () => {
-      it("reports the premium allowance and counts existing profile feeds during validation", async () => {
-        const ctx = await harness.createContext(floorSupporterOptions);
-
-        await ctx.createFeed({ url: "https://x.com/existing" });
-
-        const result = await ctx.service.validateFeedUrl(
-          { discordUserId: ctx.discordUserId },
-          { url: OTHER_PLATFORM_URL },
-        );
-
-        assert.deepStrictEqual(result.premiumFeedUsage, { used: 1, limit: 3 });
-      });
-
-      it("allows the 3rd personal premium feed and blocks the 4th", async () => {
-        const ctx = await harness.createContext({
-          ...supporterOptions,
-          feedHandler: { url: "https://x.com/user3", feedTitle: "X" },
-        });
-
-        await ctx.createFeed({ url: "https://x.com/user0" });
-        await ctx.createFeed({ url: "https://x.com/user1" });
-
-        await ctx.service.addFeed(
-          { discordUserId: ctx.discordUserId, userAccessToken: "token" },
-          { url: "https://x.com/user2" },
-        );
-
-        await assert.rejects(
-          ctx.service.addFeed(
-            { discordUserId: ctx.discordUserId, userAccessToken: "token" },
-            { url: "https://x.com/user3" },
-          ),
-          PremiumFeedsLimitReachedException,
-        );
-      });
-
-      it("does not count non-premium feeds toward the allowance", async () => {
-        const ctx = await harness.createContext(supporterOptions);
-
-        await ctx.createMany(7);
-
-        const feed = await addReddit(ctx);
-
-        assert.ok(feed.id);
-      });
-
-      it("blocks the 6th workspace premium feed (allowance floor 5 for a small plan)", async () => {
-        const ctx = await harness.createContext({
-          ...supporterOptions,
-          feedHandler: { url: "https://x.com/workspace-user5", feedTitle: "X" },
-        });
-        const workspace = await ctx.createWorkspace();
-
-        for (let i = 0; i < 5; i++) {
-          await ctx.createWorkspaceFeed(workspace.id, {
-            url: `https://x.com/workspace-user${i}`,
-          });
-        }
-
-        await assert.rejects(
-          ctx.service.addFeed(
-            { discordUserId: ctx.discordUserId, userAccessToken: "token" },
-            { url: "https://x.com/workspace-user5", workspaceId: workspace.id },
-          ),
-          PremiumFeedsLimitReachedException,
-        );
-      });
-
-      it("scales the workspace allowance with the plan's feed limit", async () => {
-        const ctx = await harness.createContext({
-          ...supporterOptions,
-          workspaceMaxFeeds: 140,
-          feedHandler: {
-            url: "https://x.com/workspace-user10",
-            feedTitle: "X",
-          },
-        });
-        const workspace = await ctx.createWorkspace();
-
-        for (let i = 0; i < 10; i++) {
-          await ctx.createWorkspaceFeed(workspace.id, {
-            url: `https://x.com/workspace-user${i}`,
-          });
-        }
-
-        // The 140 rung allows 10 premium feeds: the 11th slot is beyond it.
-        await assert.rejects(
-          ctx.service.addFeed(
-            { discordUserId: ctx.discordUserId, userAccessToken: "token" },
-            {
-              url: "https://x.com/workspace-user10",
-              workspaceId: workspace.id,
-            },
-          ),
-          PremiumFeedsLimitReachedException,
-        );
-      });
-
-      it("allows re-URLing an existing premium feed (its slot is already counted)", async () => {
-        const ctx = await harness.createContext(supporterOptions);
-
-        await ctx.createFeed({ url: "https://x.com/user0" });
-
-        const feed = await addOtherPlatform(ctx);
-
-        await assert.doesNotReject(
-          ctx.service.updateFeedById(
-            { id: feed.id },
-            { url: "https://x.com/user2" },
-          ),
-        );
-      });
-
-      it("blocks URL-changing a non-premium feed to platform beyond the allowance", async () => {
-        const ctx = await harness.createContext({
-          ...supporterOptions,
-          feedHandler: { url: "https://x.com/user3", feedTitle: "X" },
-        });
-
-        await ctx.createFeed({ url: "https://x.com/user0" });
-        await ctx.createFeed({ url: "https://x.com/user1" });
-        await ctx.createFeed({ url: "https://x.com/user2" });
-
-        const regular = await ctx.createFeed({});
-
-        await assert.rejects(
-          ctx.service.updateFeedById(
-            { id: regular.id },
-            { url: "https://x.com/user3" },
-          ),
-          PremiumFeedsLimitReachedException,
-        );
       });
     });
 

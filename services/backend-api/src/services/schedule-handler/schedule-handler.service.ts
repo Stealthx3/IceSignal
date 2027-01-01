@@ -462,9 +462,9 @@ export class ScheduleHandlerService {
     // With supporters off there is no supporter list. The enforcement below
     // would read that as "nobody is a supporter" and turn off every personal
     // webhook connection.
-    if (!this.deps.config.BACKEND_API_ENABLE_SUPPORTERS) {
+    if (!isBillingEnabled(this.deps.config)) {
       throw new Error(
-        "enforce-limits did nothing: BACKEND_API_ENABLE_SUPPORTERS is off. " +
+        "enforce-limits did nothing: supporter plans are gone. " +
           "Without a supporter list it would turn off every personal webhook " +
           "connection. Feed limits still apply when feeds are added or changed.",
       );

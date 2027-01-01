@@ -223,6 +223,7 @@ export async function deleteWorkspaceHandler(
     await userFeedsService.bulkDelete(feedIds);
   }
 
+  logPaddleIdsBeforeDeletion("workspace", workspace.paddleCustomer);
   await workspaceRepository.deleteWorkspaceCascade(workspace.id);
 
   // A feed creation that passed its membership check before the cascade can

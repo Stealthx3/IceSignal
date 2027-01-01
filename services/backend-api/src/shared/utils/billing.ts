@@ -1,4 +1,6 @@
 import type { Config } from "../../config";
+import logger from "../../infra/logger";
+import type { IPaddleCustomer } from "../../repositories/interfaces/supporter.types";
 import premiumFeedPolicy from "../premium-feed-policy.json";
 import {
   SubscriptionProductKey,
@@ -12,17 +14,44 @@ export const DISABLED_CODES_FOR_EXCEEDED_FEED_LIMITS = [
   UserFeedDisabledCode.Manual,
 ];
 
-// Workspace billing (subscriptions, dormancy, the never-activated creation
-// cap) is on only when the supporter program is enabled AND Paddle is
-// configured. BACKEND_API_ENABLE_SUPPORTERS is the master switch: turning it
-// off yields the self-host posture (fully active workspaces, default benefits)
-// even if Paddle credentials are still present. Paddle remains required so the
-// billing endpoints never run without a Paddle client behind them.
-export function isBillingEnabled(config: Config): boolean {
-  return Boolean(
-    config.BACKEND_API_ENABLE_SUPPORTERS &&
-      config.BACKEND_API_PADDLE_KEY &&
-      config.BACKEND_API_PADDLE_URL,
+// Billing and supporter plans are off for everyone, whatever the settings say:
+// nobody can subscribe, cancel or be told about a payment any more. Everyone
+// gets what an instance without these settings always gave.
+export function isBillingEnabled(_config: Config): boolean {
+  return false;
+}
+
+// Paddle keeps charging people after an update, so an instance that still has
+// its settings is told once at startup.
+export function warnAboutPaddleSettings(config: Config): void {
+  if (
+    config.BACKEND_API_PADDLE_KEY ||
+    config.BACKEND_API_PADDLE_URL ||
+    config.BACKEND_API_PADDLE_WEBHOOK_SECRET
+  ) {
+    logger.warn(
+      "The BACKEND_API_PADDLE_* settings do nothing any more. Paddle keeps charging for active subscriptions until they are cancelled there: see \"Before you update\" in CHANGELOG.md.",
+    );
+  }
+}
+
+// Paddle keeps charging after a workspace or an account is deleted. These IDs
+// are what an operator needs to find the subscription there. Never log a name
+// or an address with them.
+export function logPaddleIdsBeforeDeletion(
+  deleted: "workspace" | "account",
+  paddleCustomer: IPaddleCustomer | null | undefined,
+): void {
+  if (!paddleCustomer) {
+    return;
+  }
+
+  logger.warn(
+    `Deleting a record with Paddle IDs (${deleted}). Check in Paddle that the subscription is cancelled.`,
+    {
+      paddleCustomerId: paddleCustomer.customerId,
+      paddleSubscriptionId: paddleCustomer.subscription?.id,
+    },
   );
 }
 

@@ -9,14 +9,14 @@ import {
 import { generateSnowflake, generateTestId } from "../helpers/test-id";
 import { FeedConnectionDisabledCode } from "../../src/repositories/shared/enums";
 
-// The enforce-limits script on a self-hosted instance: supporters are off, so
-// the supporter list it enforces from is empty.
-describe("enforce-limits with supporters off", () => {
+// The enforce-limits script: supporter plans are off whatever the settings say,
+// so the supporter list it enforces from is empty.
+describe("enforce-limits", () => {
   let ctx: AppTestContext;
 
   before(async () => {
     ctx = await createAppTestContext({
-      configOverrides: { BACKEND_API_ENABLE_SUPPORTERS: false },
+      configOverrides: { BACKEND_API_ENABLE_SUPPORTERS: true },
     });
   });
 
@@ -55,7 +55,7 @@ describe("enforce-limits with supporters off", () => {
 
     await assert.rejects(
       ctx.container.scheduleHandlerService.enforceUserFeedLimits(),
-      /BACKEND_API_ENABLE_SUPPORTERS is off/,
+      /supporter plans are gone/,
     );
     assert.strictEqual(await getDisabledCode(feed.id), undefined);
 

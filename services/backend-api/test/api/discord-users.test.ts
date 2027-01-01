@@ -258,7 +258,7 @@ describe(
       await supporterCtx.teardown();
     });
 
-    it("returns the limits of a supporter record, without the record itself", async () => {
+    it("returns the default limits whatever a supporter record says", async () => {
       const userId = generateSnowflake();
       const user = await supporterCtx.asUser(userId);
 
@@ -305,8 +305,8 @@ describe(
         body.iconUrl,
         `https://cdn.discordapp.com/avatars/${userId}/abc123.png`,
       );
-      assert.strictEqual(body.maxFeeds, 100);
-      assert.strictEqual(body.maxUserFeeds, 50);
+      assert.strictEqual(body.maxFeeds, 5);
+      assert.strictEqual(body.maxUserFeeds, 5);
       assert.strictEqual(body.allowCustomPlaceholders, true);
       assert.strictEqual(body.supporter, undefined);
     });

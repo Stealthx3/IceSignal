@@ -90,7 +90,7 @@ export class SupportersService {
     this.maxDailyArticlesDefault = Number(
       config.BACKEND_API_MAX_DAILY_ARTICLES_DEFAULT,
     );
-    this.enableSupporters = Boolean(config.BACKEND_API_ENABLE_SUPPORTERS);
+    this.enableSupporters = isBillingEnabled(config);
 
     this.supporterGuildId = config.BACKEND_API_SUPPORTER_GUILD_ID;
     this.supporterRoleId = config.BACKEND_API_SUPPORTER_ROLE_ID;
@@ -299,6 +299,12 @@ export class SupportersService {
   }
 
   async getBenefitsOfServers(serverIds: string[]): Promise<ServerBenefits[]> {
+    if (!this.enableSupporters) {
+      return serverIds.map((serverId) =>
+        this.calculateBenefitsOfServer(serverId, {}),
+      );
+    }
+
     const subscriptions =
       await this.deps.guildSubscriptionsService.getAllSubscriptions({
         filters: { serverIds },
@@ -726,6 +732,11 @@ export class SupportersService {
   }
 
   async syncDiscordSupporterRoles(discordUserId: string): Promise<void> {
+    // Roles already given stay as they are.
+    if (!this.enableSupporters) {
+      return;
+    }
+
     const { supporterGuildId, supporterRoleId, supporterSubroleIds } = this;
 
     if (!supporterGuildId || !supporterRoleId || !supporterSubroleIds.length) {
