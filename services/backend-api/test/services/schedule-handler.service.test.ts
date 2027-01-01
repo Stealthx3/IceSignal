@@ -8,7 +8,10 @@ import {
   UserFeedDisabledCode,
   UserFeedHealthStatus,
 } from "../../src/repositories/shared/enums";
-import { fnv1aHash } from "../../src/shared/utils/fnv1a-hash";
+import {
+  calculateSlotOffsetMs,
+  fnv1aHash,
+} from "../../src/shared/utils/fnv1a-hash";
 import {
   SCHEDULED_BATCH_RATE_SECONDS,
   SCHEDULED_JITTER_SLOTS,
@@ -18,8 +21,7 @@ import { urlWithSlot } from "../helpers/schedule-slots";
 
 const DEFAULT_REFRESH_RATE_SECONDS = 600;
 const DEFAULT_MAX_DAILY_ARTICLES = 100;
-const SUPPORTER_REFRESH_RATE = 120;
-const SUPPORTER_MAX_DAILY_ARTICLES = 500;
+const FAST_REFRESH_RATE = 120;
 
 describe("ScheduleHandlerService", { concurrency: false }, () => {
   const harness = createScheduleHandlerHarness();
@@ -603,7 +605,7 @@ describe("ScheduleHandlerService", { concurrency: false }, () => {
       const feedWithUserRate = await ctx.createFeedWithConnection({
         url: `https://example.com/user-rate-${ctx.generateId()}.xml`,
         refreshRateSeconds: DEFAULT_REFRESH_RATE_SECONDS,
-        userRefreshRateSeconds: SUPPORTER_REFRESH_RATE,
+        userRefreshRateSeconds: FAST_REFRESH_RATE,
       });
 
       const collectedUrlsForDefault: string[] = [];
@@ -620,18 +622,18 @@ describe("ScheduleHandlerService", { concurrency: false }, () => {
         "Should not include feed in default rate query when userRefreshRateSeconds is set",
       );
 
-      const collectedUrlsForSupporter: string[] = [];
-      await ctx.service.handleRefreshRate(SUPPORTER_REFRESH_RATE, {
+      const collectedUrlsForChosenRate: string[] = [];
+      await ctx.service.handleRefreshRate(FAST_REFRESH_RATE, {
         urlsHandler: async (batch) => {
           for (const item of batch) {
-            collectedUrlsForSupporter.push(item.url);
+            collectedUrlsForChosenRate.push(item.url);
           }
         },
       });
 
       assert.ok(
-        collectedUrlsForSupporter.includes(feedWithUserRate.url),
-        "Should include feed in supporter rate query",
+        collectedUrlsForChosenRate.includes(feedWithUserRate.url),
+        "Should include feed in the query for its chosen rate",
       );
     });
 
@@ -731,964 +733,154 @@ describe("ScheduleHandlerService", { concurrency: false }, () => {
     });
   });
 
-  describe("getValidDiscordUserSupporters", () => {
-    it("returns only supporters with isSupporter true", async () => {
-      const ctx = harness.createContext({
-        supportersService: {
-          allUserBenefits: [
-            {
-              discordUserId: "supporter1",
-              maxUserFeeds: 10,
-              maxDailyArticles: 500,
-              refreshRateSeconds: 120,
-              isSupporter: true,
-            },
-            {
-              discordUserId: "nonSupporter1",
-              maxUserFeeds: 5,
-              maxDailyArticles: 100,
-              refreshRateSeconds: 600,
-              isSupporter: false,
-            },
-            {
-              discordUserId: "supporter2",
-              maxUserFeeds: 10,
-              maxDailyArticles: 500,
-              refreshRateSeconds: 60,
-              isSupporter: true,
-            },
-          ],
-        },
-      });
-
-      const result = await ctx.service.getValidDiscordUserSupporters();
-
-      assert.strictEqual(result.length, 2);
-      assert.ok(result.some((s) => s.discordUserId === "supporter1"));
-      assert.ok(result.some((s) => s.discordUserId === "supporter2"));
-      assert.ok(!result.some((s) => s.discordUserId === "nonSupporter1"));
-    });
-
-    it("returns empty array when no supporters", async () => {
-      const ctx = harness.createContext({
-        supportersService: {
-          allUserBenefits: [
-            {
-              discordUserId: "nonSupporter1",
-              maxUserFeeds: 5,
-              maxDailyArticles: 100,
-              refreshRateSeconds: 600,
-              isSupporter: false,
-            },
-          ],
-        },
-      });
-
-      const result = await ctx.service.getValidDiscordUserSupporters();
-
-      assert.strictEqual(result.length, 0);
-    });
-  });
-
   describe("runMaintenanceOperations", { concurrency: false }, () => {
-    it("synchronizes personal premium feeds to their plan floor without slowing regular feeds", async () => {
-      const ctx = harness.createContext();
-      const userId = ctx.generateId();
-      const premium = await ctx.createFeedForUser(userId, {
-        refreshRateSeconds: 3600,
-        userRefreshRateSeconds: 3600,
-        isMeteredPlatformFeed: true,
-      });
-      const regular = await ctx.createFeedForUser(userId, { refreshRateSeconds: 600 });
-      const input = {
-        supporterLimits: [{ discordUserIds: [userId], refreshRateSeconds: 120 }],
-        defaultRefreshRateSeconds: 1200,
-        premiumFloorSeconds: 3600,
-        supporterPremiumFloorSeconds: 10800,
-      };
-      const changes = [];
-      for await (const feed of ctx.userFeedRepository.iterateFeedsForRefreshRateSync(input)) {
-        if (feed.id === premium.id) changes.push(feed);
-      }
-      assert.strictEqual(changes[0]?.newRefreshRateSeconds, 10800);
-      assert.strictEqual(changes[0]?.userRefreshRateSeconds, 10800);
-      await ctx.userFeedRepository.syncRefreshRates(input);
-      const updated = await ctx.findById(premium.id);
-      assert.strictEqual(updated?.refreshRateSeconds, 10800);
-      assert.ok(!updated?.userRefreshRateSeconds);
-      assert.strictEqual((await ctx.findById(regular.id))?.refreshRateSeconds, 120);
-    });
-    it("updates feed refresh rates based on supporter benefits", async () => {
-      const ctx = harness.createContext();
-      const supporterDiscordUserId = ctx.generateId();
+    const NEW_LIMITS = {
+      refreshRateSeconds: 120,
+      maxDailyArticles: 500,
+    };
 
-      const localCtx = harness.createContext({
-        supportersService: {
-          allUserBenefits: [
-            {
-              discordUserId: supporterDiscordUserId,
-              maxUserFeeds: 10,
-              maxDailyArticles: SUPPORTER_MAX_DAILY_ARTICLES,
-              refreshRateSeconds: SUPPORTER_REFRESH_RATE,
-              isSupporter: true,
-            },
-          ],
-        },
+    it("gives every feed the instance's refresh rate, a workspace's too", async () => {
+      const ctx = harness.createContext({ limits: NEW_LIMITS });
+      const workspaceId = await ctx.createWorkspace();
+      const slower = await ctx.createFeedWithConnection({
+        refreshRateSeconds: DEFAULT_REFRESH_RATE_SECONDS,
       });
-
-      const feed = await localCtx.createFeedWithConnection({
-        discordUserId: supporterDiscordUserId,
+      const faster = await ctx.createFeedWithConnection({
+        refreshRateSeconds: 60,
+      });
+      const inWorkspace = await ctx.createFeedWithConnection({
+        workspaceId,
         refreshRateSeconds: DEFAULT_REFRESH_RATE_SECONDS,
       });
 
-      await localCtx.service.runMaintenanceOperations();
+      await ctx.service.runMaintenanceOperations();
 
-      const updatedFeed = await localCtx.findById(feed.id);
-      assert.strictEqual(
-        updatedFeed?.refreshRateSeconds,
-        SUPPORTER_REFRESH_RATE,
-      );
+      for (const { id } of [slower, faster, inWorkspace]) {
+        assert.strictEqual((await ctx.findById(id))?.refreshRateSeconds, 120);
+      }
     });
 
-    it("clamps premium feeds up to the premium floor when syncing tier rates", async () => {
-      const ctx = harness.createContext();
-      const supporterDiscordUserId = ctx.generateId();
-
-      const localCtx = harness.createContext({
-        supportersService: {
-          allUserBenefits: [
-            {
-              discordUserId: supporterDiscordUserId,
-              maxUserFeeds: 10,
-              maxDailyArticles: SUPPORTER_MAX_DAILY_ARTICLES,
-              refreshRateSeconds: SUPPORTER_REFRESH_RATE,
-              isSupporter: true,
-            },
-          ],
-        },
+    it("gives every feed the instance's daily article limit, a workspace's too", async () => {
+      const ctx = harness.createContext({ limits: NEW_LIMITS });
+      const workspaceId = await ctx.createWorkspace();
+      const personal = await ctx.createFeedWithConnection();
+      const inWorkspace = await ctx.createFeedWithConnection({ workspaceId });
+      const unset = await ctx.createFeedWithConnection();
+      await ctx.setFields(personal.id, {
+        maxDailyArticles: DEFAULT_MAX_DAILY_ARTICLES,
       });
+      await ctx.setFields(inWorkspace.id, { maxDailyArticles: 1000 });
 
-      // Both feeds sit at the same below-floor rate before the sync.
-      const premiumFeed = await localCtx.createFeedForUser(
-        supporterDiscordUserId,
-        { refreshRateSeconds: 300, isMeteredPlatformFeed: true },
-      );
-      const regularFeed = await localCtx.createFeedForUser(
-        supporterDiscordUserId,
-        { refreshRateSeconds: 300 },
-      );
-      // Reddit is not metered, so it follows the tier.
-      const redditFeed = await localCtx.createFeedForUser(
-        supporterDiscordUserId,
-        {
-          refreshRateSeconds: 300,
-          url: "https://www.reddit.com/r/gaming",
-        },
-      );
+      await ctx.service.runMaintenanceOperations();
 
-      await localCtx.service.runMaintenanceOperations();
-
-      // The premium feed clamps up to the floor; regular and reddit feeds
-      // follow the tier.
-      const refreshedPremium = await localCtx.findById(premiumFeed.id);
-      const refreshedRegular = await localCtx.findById(regularFeed.id);
-      const refreshedReddit = await localCtx.findById(redditFeed.id);
-      assert.strictEqual(refreshedPremium?.refreshRateSeconds, 3600);
-      assert.strictEqual(
-        refreshedRegular?.refreshRateSeconds,
-        SUPPORTER_REFRESH_RATE,
-      );
-      assert.strictEqual(
-        refreshedReddit?.refreshRateSeconds,
-        SUPPORTER_REFRESH_RATE,
-      );
+      for (const { id } of [personal, inWorkspace, unset]) {
+        assert.strictEqual((await ctx.findById(id))?.maxDailyArticles, 500);
+      }
     });
 
-    it("lowers premium feeds above the floor when the floor policy is reduced", async () => {
-      const ctx = harness.createContext();
-      const supporterDiscordUserId = ctx.generateId();
-      const localCtx = harness.createContext({
-        supportersService: {
-          allUserBenefits: [
-            {
-              discordUserId: supporterDiscordUserId,
-              maxUserFeeds: 10,
-              maxDailyArticles: SUPPORTER_MAX_DAILY_ARTICLES,
-              refreshRateSeconds: SUPPORTER_REFRESH_RATE,
-              isSupporter: true,
-            },
-          ],
-        },
+    it("keeps a rate someone chose for a feed", async () => {
+      const ctx = harness.createContext({ limits: NEW_LIMITS });
+      const feed = await ctx.createFeedWithConnection({
+        refreshRateSeconds: DEFAULT_REFRESH_RATE_SECONDS,
+        userRefreshRateSeconds: 60,
       });
-      const feed = await localCtx.createFeedForUser(supporterDiscordUserId, {
-        refreshRateSeconds: 7200,
+
+      await ctx.service.runMaintenanceOperations();
+
+      const updated = await ctx.findById(feed.id);
+      assert.strictEqual(updated?.refreshRateSeconds, 120);
+      assert.strictEqual(updated?.userRefreshRateSeconds, 60);
+    });
+
+    it("keeps metered platform feeds at the platform's floor", async () => {
+      const ctx = harness.createContext({ limits: NEW_LIMITS });
+      const workspaceId = await ctx.createWorkspace();
+      const belowFloor = await ctx.createFeed({
+        refreshRateSeconds: 300,
+        userRefreshRateSeconds: 300,
         isMeteredPlatformFeed: true,
       });
-
-      await localCtx.service.runMaintenanceOperations();
-
-      const refreshed = await localCtx.findById(feed.id);
-      assert.strictEqual(refreshed?.refreshRateSeconds, 3600);
-    });
-
-    it("clamps premium workspace feeds up to the floor when syncing workspace rates", async () => {
-      const ctx = harness.createContext();
-      const workspaceId = await ctx.createWorkspace();
-
-      const localCtx = harness.createContext({
-        supportersService: {
-          workspaceBenefits: {
-            [workspaceId]: {
-              maxFeeds: 5,
-              maxDailyArticles: DEFAULT_MAX_DAILY_ARTICLES,
-              refreshRateSeconds: SUPPORTER_REFRESH_RATE,
-              allowWebhooks: false,
-            },
-          },
-        },
+      const aboveFloor = await ctx.createFeed({
+        refreshRateSeconds: 7200,
+        userRefreshRateSeconds: 10800,
+        isMeteredPlatformFeed: true,
       });
-
-      const premiumFeed = await localCtx.createFeedWithConnection({
+      const inWorkspace = await ctx.createFeedWithConnection({
         workspaceId,
         refreshRateSeconds: 300,
       });
-      const regularFeed = await localCtx.createFeedWithConnection({
-        workspaceId,
-        refreshRateSeconds: 300,
-      });
-      // Reddit is not metered, so it follows the tier.
-      const redditFeed = await localCtx.createFeedWithConnection({
-        workspaceId,
+      await ctx.setFields(inWorkspace.id, { isMeteredPlatformFeed: true });
+      // Reddit is not metered, so it follows the instance's rate.
+      const reddit = await ctx.createFeed({
         refreshRateSeconds: 300,
         url: "https://www.reddit.com/r/gaming",
       });
-      await localCtx.setFields(premiumFeed.id, { isMeteredPlatformFeed: true });
 
-      await localCtx.service.runMaintenanceOperations();
+      await ctx.service.runMaintenanceOperations();
 
-      const refreshedPremium = await localCtx.findById(premiumFeed.id);
-      const refreshedRegular = await localCtx.findById(regularFeed.id);
-      const refreshedReddit = await localCtx.findById(redditFeed.id);
-      assert.strictEqual(refreshedPremium?.refreshRateSeconds, 3600);
+      const updatedBelow = await ctx.findById(belowFloor.id);
+      const updatedAbove = await ctx.findById(aboveFloor.id);
+      assert.strictEqual(updatedBelow?.refreshRateSeconds, 3600);
+      assert.strictEqual(updatedBelow?.userRefreshRateSeconds, 3600);
+      assert.strictEqual(updatedAbove?.refreshRateSeconds, 3600);
+      assert.strictEqual(updatedAbove?.userRefreshRateSeconds, 10800);
       assert.strictEqual(
-        refreshedRegular?.refreshRateSeconds,
-        SUPPORTER_REFRESH_RATE,
+        (await ctx.findById(inWorkspace.id))?.refreshRateSeconds,
+        3600,
       );
       assert.strictEqual(
-        refreshedReddit?.refreshRateSeconds,
-        SUPPORTER_REFRESH_RATE,
-      );
-    });
-
-    it("updates feed maxDailyArticles based on supporter benefits", async () => {
-      const ctx = harness.createContext();
-      const supporterDiscordUserId = ctx.generateId();
-
-      const localCtx = harness.createContext({
-        supportersService: {
-          allUserBenefits: [
-            {
-              discordUserId: supporterDiscordUserId,
-              maxUserFeeds: 10,
-              maxDailyArticles: SUPPORTER_MAX_DAILY_ARTICLES,
-              refreshRateSeconds: SUPPORTER_REFRESH_RATE,
-              isSupporter: true,
-            },
-          ],
-        },
-      });
-
-      const feed = await localCtx.createFeedWithConnection({
-        discordUserId: supporterDiscordUserId,
-        refreshRateSeconds: DEFAULT_REFRESH_RATE_SECONDS,
-      });
-      await localCtx.setFields(feed.id, {
-        maxDailyArticles: DEFAULT_MAX_DAILY_ARTICLES,
-      });
-
-      await localCtx.service.runMaintenanceOperations();
-
-      const updatedFeed = await localCtx.findById(feed.id);
-      assert.strictEqual(
-        updatedFeed?.maxDailyArticles,
-        SUPPORTER_MAX_DAILY_ARTICLES,
-      );
-    });
-
-    it("resets non-supporter feeds to default refresh rate", async () => {
-      const ctx = harness.createContext();
-      const nonSupporterDiscordUserId = ctx.generateId();
-
-      const localCtx = harness.createContext({
-        supportersService: {
-          allUserBenefits: [
-            {
-              discordUserId: nonSupporterDiscordUserId,
-              maxUserFeeds: 5,
-              maxDailyArticles: DEFAULT_MAX_DAILY_ARTICLES,
-              refreshRateSeconds: DEFAULT_REFRESH_RATE_SECONDS,
-              isSupporter: false,
-            },
-          ],
-        },
-      });
-
-      const feed = await localCtx.createFeedWithConnection({
-        discordUserId: nonSupporterDiscordUserId,
-        refreshRateSeconds: SUPPORTER_REFRESH_RATE,
-      });
-
-      await localCtx.service.runMaintenanceOperations();
-
-      const updatedFeed = await localCtx.findById(feed.id);
-      assert.strictEqual(
-        updatedFeed?.refreshRateSeconds,
-        DEFAULT_REFRESH_RATE_SECONDS,
+        (await ctx.findById(reddit.id))?.refreshRateSeconds,
+        120,
       );
     });
 
     it("calls usersService.syncLookupKeys", async () => {
-      const ctx = harness.createContext({
-        supportersService: {
-          allUserBenefits: [],
-        },
-      });
+      const ctx = harness.createContext();
 
       await ctx.service.runMaintenanceOperations();
 
       assert.strictEqual(ctx.usersService.syncLookupKeys.mock.callCount(), 1);
     });
 
-    it("correctly updates feeds for multiple supporters with different refresh rates", async () => {
-      const user1Id = `user1-${Date.now()}`;
-      const user2Id = `user2-${Date.now()}`;
-      const user3Id = `user3-${Date.now()}`;
-
-      const localCtx = harness.createContext({
-        supportersService: {
-          allUserBenefits: [
-            {
-              discordUserId: user1Id,
-              maxUserFeeds: 10,
-              maxDailyArticles: 500,
-              refreshRateSeconds: 120,
-              isSupporter: true,
-            },
-            {
-              discordUserId: user2Id,
-              maxUserFeeds: 10,
-              maxDailyArticles: 500,
-              refreshRateSeconds: 120,
-              isSupporter: true,
-            },
-            {
-              discordUserId: user3Id,
-              maxUserFeeds: 10,
-              maxDailyArticles: 500,
-              refreshRateSeconds: 60,
-              isSupporter: true,
-            },
-          ],
-        },
-      });
-
-      const feed1 = await localCtx.createFeedWithConnection({
-        discordUserId: user1Id,
+    it("recalculates the slot offset of the feeds whose rate changes, and no others", async () => {
+      const ctx = harness.createContext({ limits: NEW_LIMITS });
+      const workspaceId = await ctx.createWorkspace();
+      const changed = await ctx.createFeedWithConnection({
         refreshRateSeconds: DEFAULT_REFRESH_RATE_SECONDS,
+        slotOffsetMs: 999_999,
       });
-      const feed2 = await localCtx.createFeedWithConnection({
-        discordUserId: user2Id,
+      const withChosenRate = await ctx.createFeedWithConnection({
         refreshRateSeconds: DEFAULT_REFRESH_RATE_SECONDS,
+        userRefreshRateSeconds: 60,
+        slotOffsetMs: 999_999,
       });
-      const feed3 = await localCtx.createFeedWithConnection({
-        discordUserId: user3Id,
+      const inWorkspace = await ctx.createFeedWithConnection({
+        workspaceId,
         refreshRateSeconds: DEFAULT_REFRESH_RATE_SECONDS,
+        slotOffsetMs: 999_999,
       });
-
-      await localCtx.service.runMaintenanceOperations();
-
-      const updatedFeed1 = await localCtx.findById(feed1.id);
-      const updatedFeed2 = await localCtx.findById(feed2.id);
-      const updatedFeed3 = await localCtx.findById(feed3.id);
-
-      assert.strictEqual(updatedFeed1?.refreshRateSeconds, 120);
-      assert.strictEqual(updatedFeed2?.refreshRateSeconds, 120);
-      assert.strictEqual(updatedFeed3?.refreshRateSeconds, 60);
-    });
-
-    it("correctly updates feeds for multiple supporters with different max daily articles", async () => {
-      const user1Id = `user1-${Date.now()}`;
-      const user2Id = `user2-${Date.now()}`;
-      const user3Id = `user3-${Date.now()}`;
-
-      const localCtx = harness.createContext({
-        supportersService: {
-          allUserBenefits: [
-            {
-              discordUserId: user1Id,
-              maxUserFeeds: 10,
-              maxDailyArticles: 500,
-              refreshRateSeconds: 120,
-              isSupporter: true,
-            },
-            {
-              discordUserId: user2Id,
-              maxUserFeeds: 10,
-              maxDailyArticles: 500,
-              refreshRateSeconds: 120,
-              isSupporter: true,
-            },
-            {
-              discordUserId: user3Id,
-              maxUserFeeds: 10,
-              maxDailyArticles: 1000,
-              refreshRateSeconds: 120,
-              isSupporter: true,
-            },
-          ],
-        },
-      });
-
-      const feed1 = await localCtx.createFeedWithConnection({
-        discordUserId: user1Id,
-        refreshRateSeconds: DEFAULT_REFRESH_RATE_SECONDS,
-      });
-      await localCtx.setFields(feed1.id, {
-        maxDailyArticles: DEFAULT_MAX_DAILY_ARTICLES,
-      });
-
-      const feed2 = await localCtx.createFeedWithConnection({
-        discordUserId: user2Id,
-        refreshRateSeconds: DEFAULT_REFRESH_RATE_SECONDS,
-      });
-      await localCtx.setFields(feed2.id, {
-        maxDailyArticles: DEFAULT_MAX_DAILY_ARTICLES,
-      });
-
-      const feed3 = await localCtx.createFeedWithConnection({
-        discordUserId: user3Id,
-        refreshRateSeconds: DEFAULT_REFRESH_RATE_SECONDS,
-      });
-      await localCtx.setFields(feed3.id, {
-        maxDailyArticles: DEFAULT_MAX_DAILY_ARTICLES,
-      });
-
-      await localCtx.service.runMaintenanceOperations();
-
-      const updatedFeed1 = await localCtx.findById(feed1.id);
-      const updatedFeed2 = await localCtx.findById(feed2.id);
-      const updatedFeed3 = await localCtx.findById(feed3.id);
-
-      assert.strictEqual(updatedFeed1?.maxDailyArticles, 500);
-      assert.strictEqual(updatedFeed2?.maxDailyArticles, 500);
-      assert.strictEqual(updatedFeed3?.maxDailyArticles, 1000);
-    });
-
-    it("resets non-supporter feeds to default max daily articles", async () => {
-      const nonSupporterDiscordUserId = `nonsupporter-${Date.now()}`;
-
-      const localCtx = harness.createContext({
-        supportersService: {
-          allUserBenefits: [
-            {
-              discordUserId: nonSupporterDiscordUserId,
-              maxUserFeeds: 5,
-              maxDailyArticles: DEFAULT_MAX_DAILY_ARTICLES,
-              refreshRateSeconds: DEFAULT_REFRESH_RATE_SECONDS,
-              isSupporter: false,
-            },
-          ],
-        },
-      });
-
-      const feed = await localCtx.createFeedWithConnection({
-        discordUserId: nonSupporterDiscordUserId,
-        refreshRateSeconds: DEFAULT_REFRESH_RATE_SECONDS,
-      });
-      await localCtx.setFields(feed.id, {
-        maxDailyArticles: SUPPORTER_MAX_DAILY_ARTICLES,
-      });
-
-      await localCtx.service.runMaintenanceOperations();
-
-      const updatedFeed = await localCtx.findById(feed.id);
-      assert.strictEqual(
-        updatedFeed?.maxDailyArticles,
-        DEFAULT_MAX_DAILY_ARTICLES,
-      );
-    });
-
-    it("does not modify feed already at correct refresh rate", async () => {
-      const supporterDiscordUserId = `supporter-${Date.now()}`;
-
-      const localCtx = harness.createContext({
-        supportersService: {
-          allUserBenefits: [
-            {
-              discordUserId: supporterDiscordUserId,
-              maxUserFeeds: 10,
-              maxDailyArticles: SUPPORTER_MAX_DAILY_ARTICLES,
-              refreshRateSeconds: SUPPORTER_REFRESH_RATE,
-              isSupporter: true,
-            },
-          ],
-        },
-      });
-
-      const feed = await localCtx.createFeedWithConnection({
-        discordUserId: supporterDiscordUserId,
-        refreshRateSeconds: SUPPORTER_REFRESH_RATE,
-      });
-
-      await localCtx.service.runMaintenanceOperations();
-
-      const updatedFeed = await localCtx.findById(feed.id);
-      assert.strictEqual(
-        updatedFeed?.refreshRateSeconds,
-        SUPPORTER_REFRESH_RATE,
-      );
-    });
-
-    it("does not modify feed already at correct max daily articles", async () => {
-      const supporterDiscordUserId = `supporter-${Date.now()}`;
-
-      const localCtx = harness.createContext({
-        supportersService: {
-          allUserBenefits: [
-            {
-              discordUserId: supporterDiscordUserId,
-              maxUserFeeds: 10,
-              maxDailyArticles: SUPPORTER_MAX_DAILY_ARTICLES,
-              refreshRateSeconds: SUPPORTER_REFRESH_RATE,
-              isSupporter: true,
-            },
-          ],
-        },
-      });
-
-      const feed = await localCtx.createFeedWithConnection({
-        discordUserId: supporterDiscordUserId,
-        refreshRateSeconds: DEFAULT_REFRESH_RATE_SECONDS,
-      });
-      await localCtx.setFields(feed.id, {
-        maxDailyArticles: SUPPORTER_MAX_DAILY_ARTICLES,
-      });
-
-      await localCtx.service.runMaintenanceOperations();
-
-      const updatedFeed = await localCtx.findById(feed.id);
-      assert.strictEqual(
-        updatedFeed?.maxDailyArticles,
-        SUPPORTER_MAX_DAILY_ARTICLES,
-      );
-    });
-
-    it("updates multiple feeds for the same supporter", async () => {
-      const supporterDiscordUserId = `supporter-${Date.now()}`;
-
-      const localCtx = harness.createContext({
-        supportersService: {
-          allUserBenefits: [
-            {
-              discordUserId: supporterDiscordUserId,
-              maxUserFeeds: 10,
-              maxDailyArticles: SUPPORTER_MAX_DAILY_ARTICLES,
-              refreshRateSeconds: SUPPORTER_REFRESH_RATE,
-              isSupporter: true,
-            },
-          ],
-        },
-      });
-
-      const feed1 = await localCtx.createFeedWithConnection({
-        discordUserId: supporterDiscordUserId,
-        refreshRateSeconds: DEFAULT_REFRESH_RATE_SECONDS,
-      });
-      const feed2 = await localCtx.createFeedWithConnection({
-        discordUserId: supporterDiscordUserId,
-        refreshRateSeconds: DEFAULT_REFRESH_RATE_SECONDS,
-      });
-
-      await localCtx.service.runMaintenanceOperations();
-
-      const updatedFeed1 = await localCtx.findById(feed1.id);
-      const updatedFeed2 = await localCtx.findById(feed2.id);
-
-      assert.strictEqual(
-        updatedFeed1?.refreshRateSeconds,
-        SUPPORTER_REFRESH_RATE,
-      );
-      assert.strictEqual(
-        updatedFeed2?.refreshRateSeconds,
-        SUPPORTER_REFRESH_RATE,
-      );
-    });
-
-    it("handles supporter who upgrades to faster refresh rate", async () => {
-      const supporterDiscordUserId = `supporter-${Date.now()}`;
-
-      const localCtx = harness.createContext({
-        supportersService: {
-          allUserBenefits: [
-            {
-              discordUserId: supporterDiscordUserId,
-              maxUserFeeds: 10,
-              maxDailyArticles: SUPPORTER_MAX_DAILY_ARTICLES,
-              refreshRateSeconds: 60,
-              isSupporter: true,
-            },
-          ],
-        },
-      });
-
-      const feed = await localCtx.createFeedWithConnection({
-        discordUserId: supporterDiscordUserId,
+      const unchanged = await ctx.createFeedWithConnection({
         refreshRateSeconds: 120,
+        slotOffsetMs: 999_999,
       });
 
-      await localCtx.service.runMaintenanceOperations();
+      await ctx.service.runMaintenanceOperations();
 
-      const updatedFeed = await localCtx.findById(feed.id);
-      assert.strictEqual(updatedFeed?.refreshRateSeconds, 60);
-    });
-
-    describe("slot offset recalculation", () => {
-      it("recalculates slotOffsetMs when supporter refresh rate changes", async () => {
-        const supporterDiscordUserId = `supporter-${Date.now()}`;
-
-        const localCtx = harness.createContext({
-          supportersService: {
-            allUserBenefits: [
-              {
-                discordUserId: supporterDiscordUserId,
-                maxUserFeeds: 10,
-                maxDailyArticles: SUPPORTER_MAX_DAILY_ARTICLES,
-                refreshRateSeconds: SUPPORTER_REFRESH_RATE,
-                isSupporter: true,
-              },
-            ],
-          },
-        });
-
-        const feed = await localCtx.createFeedWithConnection({
-          discordUserId: supporterDiscordUserId,
-          refreshRateSeconds: DEFAULT_REFRESH_RATE_SECONDS,
-          slotOffsetMs: 99999,
-        });
-
-        await localCtx.service.runMaintenanceOperations();
-
-        const updatedFeed = await localCtx.findById(feed.id);
-        assert.notStrictEqual(updatedFeed?.slotOffsetMs, 99999);
-        assert.ok(
-          typeof updatedFeed?.slotOffsetMs === "number",
-          "slotOffsetMs should be updated",
-        );
-      });
-
-      it("uses userRefreshRateSeconds when recalculating slot offset", async () => {
-        const supporterDiscordUserId = `supporter-${Date.now()}`;
-
-        const localCtx = harness.createContext({
-          supportersService: {
-            allUserBenefits: [
-              {
-                discordUserId: supporterDiscordUserId,
-                maxUserFeeds: 10,
-                maxDailyArticles: SUPPORTER_MAX_DAILY_ARTICLES,
-                refreshRateSeconds: SUPPORTER_REFRESH_RATE,
-                isSupporter: true,
-              },
-            ],
-          },
-        });
-
-        const feed = await localCtx.createFeedWithConnection({
-          discordUserId: supporterDiscordUserId,
-          refreshRateSeconds: DEFAULT_REFRESH_RATE_SECONDS,
-          userRefreshRateSeconds: 60,
-          slotOffsetMs: 99999,
-        });
-
-        await localCtx.service.runMaintenanceOperations();
-
-        const updatedFeed = await localCtx.findById(feed.id);
-        assert.notStrictEqual(updatedFeed?.slotOffsetMs, 99999);
-      });
-
-      it("uses new supporter refresh rate for slot offset when userRefreshRateSeconds not set", async () => {
-        const supporterDiscordUserId = `supporter-${Date.now()}`;
-
-        const localCtx = harness.createContext({
-          supportersService: {
-            allUserBenefits: [
-              {
-                discordUserId: supporterDiscordUserId,
-                maxUserFeeds: 10,
-                maxDailyArticles: SUPPORTER_MAX_DAILY_ARTICLES,
-                refreshRateSeconds: SUPPORTER_REFRESH_RATE,
-                isSupporter: true,
-              },
-            ],
-          },
-        });
-
-        const feed = await localCtx.createFeedWithConnection({
-          discordUserId: supporterDiscordUserId,
-          refreshRateSeconds: DEFAULT_REFRESH_RATE_SECONDS,
-          slotOffsetMs: 99999,
-        });
-
-        await localCtx.service.runMaintenanceOperations();
-
-        const updatedFeed = await localCtx.findById(feed.id);
-        assert.notStrictEqual(updatedFeed?.slotOffsetMs, 99999);
-        assert.ok(typeof updatedFeed?.slotOffsetMs === "number");
-      });
-
-      it("does not recalculate slotOffsetMs for feeds not affected by rate change", async () => {
-        const supporterDiscordUserId = `supporter-${Date.now()}`;
-        const otherDiscordUserId = `other-${Date.now()}`;
-
-        const localCtx = harness.createContext({
-          supportersService: {
-            allUserBenefits: [
-              {
-                discordUserId: supporterDiscordUserId,
-                maxUserFeeds: 10,
-                maxDailyArticles: SUPPORTER_MAX_DAILY_ARTICLES,
-                refreshRateSeconds: SUPPORTER_REFRESH_RATE,
-                isSupporter: true,
-              },
-            ],
-          },
-        });
-
-        const feedNotMatching = await localCtx.createFeedWithConnection({
-          discordUserId: otherDiscordUserId,
-          refreshRateSeconds: DEFAULT_REFRESH_RATE_SECONDS,
-          slotOffsetMs: 88888,
-        });
-
-        await localCtx.service.runMaintenanceOperations();
-
-        const updatedFeed = await localCtx.findById(feedNotMatching.id);
-        assert.strictEqual(updatedFeed?.slotOffsetMs, 88888);
-      });
-
-      it("recalculates slotOffsetMs when non-supporter feed resets to default rate", async () => {
-        const nonSupporterDiscordUserId = `nonsupporter-${Date.now()}`;
-
-        const localCtx = harness.createContext({
-          supportersService: {
-            allUserBenefits: [
-              {
-                discordUserId: nonSupporterDiscordUserId,
-                maxUserFeeds: 5,
-                maxDailyArticles: DEFAULT_MAX_DAILY_ARTICLES,
-                refreshRateSeconds: DEFAULT_REFRESH_RATE_SECONDS,
-                isSupporter: false,
-              },
-            ],
-          },
-        });
-
-        const feed = await localCtx.createFeedWithConnection({
-          discordUserId: nonSupporterDiscordUserId,
-          refreshRateSeconds: SUPPORTER_REFRESH_RATE,
-          slotOffsetMs: 99999,
-        });
-
-        await localCtx.service.runMaintenanceOperations();
-
-        const updatedFeed = await localCtx.findById(feed.id);
-        assert.strictEqual(
-          updatedFeed?.refreshRateSeconds,
-          DEFAULT_REFRESH_RATE_SECONDS,
-        );
-        assert.notStrictEqual(updatedFeed?.slotOffsetMs, 99999);
-      });
-    });
-
-    describe("workspace feeds", () => {
-      it("updates workspace feed refresh rates from workspace benefits", async () => {
-        const localCtx = harness.createContext();
-        const workspaceId = await localCtx.createWorkspace();
-
-        const restampedCtx = harness.createContext({
-          supportersService: {
-            workspaceBenefits: {
-              [workspaceId]: {
-                maxFeeds: 140,
-                maxDailyArticles: SUPPORTER_MAX_DAILY_ARTICLES,
-                refreshRateSeconds: SUPPORTER_REFRESH_RATE,
-                allowWebhooks: true,
-              },
-            },
-          },
-        });
-
-        const feed = await restampedCtx.createFeedWithConnection({
-          workspaceId,
-          refreshRateSeconds: DEFAULT_REFRESH_RATE_SECONDS,
-        });
-
-        await restampedCtx.service.runMaintenanceOperations();
-
-        const updatedFeed = await restampedCtx.findById(feed.id);
-        assert.strictEqual(
-          updatedFeed?.refreshRateSeconds,
-          SUPPORTER_REFRESH_RATE,
-        );
-      });
-
-      it("updates workspace feed maxDailyArticles from workspace benefits", async () => {
-        const localCtx = harness.createContext();
-        const workspaceId = await localCtx.createWorkspace();
-
-        const restampedCtx = harness.createContext({
-          supportersService: {
-            workspaceBenefits: {
-              [workspaceId]: {
-                maxFeeds: 140,
-                maxDailyArticles: SUPPORTER_MAX_DAILY_ARTICLES,
-                refreshRateSeconds: SUPPORTER_REFRESH_RATE,
-                allowWebhooks: true,
-              },
-            },
-          },
-        });
-
-        const feed = await restampedCtx.createFeedWithConnection({
-          workspaceId,
-          refreshRateSeconds: SUPPORTER_REFRESH_RATE,
-        });
-        await restampedCtx.setFields(feed.id, {
-          maxDailyArticles: DEFAULT_MAX_DAILY_ARTICLES,
-        });
-
-        await restampedCtx.service.runMaintenanceOperations();
-
-        const updatedFeed = await restampedCtx.findById(feed.id);
-        assert.strictEqual(
-          updatedFeed?.maxDailyArticles,
-          SUPPORTER_MAX_DAILY_ARTICLES,
-        );
-      });
-
-      it("resets a downgraded workspace's feeds to the default refresh rate", async () => {
-        // Workspace previously had a subscription (feed stamped at the faster
-        // supporter rate). With no override in workspaceBenefits, the mock
-        // returns default benefits, simulating a lapsed/cancelled subscription.
-        // Maintenance must re-stamp the stale fast rate back down to default.
-        const localCtx = harness.createContext();
-        const workspaceId = await localCtx.createWorkspace();
-
-        const downgradedCtx = harness.createContext();
-
-        const feed = await downgradedCtx.createFeedWithConnection({
-          workspaceId,
-          refreshRateSeconds: SUPPORTER_REFRESH_RATE,
-        });
-
-        await downgradedCtx.service.runMaintenanceOperations();
-
-        const updatedFeed = await downgradedCtx.findById(feed.id);
-        assert.strictEqual(
-          updatedFeed?.refreshRateSeconds,
-          DEFAULT_REFRESH_RATE_SECONDS,
-        );
-      });
-
-      it("recalculates slotOffsetMs when a workspace's refresh rate changes", async () => {
-        const localCtx = harness.createContext();
-        const workspaceId = await localCtx.createWorkspace();
-
-        const restampedCtx = harness.createContext({
-          supportersService: {
-            workspaceBenefits: {
-              [workspaceId]: {
-                maxFeeds: 140,
-                maxDailyArticles: SUPPORTER_MAX_DAILY_ARTICLES,
-                refreshRateSeconds: SUPPORTER_REFRESH_RATE,
-                allowWebhooks: true,
-              },
-            },
-          },
-        });
-
-        const feed = await restampedCtx.createFeedWithConnection({
-          workspaceId,
-          refreshRateSeconds: DEFAULT_REFRESH_RATE_SECONDS,
-          slotOffsetMs: 99999,
-        });
-
-        await restampedCtx.service.runMaintenanceOperations();
-
-        const updatedFeed = await restampedCtx.findById(feed.id);
-        assert.strictEqual(
-          updatedFeed?.refreshRateSeconds,
-          SUPPORTER_REFRESH_RATE,
-        );
-        assert.notStrictEqual(updatedFeed?.slotOffsetMs, 99999);
-      });
-
-      it("does not let personal supporter sync touch workspace feeds", async () => {
-        // A workspace feed whose creator is a supporter must take the
-        // workspace's rate, not the creator's personal supporter rate.
-        const localCtx = harness.createContext();
-        const workspaceId = await localCtx.createWorkspace();
-        const supporterDiscordUserId = localCtx.generateId();
-
-        const mixedCtx = harness.createContext({
-          supportersService: {
-            allUserBenefits: [
-              {
-                discordUserId: supporterDiscordUserId,
-                maxUserFeeds: 10,
-                maxDailyArticles: SUPPORTER_MAX_DAILY_ARTICLES,
-                refreshRateSeconds: SUPPORTER_REFRESH_RATE,
-                isSupporter: true,
-              },
-            ],
-            // workspaceBenefits intentionally omitted -> workspace is free tier.
-          },
-        });
-
-        const feed = await mixedCtx.createFeedWithConnection({
-          discordUserId: supporterDiscordUserId,
-          workspaceId,
-          refreshRateSeconds: DEFAULT_REFRESH_RATE_SECONDS,
-        });
-
-        await mixedCtx.service.runMaintenanceOperations();
-
-        const updatedFeed = await mixedCtx.findById(feed.id);
-        assert.strictEqual(
-          updatedFeed?.refreshRateSeconds,
-          DEFAULT_REFRESH_RATE_SECONDS,
-          "workspace feed must not inherit the creator's supporter rate",
-        );
-      });
-    });
-  });
-
-  describe("enforceUserFeedLimits", () => {
-    it("refuses to run, and says why", async () => {
-      const ctx = harness.createContext();
-
-      await assert.rejects(
-        ctx.service.enforceUserFeedLimits(),
-        /supporter plans are gone/,
+      const offsetOf = async (id: string) =>
+        (await ctx.findById(id))?.slotOffsetMs;
+      assert.strictEqual(
+        await offsetOf(changed.id),
+        calculateSlotOffsetMs(changed.url, 120),
       );
       assert.strictEqual(
-        ctx.userFeedsService.enforceAllUserFeedLimits.mock.callCount(),
-        0,
+        await offsetOf(withChosenRate.id),
+        calculateSlotOffsetMs(withChosenRate.url, 60),
       );
       assert.strictEqual(
-        ctx.userFeedsService.enforceAllWorkspaceFeedLimits.mock.callCount(),
-        0,
+        await offsetOf(inWorkspace.id),
+        calculateSlotOffsetMs(inWorkspace.url, 120),
       );
+      assert.strictEqual(await offsetOf(unchanged.id), 999_999);
     });
   });
 

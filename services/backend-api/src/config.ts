@@ -1,6 +1,5 @@
 import { z } from "zod";
 import dotenv from "dotenv";
-import premiumFeedPolicy from "./shared/premium-feed-policy.json";
 import { isHttpUrl } from "./shared/utils/instance-links";
 import {
   sessionSaltSchema,
@@ -17,6 +16,15 @@ const optionalHttpUrl = z
   .refine((val) => val === undefined || isHttpUrl(val), {
     message: "must start with http:// or https://",
   });
+
+// A limit of the instance. Empty means unset. 0 is refused: it used to be the
+// default for daily articles, and would stop every delivery.
+const limitNumber = z.coerce
+  .number({ error: "must be a whole number of 1 or more" })
+  .int("must be a whole number of 1 or more")
+  .min(1, "must be 1 or more (0 would allow nothing)");
+const emptyAsUnset = (val: unknown) =>
+  typeof val === "string" && val.trim() === "" ? undefined : val;
 
 export enum Environment {
   Development = "development",
@@ -61,41 +69,47 @@ const configSchema = z.object({
   BACKEND_API_USER_FEEDS_API_KEY: z.string().min(1),
 
   // Feed settings
-  // Minimum refresh rate (seconds) for premium feeds (platform URLs served by
-  // provider adapters). Reddit platform feeds are exempt: they fetch with the
-  // owner's OAuth grant and inherit the regular plan rates. Applies to every
-  // deployment including self-hosts; self-hosts bypass the access gates but not
-  // this floor. 0 disables it.
+  // Minimum refresh rate (seconds) for platform URLs served by provider
+  // adapters. Reddit platform feeds are exempt: they fetch with the owner's
+  // OAuth grant at the regular rates. 0 disables it.
   BACKEND_API_PREMIUM_FEEDS_MIN_REFRESH_RATE_SECONDS: z.coerce
     .number()
-    .default(premiumFeedPolicy.defaultProviderMinimumIntervalSeconds),
-  // Cadence of the schedule emitter's maintenance loop (platform GC sweep,
-  // support checks). Lower values are for dev/e2e only: each sweep aggregates
+    .default(3600),
+  // Cadence of the schedule emitter's maintenance loop (rates, limits and
+  // lookup keys). Lower values are for dev/e2e only: each sweep aggregates
   // every active feed.
   BACKEND_API_MAINTENANCE_INTERVAL_MS: z.coerce.number().default(300000),
 
   // Defaults
   BACKEND_API_DEFAULT_REFRESH_RATE_MINUTES: z.coerce.number().default(10),
+  // The fastest refresh rate that can be chosen for a feed. Unset or empty, it
+  // is the default refresh rate.
+  BACKEND_API_MINIMUM_REFRESH_RATE_MINUTES: z.preprocess(
+    emptyAsUnset,
+    z.coerce.number().min(1).optional(),
+  ),
+  // Feeds per Discord server, for the feeds from before the control panel.
   BACKEND_API_DEFAULT_MAX_FEEDS: z.coerce.number().default(5),
-  BACKEND_API_DEFAULT_MAX_USER_FEEDS: z.coerce.number().default(5),
-  // Self-host workspace feed cap. Unset means unlimited: the per-tier cap is a
-  // billing construct, so a self-host instance (no Paddle) is uncapped unless
-  // the operator opts into a limit. Ignored when Paddle is configured, where the
-  // workspace subscription tier dictates the cap.
-  BACKEND_API_DEFAULT_MAX_WORKSPACE_FEEDS: z.coerce.number().optional(),
+  // Feeds one person may have turned on.
+  BACKEND_API_DEFAULT_MAX_USER_FEEDS: z.preprocess(
+    emptyAsUnset,
+    limitNumber.default(10000),
+  ),
+  // Feeds one workspace may have turned on. Unset or empty means unlimited.
+  BACKEND_API_DEFAULT_MAX_WORKSPACE_FEEDS: z.preprocess(
+    emptyAsUnset,
+    limitNumber.optional(),
+  ),
+  // Articles each feed may deliver per day.
+  BACKEND_API_MAX_DAILY_ARTICLES_DEFAULT: z.preprocess(
+    emptyAsUnset,
+    limitNumber.default(100000),
+  ),
   BACKEND_API_DEFAULT_DATE_FORMAT: z
     .string()
     .default("ddd, D MMMM YYYY, h:mm A z"),
   BACKEND_API_DEFAULT_TIMEZONE: z.string().default("UTC"),
   BACKEND_API_DEFAULT_DATE_LANGUAGE: z.string().default("en"),
-
-  // Subscriptions
-  BACKEND_API_SUBSCRIPTIONS_ENABLED: z
-    .string()
-    .default("false")
-    .transform((val) => val === "true"),
-  BACKEND_API_SUBSCRIPTIONS_HOST: z.string().optional(),
-  BACKEND_API_SUBSCRIPTIONS_ACCESS_TOKEN: z.string().optional(),
 
   // Reddit account connections (OAuth), off by default: an operator turns
   // them on after reading Reddit's current API terms (docs/sources/reddit.md).
@@ -104,17 +118,6 @@ const configSchema = z.object({
     .string()
     .default("false")
     .transform((val) => val === "true"),
-  // Supporters
-  BACKEND_API_ENABLE_SUPPORTERS: z
-    .string()
-    .default("false")
-    .transform((val) => val === "true"),
-  BACKEND_API_DEFAULT_MAX_SUPPORTER_USER_FEEDS: z.coerce.number().default(5),
-  BACKEND_API_MAX_DAILY_ARTICLES_SUPPORTER: z.coerce.number().default(100),
-  BACKEND_API_MAX_DAILY_ARTICLES_DEFAULT: z.coerce.number().default(0),
-  BACKEND_API_SUPPORTER_GUILD_ID: z.string().optional(),
-  BACKEND_API_SUPPORTER_ROLE_ID: z.string().optional(),
-  BACKEND_API_SUPPORTER_SUBROLE_IDS: z.string().optional(),
 
   // SMTP
   BACKEND_API_SMTP_HOST: z.string().optional(),
@@ -148,11 +151,6 @@ const configSchema = z.object({
   // release named by ICESIGNAL_VERSION.
   BACKEND_API_SOURCE_URL: optionalHttpUrl,
   ICESIGNAL_VERSION: z.string().optional(),
-
-  // Paddle
-  BACKEND_API_PADDLE_KEY: z.string().optional(),
-  BACKEND_API_PADDLE_URL: z.string().optional(),
-  BACKEND_API_PADDLE_WEBHOOK_SECRET: z.string().optional(),
 
   // Legacy
   BACKEND_API_ALLOW_LEGACY_REVERSION: z
@@ -210,6 +208,17 @@ const configSchema = z.object({
       message:
         "When SMTP is configured, either BACKEND_API_SMTP_FROM or BACKEND_API_SMTP_FROM_DOMAIN must be set",
       path: ["BACKEND_API_SMTP_FROM_DOMAIN"],
+    },
+  )
+  .refine(
+    (cfg) =>
+      cfg.BACKEND_API_MINIMUM_REFRESH_RATE_MINUTES === undefined ||
+      cfg.BACKEND_API_MINIMUM_REFRESH_RATE_MINUTES <=
+        cfg.BACKEND_API_DEFAULT_REFRESH_RATE_MINUTES,
+    {
+      message:
+        "must not be longer than BACKEND_API_DEFAULT_REFRESH_RATE_MINUTES",
+      path: ["BACKEND_API_MINIMUM_REFRESH_RATE_MINUTES"],
     },
   );
 

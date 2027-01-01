@@ -30,14 +30,13 @@ packages/contracts/
 ├── README.md             (usage examples)
 └── src/
     ├── index.ts          (re-exports)
-    ├── queues.ts         (canonical MessageBrokerQueue enum — 11 queues)
+    ├── queues.ts         (canonical MessageBrokerQueue enum — 10 queues)
     └── events/
         ├── url-fetch-batch.ts
         ├── url-fetch-completed.ts
         ├── url-failing.ts
         ├── url-failed-disable-feeds.ts
         ├── url-rejected-disable-feeds.ts
-        ├── sync-supporter-discord-roles.ts
         ├── feed-deliver-articles.ts
         ├── feed-article-delivery-result.ts
         ├── feed-deleted.ts

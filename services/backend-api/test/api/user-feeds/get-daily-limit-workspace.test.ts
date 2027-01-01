@@ -19,6 +19,7 @@ describe("GET /api/v1/user-feeds/:feedId/daily-limit for workspace feeds", () =>
     ctx = await createAppTestContext({
       configOverrides: {
         BACKEND_API_USER_FEEDS_API_HOST: feedApiMockServer.host,
+        BACKEND_API_MAX_DAILY_ARTICLES_DEFAULT: 321,
       },
     });
   });
@@ -28,7 +29,7 @@ describe("GET /api/v1/user-feeds/:feedId/daily-limit for workspace feeds", () =>
     await feedApiMockServer.stop();
   });
 
-  it("reports the workspace daily limit instead of the creator's personal limit", async () => {
+  it("reports the instance's daily limit", async () => {
     const discordUserId = generateSnowflake();
     const authenticatedUser = await ctx.asUser(discordUserId);
     const user =
@@ -46,18 +47,6 @@ describe("GET /api/v1/user-feeds/:feedId/daily-limit for workspace feeds", () =>
       url: "https://example.com/workspace-daily-limit.xml",
       user: { id: user.id, discordUserId },
       workspaceId: workspace.id,
-    });
-    ctx.container.supportersService.resolveFeedBenefits = async () => ({
-      maxFeeds: 10,
-      maxDailyArticles: 321,
-      refreshRateSeconds: 120,
-      premiumFeedAllowance: 5,
-      isSupporter: true,
-      allowWebhooks: true,
-      allowCustomPlaceholders: true,
-      allowExternalProperties: true,
-      articleRateLimits: [{ max: 321, timeWindowSeconds: 86400 }],
-      dormant: false,
     });
     feedApiMockServer.registerRoute(
       "GET",

@@ -23,7 +23,6 @@ import { castDiscordEmbedsForMedium } from "../../shared/utils/cast-discord-embe
 import { castDiscordComponentRowsForMedium } from "../../shared/utils/cast-discord-component-rows-for-medium";
 import type { IDiscordChannelConnection } from "../../repositories/interfaces/feed-connection.types";
 import type { IUserFeed } from "../../repositories/interfaces/user-feed.types";
-import { getFeedBenefitsScope } from "../supporters/feed-benefits-scope";
 import { DiscordAPIError } from "../../shared/exceptions/discord-api.error";
 import {
   MissingDiscordChannelException,
@@ -31,7 +30,6 @@ import {
   InvalidFilterExpressionException,
   FeedConnectionNotFoundException,
   DiscordChannelMissingViewPermissionsException,
-  InsufficientSupporterLevelException,
   DiscordWebhookInvalidTypeException,
   DiscordWebhookNonexistentException,
   DiscordWebhookMissingUserPermException,
@@ -93,16 +91,6 @@ export class FeedConnectionsDiscordChannelsService {
         parentChannelId: parentChannel?.id,
       };
     } else if (inputWebhook?.id || applicationWebhook?.channelId) {
-      const benefits = await this.deps.supportersService.resolveFeedBenefits(
-        getFeedBenefitsScope(feed.workspaceId, feed.user.discordUserId),
-      );
-
-      if (!benefits.allowWebhooks) {
-        throw new InsufficientSupporterLevelException(
-          "User must be a supporter to add webhooks",
-        );
-      }
-
       let webhook: DiscordWebhook;
       let channel: DiscordGuildChannel;
       const threadId = applicationWebhook?.threadId || inputWebhook?.threadId;
@@ -263,7 +251,6 @@ export class FeedConnectionsDiscordChannelsService {
     connectionId: string,
     {
       accessToken,
-      benefitsScope,
       oldConnection,
       updates,
     }: UpdateDiscordChannelConnectionInput,
@@ -332,14 +319,6 @@ export class FeedConnectionsDiscordChannelsService {
       const iconUrl =
         updates.details.webhook?.iconUrl ||
         updates.details.applicationWebhook?.iconUrl;
-      const benefits =
-        await this.deps.supportersService.resolveFeedBenefits(benefitsScope);
-
-      if (!benefits.allowWebhooks) {
-        throw new InsufficientSupporterLevelException(
-          "User must be a supporter to add webhooks",
-        );
-      }
 
       let webhook: DiscordWebhook;
       let channel: DiscordGuildChannel;
@@ -933,28 +912,10 @@ export class FeedConnectionsDiscordChannelsService {
   ): Promise<SendTestArticleResult> {
     const previewInput = details?.previewInput;
 
-    let useCustomPlaceholders =
+    const useCustomPlaceholders =
       previewInput?.customPlaceholders || connection.customPlaceholders;
-    let useExternalProperties =
+    const useExternalProperties =
       previewInput?.externalProperties || userFeed.externalProperties;
-    const hasPremiumFeatures =
-      previewInput?.customPlaceholders?.length ||
-      previewInput?.externalProperties?.length;
-
-    if (hasPremiumFeatures) {
-      const { allowCustomPlaceholders, allowExternalProperties } =
-        await this.deps.supportersService.resolveFeedBenefits(
-          getFeedBenefitsScope(userFeed.workspaceId, userFeed.user.discordUserId),
-        );
-
-      if (!allowCustomPlaceholders) {
-        useCustomPlaceholders = [];
-      }
-
-      if (!allowExternalProperties) {
-        useExternalProperties = [];
-      }
-    }
 
     const cleanedPreviewEmbeds = previewInput?.embeds
       ? previewInput.embeds.map((e: DiscordPreviewEmbed) => ({

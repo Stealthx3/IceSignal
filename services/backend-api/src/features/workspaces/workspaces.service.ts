@@ -20,10 +20,6 @@ import { decrypt } from "../../shared/utils/decrypt";
 import logger from "../../infra/logger";
 import type { UserMongooseRepository } from "../../repositories/mongoose/user.mongoose.repository";
 import type { IUserFeedRepository } from "../../repositories/interfaces/user-feed.types";
-import {
-  isBillingEnabled,
-  CONVERSION_GUARD_TTL_MS,
-} from "../../shared/utils/billing";
 import type { RedditApiService } from "../../services/reddit-api/reddit-api.service";
 import {
   UserExternalCredentialStatus,
@@ -66,18 +62,6 @@ const INVITE_RESEND_COOLDOWN_MS = 60 * 1000;
 // Cap on pending invitations a single workspace may hold at once. Bounds abuse
 // (mass invite spam) and the unbounded growth of the invite collection.
 const MAX_PENDING_INVITES_PER_WORKSPACE = 25;
-
-// A conversion guard is "live" while it is set and within its TTL. Past the
-// TTL it is treated as expired, so a dropped webhook can't exempt a workspace
-// indefinitely (the webhook clears it on the happy path). Co-located with the
-// TTL so any reader applies the same expiry rule.
-function isConversionGuardLive(startedAt?: Date | null): boolean {
-  if (!startedAt) {
-    return false;
-  }
-
-  return Date.now() - startedAt.getTime() < CONVERSION_GUARD_TTL_MS;
-}
 
 // owner ⊇ admin. changeSettings/manageMembers/leaveWorkspace are open to every
 // member (all are ≥ admin); removeMember/deleteWorkspace/transferOwnership are
@@ -137,33 +121,6 @@ export class WorkspacesService {
     }
   }
 
-  // True while a personal→workspace conversion is in flight for this workspace
-  // (feeds re-parented, subscription webhook not yet landed). Feed-limit
-  // enforcement reads this to skip its disable step so just-moved feeds aren't
-  // disabled before the subscription record exists. A guard older than the TTL
-  // is treated as expired, so a dropped webhook can't exempt a workspace
-  // indefinitely (the webhook clears it on the happy path).
-  async isConversionInProgress(workspaceId: string): Promise<boolean> {
-    const workspace = await this.deps.workspaceRepository.findById(workspaceId);
-
-    return isConversionGuardLive(workspace?.conversionInProgressAt);
-  }
-
-  // Bulk counterpart of isConversionInProgress for the feed-limit sweep:
-  // resolves which of many workspaces are mid-conversion in a single query
-  // instead of one read per workspace.
-  async conversionInProgressWorkspaceIds(
-    workspaceIds: string[],
-  ): Promise<Set<string>> {
-    const guarded =
-      await this.deps.workspaceRepository.findWorkspaceIdsWithLiveConversionGuard(
-        workspaceIds,
-        CONVERSION_GUARD_TTL_MS,
-      );
-
-    return new Set(guarded);
-  }
-
   async createWorkspace(
     userId: string,
     name: string,
@@ -177,16 +134,6 @@ export class WorkspacesService {
 
     if (!user?.verifiedEmail) {
       throw new ForbiddenError(ApiErrorCode.EMAIL_NOT_VERIFIED);
-    }
-
-    // Anti-hoarding cap, only meaningful when billing exists: one
-    // never-activated workspace per user. Activation permanently exits the
-    // cap, so a lapsed-but-previously-active workspace never counts.
-    if (
-      isBillingEnabled(this.deps.config) &&
-      (await this.deps.workspaceRepository.ownsNeverActivatedWorkspace(userId))
-    ) {
-      throw new ConflictError(ApiErrorCode.WORKSPACE_NEVER_ACTIVATED_EXISTS);
     }
 
     if (isReservedSlug(slug)) {
@@ -898,9 +845,7 @@ export class WorkspacesService {
   // (can('transferOwnership')); the actor-vs-target identity decision lives
   // here, keeping can() a pure (action, role) function. The target must be a
   // current admin member with a verified email — proven mailbox control is
-  // required for ownership, mirroring the invite gate. Billing is per-workspace:
-  // the workspace keeps its billing email and subscription, and the new owner
-  // can edit the billing email from the billing area immediately.
+  // required for ownership, mirroring the invite gate.
   // The role swap itself is transactional in the repository so the workspace is
   // never momentarily ownerless or two-owned.
   async transferOwnership(

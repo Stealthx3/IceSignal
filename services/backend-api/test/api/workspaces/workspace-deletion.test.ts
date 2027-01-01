@@ -7,7 +7,6 @@ import {
   type AppTestContext,
 } from "../../helpers/test-context";
 import { generateTestId } from "../../helpers/test-id";
-import { buildPaddleCustomer } from "../../helpers/paddle-fixtures";
 
 async function seedWorkspaceUser(
   ctx: AppTestContext,
@@ -38,13 +37,7 @@ describe("Workspace deletion", { concurrency: true }, () => {
   let ctx: AppTestContext;
 
   before(async () => {
-    ctx = await createAppTestContext({
-      configOverrides: {
-        BACKEND_API_ENABLE_SUPPORTERS: true,
-        BACKEND_API_PADDLE_URL: "http://localhost:1",
-        BACKEND_API_PADDLE_KEY: "test-paddle-key",
-      },
-    });
+    ctx = await createAppTestContext();
   });
 
   after(async () => {
@@ -62,26 +55,6 @@ describe("Workspace deletion", { concurrency: true }, () => {
     const created = (await res.json()) as { result: { id: string } };
     return { user, workspaceId: created.result.id, slug };
   }
-
-  it("deletes a workspace that still has a stored subscription record", async () => {
-    const discordUserId = randomUUID();
-    await seedWorkspaceUser(ctx, discordUserId);
-    const { user, workspaceId, slug } =
-      await createWorkspaceAsUser(discordUserId);
-
-    await ctx.container.workspaceRepository.upsertPaddleCustomer(
-      workspaceId,
-      buildPaddleCustomer({ subscriptionId: generateTestId() }),
-    );
-
-    const res = await user.fetch(`/api/v1/workspaces/${slug}`, {
-      method: "DELETE",
-    });
-    assert.strictEqual(res.status, 204);
-
-    const readRes = await user.fetch(`/api/v1/workspaces/${slug}`);
-    assert.strictEqual(readRes.status, 404);
-  });
 
   it("deletes a workspace, its memberships, and its feeds", async () => {
     const discordUserId = randomUUID();

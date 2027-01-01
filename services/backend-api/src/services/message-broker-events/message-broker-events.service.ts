@@ -18,8 +18,6 @@ import {
   UserFeedHealthStatus,
 } from "../../repositories/shared/enums";
 import { FeedFetcherFetchStatus } from "../feed-fetcher-api/types";
-import type { SupportersService } from "../supporters/supporters.service";
-import { getFeedBenefitsScope } from "../supporters/feed-benefits-scope";
 import type { NotificationsService } from "../notifications/notifications.service";
 import { ArticleRejectCode } from "../../shared/enums/article-reject-code";
 import { FeedRejectCode } from "../../shared/enums/feed-reject-code";
@@ -44,7 +42,6 @@ export interface MessageBrokerEventsServiceDeps {
   config: Config;
   connection: Connection;
   userFeedRepository: IUserFeedRepository;
-  supportersService: SupportersService;
   notificationsService: NotificationsService;
   publishMessage: (
     queue: string,
@@ -63,14 +60,6 @@ export class MessageBrokerEventsService {
     const createQueueConsumer = createConsumer(this.deps.connection);
 
     logger.info("Registering message broker consumers...");
-
-    this.consumers.push(
-      createQueueConsumer(MessageBrokerQueue.SyncSupporterDiscordRoles, (msg) =>
-        this.handleSyncSupporterDiscordRoles(
-          msg as { data: { userId: string } },
-        ),
-      ),
-    );
 
     this.consumers.push(
       createQueueConsumer(MessageBrokerQueue.UrlFailing, (msg) =>
@@ -137,7 +126,6 @@ export class MessageBrokerEventsService {
 
     logger.info(
       `Registered ${this.consumers.length} message broker consumers for queues: ` +
-        `${MessageBrokerQueue.SyncSupporterDiscordRoles}, ` +
         `${MessageBrokerQueue.UrlFailing}, ` +
         `${MessageBrokerQueue.UrlFetchCompleted}, ` +
         `${MessageBrokerQueue.UrlRejectedDisableFeeds}, ` +
@@ -150,15 +138,6 @@ export class MessageBrokerEventsService {
   async close(): Promise<void> {
     await Promise.all(this.consumers.map((c) => c.close()));
     logger.info("Message broker consumers closed");
-  }
-
-  async handleSyncSupporterDiscordRoles({
-    data: { userId },
-  }: {
-    data: { userId: string };
-  }): Promise<void> {
-    logger.info(`User ${userId} has joined support server`);
-    await this.deps.supportersService.syncDiscordSupporterRoles(userId);
   }
 
   async handleUrlFailing({
@@ -259,11 +238,11 @@ export class MessageBrokerEventsService {
   private async emitDeliverFeedArticlesEventForFeed(
     feed: UserFeedForDelivery,
   ): Promise<void> {
-    await this.emitDeliverFeedArticlesEventWithPremiumCheck(
-      feed,
-      feed.users[0],
-      feed.workspaces[0],
-    );
+    await this.emitDeliverFeedArticlesEvent({
+      userFeed: feed,
+      user: feed.users[0],
+      workspace: feed.workspaces[0],
+    });
   }
 
   private logDeliveryEmissionError(feedId: string, err: unknown): void {
@@ -536,70 +515,26 @@ export class MessageBrokerEventsService {
     }
   }
 
-  async emitDeliverFeedArticlesEventWithPremiumCheck(
-    userFeed: UserFeedForDelivery | IUserFeed,
-    user?: UserForDelivery,
-    workspace?: WorkspaceForDelivery,
-    options?: { resetBaseline?: boolean },
-  ): Promise<void> {
-    const allConnections = Object.values(userFeed.connections).flat() as Array<{
-      customPlaceholders?: unknown[];
-    }>;
-    const hasCustomPlaceholders = allConnections.some(
-      (c) => !!c.customPlaceholders?.length,
-    );
-    const hasExternalProperties =
-      userFeed.externalProperties && userFeed.externalProperties.length > 0;
-
-    let allowCustomPlaceholders = false;
-    let allowExternalProperties = false;
-
-    if (hasCustomPlaceholders || hasExternalProperties) {
-      const benefits = await this.deps.supportersService.resolveFeedBenefits(
-        getFeedBenefitsScope(userFeed.workspaceId, userFeed.user.discordUserId),
-      );
-
-      allowCustomPlaceholders = benefits.allowCustomPlaceholders;
-      allowExternalProperties = benefits.allowExternalProperties;
-    }
-
-    await this.emitDeliverFeedArticlesEvent({
-      userFeed,
-      maxDailyArticles: userFeed.maxDailyArticles || 0,
-      parseCustomPlaceholders: allowCustomPlaceholders,
-      parseExternalProperties: allowExternalProperties,
-      user,
-      workspace,
-      resetBaseline: options?.resetBaseline,
-    });
-  }
-
   async resetAndRefreshFeed(
     userFeed: UserFeedForDelivery | IUserFeed,
     user?: UserForDelivery,
     workspace?: WorkspaceForDelivery,
   ): Promise<void> {
-    await this.emitDeliverFeedArticlesEventWithPremiumCheck(
+    await this.emitDeliverFeedArticlesEvent({
       userFeed,
       user,
       workspace,
-      { resetBaseline: true },
-    );
+      resetBaseline: true,
+    });
   }
 
   async emitDeliverFeedArticlesEvent({
     userFeed,
-    maxDailyArticles,
-    parseCustomPlaceholders,
-    parseExternalProperties,
     user,
     workspace,
     resetBaseline,
   }: {
     userFeed: UserFeedForDelivery | IUserFeed;
-    maxDailyArticles: number;
-    parseCustomPlaceholders: boolean;
-    parseExternalProperties?: boolean;
     user?: UserForDelivery;
     workspace?: WorkspaceForDelivery;
     resetBaseline?: boolean;
@@ -644,11 +579,8 @@ export class MessageBrokerEventsService {
           forumThreadTitle: con.details.forumThreadTitle,
           forumThreadTags: con.details.forumThreadTags,
           mentions: con.mentions,
-          customPlaceholders: parseCustomPlaceholders
-            ? (con.customPlaceholders as unknown as Array<
-                Record<string, unknown>
-              >)
-            : [],
+          customPlaceholders: (con.customPlaceholders ??
+            []) as unknown as Array<Record<string, unknown>>,
           formatter: {
             formatTables: con.details.formatter?.formatTables,
             stripImages: con.details.formatter?.stripImages,
@@ -687,7 +619,7 @@ export class MessageBrokerEventsService {
     });
 
     const publishData = {
-      articleDayLimit: maxDailyArticles,
+      articleDayLimit: userFeed.maxDailyArticles || 0,
       feed: {
         id: userFeed.id,
         requestLookupDetails: requestLookupDetails
@@ -709,7 +641,7 @@ export class MessageBrokerEventsService {
           dateLocale:
             userFeed.formatOptions?.dateLocale || user?.preferences?.dateLocale,
         },
-        externalProperties: parseExternalProperties
+        externalProperties: userFeed.externalProperties?.length
           ? userFeed.externalProperties
           : undefined,
         dateChecks: userFeed.dateCheckOptions,

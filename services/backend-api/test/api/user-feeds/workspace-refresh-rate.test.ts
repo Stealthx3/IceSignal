@@ -10,14 +10,16 @@ describe("workspace feed refresh rates", () => {
   let ctx: AppTestContext;
 
   before(async () => {
-    ctx = await createAppTestContext();
+    ctx = await createAppTestContext({
+      configOverrides: { BACKEND_API_MINIMUM_REFRESH_RATE_MINUTES: 2 },
+    });
   });
 
   after(async () => {
     await ctx.teardown();
   });
 
-  it("validates a feed override against workspace benefits", async () => {
+  it("allows a feed's own rate down to the instance's minimum", async () => {
     const discordUserId = generateSnowflake();
     const authenticatedUser = await ctx.asUser(discordUserId);
     const user =
@@ -36,18 +38,6 @@ describe("workspace feed refresh rates", () => {
       user: { id: user.id, discordUserId },
       workspaceId: workspace.id,
     });
-    ctx.container.supportersService.resolveFeedBenefits = async () => ({
-      maxFeeds: 10,
-      maxDailyArticles: 321,
-      refreshRateSeconds: 120,
-      premiumFeedAllowance: 5,
-      isSupporter: true,
-      allowWebhooks: true,
-      allowCustomPlaceholders: true,
-      allowExternalProperties: true,
-      articleRateLimits: [{ max: 321, timeWindowSeconds: 86400 }],
-      dormant: false,
-    });
 
     const response = await authenticatedUser.fetch(
       `/api/v1/user-feeds/${feed.id}`,
@@ -64,7 +54,7 @@ describe("workspace feed refresh rates", () => {
     assert.strictEqual(body.result.userRefreshRateSeconds, 300);
   });
 
-  it("returns the workspace effective rate when the feed has no stamped rate", async () => {
+  it("returns the instance's rate when the feed has no stamped rate", async () => {
     const discordUserId = generateSnowflake();
     const authenticatedUser = await ctx.asUser(discordUserId);
     const user =
@@ -83,18 +73,6 @@ describe("workspace feed refresh rates", () => {
       user: { id: user.id, discordUserId },
       workspaceId: workspace.id,
     });
-    ctx.container.supportersService.resolveFeedBenefits = async () => ({
-      maxFeeds: 10,
-      maxDailyArticles: 321,
-      refreshRateSeconds: 120,
-      premiumFeedAllowance: 5,
-      isSupporter: true,
-      allowWebhooks: true,
-      allowCustomPlaceholders: true,
-      allowExternalProperties: true,
-      articleRateLimits: [{ max: 321, timeWindowSeconds: 86400 }],
-      dormant: false,
-    });
 
     const response = await authenticatedUser.fetch(
       `/api/v1/user-feeds/${feed.id}`,
@@ -105,6 +83,6 @@ describe("workspace feed refresh rates", () => {
     const body = (await response.json()) as {
       result: { refreshRateSeconds: number };
     };
-    assert.strictEqual(body.result.refreshRateSeconds, 120);
+    assert.strictEqual(body.result.refreshRateSeconds, 600);
   });
 });

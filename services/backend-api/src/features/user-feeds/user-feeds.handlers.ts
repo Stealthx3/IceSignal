@@ -9,19 +9,14 @@ import {
 } from "../../infra/error-handler";
 import { Types } from "mongoose";
 import type { IUserFeed } from "../../repositories/interfaces/user-feed.types";
-import {
-  getFeedBenefitsScope,
-  type FeedBenefitsScope,
-} from "../../services/supporters/feed-benefits-scope";
+import { getLimitsScope } from "../../services/limits/limits-scope";
+import type { LimitsService } from "../../services/limits/limits.service";
 import {
   UserFeedManagerStatus,
   UserFeedScheduleMode,
 } from "../../repositories/shared/enums";
 import { UserFeedComputedStatus } from "../../repositories/interfaces/user-feed.types";
-import {
-  ManualRequestTooSoonException,
-  WorkspaceNotSubscribedException,
-} from "../../shared/exceptions/user-feeds.exceptions";
+import { ManualRequestTooSoonException } from "../../shared/exceptions/user-feeds.exceptions";
 import { formatDiscordChannelConnectionResponse } from "../feed-connections/feed-connections.handlers";
 import type {
   CloneUserFeedBody,
@@ -53,7 +48,6 @@ import {
 } from "../../shared/utils/feed-access";
 import { isAdminUser } from "../../shared/utils/admin";
 import { resolveRefreshRateLimits } from "../../services/user-feeds/refresh-rate-limits";
-import { resolvePremiumFeedIntervalSeconds } from "../../shared/utils/premium-feed-rates";
 import type { Config } from "../../config";
 import logger from "../../infra/logger";
 import type {
@@ -80,7 +74,7 @@ export async function createUserFeedHandler(
   request: FastifyRequest<{ Body: CreateUserFeedBody }>,
   reply: FastifyReply,
 ): Promise<void> {
-  const { userFeedsService, supportersService, curatedFeedRepository, config } =
+  const { userFeedsService, limitsService, curatedFeedRepository, config } =
     request.container;
   const { discordUserId, accessToken } = request;
   const { url, curatedFeedId, title, sourceFeedId, workspaceId } = request.body;
@@ -133,24 +127,17 @@ export async function createUserFeedHandler(
   const formatted = await formatUserFeedResponse(
     feed,
     discordUserId,
-    supportersService,
+    limitsService,
     config,
   );
 
   return reply.status(201).send({ result: formatted });
 }
 
-interface SupportersServiceForFormat {
-  resolveFeedBenefits(scope: FeedBenefitsScope): Promise<{
-    refreshRateSeconds: number;
-    premiumFeedRefreshRateFloorSeconds?: number;
-  }>;
-}
-
 export async function formatUserFeedResponse(
   feed: IUserFeed,
   discordUserId: string,
-  supportersService: SupportersServiceForFormat,
+  limitsService: Pick<LimitsService, "getFeedLimits">,
   config: Pick<Config, "BACKEND_API_PREMIUM_FEEDS_MIN_REFRESH_RATE_SECONDS">,
 ) {
   const discordChannelConnections = feed.connections.discordChannels.map(
@@ -158,32 +145,24 @@ export async function formatUserFeedResponse(
   );
 
   const isOwner = feed.user.discordUserId === discordUserId;
-  const feedBenefits = await supportersService.resolveFeedBenefits(
-    getFeedBenefitsScope(feed.workspaceId, feed.user.discordUserId),
+  const limits = await limitsService.getFeedLimits(
+    getLimitsScope(feed.workspaceId, feed.user.discordUserId),
   );
   const premiumFloorSeconds = feed.isMeteredPlatformFeed
     ? config.BACKEND_API_PREMIUM_FEEDS_MIN_REFRESH_RATE_SECONDS
     : 0;
-  const planPremiumFloorSeconds = feed.isMeteredPlatformFeed
-    ? (feedBenefits.premiumFeedRefreshRateFloorSeconds ?? 0)
-    : 0;
-  const premiumRateFloorSeconds = resolvePremiumFeedIntervalSeconds(
-    premiumFloorSeconds,
-    planPremiumFloorSeconds,
-  );
   const refreshRateSeconds = Math.max(
-    feed.refreshRateSeconds || feedBenefits.refreshRateSeconds,
-    premiumRateFloorSeconds,
+    feed.refreshRateSeconds || limits.refreshRateSeconds,
+    premiumFloorSeconds,
   );
   const userRefreshRateSeconds =
     feed.userRefreshRateSeconds != null &&
-    feed.userRefreshRateSeconds >= premiumRateFloorSeconds
+    feed.userRefreshRateSeconds >= premiumFloorSeconds
       ? feed.userRefreshRateSeconds
       : undefined;
   const refreshRateLimits = resolveRefreshRateLimits({
-    planMinimumSeconds: feedBenefits.refreshRateSeconds,
+    instanceMinimumSeconds: limits.minimumRefreshRateSeconds,
     premiumFloorSeconds,
-    planPremiumFloorSeconds,
   });
 
   const userInvite = feed.shareManageOptions?.invites?.find(
@@ -237,16 +216,11 @@ export async function validateFeedUrlHandler(
   const { userFeedsService } = request.container;
   const { discordUserId } = request;
 
-  const existingFeed = request.body.feedId
-    ? (await resolveFeedForRequester(request, request.body.feedId)).feed
-    : undefined;
-
   const result = await userFeedsService.validateFeedUrl(
     { discordUserId },
     {
       url: request.body.url,
       workspaceId: request.body.workspaceId,
-      replacesFeed: existingFeed,
     },
   );
 
@@ -419,7 +393,7 @@ export async function getUserFeedHandler(
   request: FastifyRequest<{ Params: GetUserFeedParams }>,
   reply: FastifyReply,
 ): Promise<void> {
-  const { supportersService, config } = request.container;
+  const { limitsService, config } = request.container;
   const { discordUserId } = request;
   const { feedId } = request.params;
 
@@ -447,7 +421,7 @@ export async function getUserFeedHandler(
   const formatted = await formatUserFeedResponse(
     feed,
     discordUserId,
-    supportersService,
+    limitsService,
     config,
   );
 
@@ -463,7 +437,7 @@ export async function updateUserFeedHandler(
 ): Promise<void> {
   const {
     userFeedsService,
-    supportersService,
+    limitsService,
     config,
     messageBrokerEventsService,
     workspacesService,
@@ -574,7 +548,7 @@ export async function updateUserFeedHandler(
   const formatted = await formatUserFeedResponse(
     updated!,
     discordUserId,
-    supportersService,
+    limitsService,
     config,
   );
 
@@ -907,7 +881,7 @@ export async function manualRequestHandler(
       requestStatusCode,
       getArticlesRequestStatus,
       hasEnabledFeed,
-    } = await userFeedsService.manuallyRequest(feed, request.discordUserId);
+    } = await userFeedsService.manuallyRequest(feed);
 
     return reply.status(200).send({
       result: {
@@ -989,7 +963,6 @@ export async function getUserFeedsHandler(
     userFeedRepository,
     usersService,
     workspacesService,
-    supportersService,
     config,
   } = request.container;
   const { discordUserId } = request;
@@ -1027,8 +1000,6 @@ export async function getUserFeedsHandler(
     feeds,
     count,
     feedsWithoutConnectionsCount,
-    premiumFeedCount,
-    feedBenefits,
   ] = await Promise.all([
     userFeedRepository.getUserFeedsListing({ discordUserId, ...input }),
     userFeedRepository.getUserFeedsCount({
@@ -1042,13 +1013,7 @@ export async function getUserFeedsHandler(
       workspaceId,
       filters: { hasConnections: false },
     }),
-    userFeedRepository.getPremiumFeedCount({ discordUserId, workspaceId }),
-    supportersService.resolveFeedBenefits(
-      getFeedBenefitsScope(workspaceId, discordUserId),
-    ),
   ]);
-
-  const premiumFeedLimit = feedBenefits.premiumFeedAllowance;
 
   return reply.status(200).send({
     results: feeds.map((feed) => ({
@@ -1068,8 +1033,6 @@ export async function getUserFeedsHandler(
     })),
     total: count,
     feedsWithoutConnections: feedsWithoutConnectionsCount,
-    premiumFeedCount,
-    premiumFeedLimit,
   });
 }
 
@@ -1086,7 +1049,6 @@ export async function retryFailedFeedsHandler(
     userFeedRepository,
     usersService,
     workspacesService,
-    supportersService,
   } = request.container;
   const { workspaceId } = request.body;
   const user = await usersService.getOrCreateUserByDiscordId(
@@ -1097,16 +1059,6 @@ export async function retryFailedFeedsHandler(
     workspaceId,
     user.id,
   );
-  const benefits = await supportersService.resolveFeedBenefits({
-    scope: "workspace",
-    workspaceId,
-  });
-  if (benefits.dormant) {
-    throw new WorkspaceNotSubscribedException(
-      `Workspace ${workspaceId} has no active subscription`,
-    );
-  }
-
   if (
     workspace.lastBulkRetryAt &&
     Date.now() - workspace.lastBulkRetryAt.getTime() < BULK_RETRY_COOLDOWN_MS

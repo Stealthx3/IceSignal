@@ -90,7 +90,7 @@ vi.mock("../../hooks", () => ({
       refetch: vi.fn(),
     };
   },
-  useUserFeeds: () => ({ data: { total: 5, premiumFeedCount: 0, premiumFeedLimit: 2 } }),
+  useUserFeeds: () => ({ data: { total: 5 } }),
   useCreateUserFeed: () => ({ mutateAsync: vi.fn() }),
 }));
 

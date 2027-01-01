@@ -33,7 +33,7 @@ describe("FeedLimitBar", () => {
   describe("Normal state (12/25)", () => {
     beforeEach(() => {
       vi.mocked(useUserFeeds).mockReturnValue({
-        data: { results: [], total: 12, premiumFeedCount: 0, premiumFeedLimit: 2 },
+        data: { results: [], total: 12 },
       } as never);
       vi.mocked(useDiscordUserMe).mockReturnValue({
         data: { maxUserFeeds: 25 },
@@ -56,16 +56,6 @@ describe("FeedLimitBar", () => {
       });
     });
 
-    it("shows Premium Feed Limit below the feed limit", () => {
-      vi.mocked(useUserFeeds).mockReturnValue({
-        data: { results: [], total: 12, premiumFeedCount: 2, premiumFeedLimit: 2 },
-      } as never);
-
-      renderBar();
-
-      expect(screen.getByText("Premium Feed Limit: 2/2")).toBeInTheDocument();
-    });
-
     it("limit count area has role status", () => {
       renderBar();
 
@@ -78,7 +68,7 @@ describe("FeedLimitBar", () => {
   describe("Boundary: 4 remaining (21/25)", () => {
     beforeEach(() => {
       vi.mocked(useUserFeeds).mockReturnValue({
-        data: { results: [], total: 21, premiumFeedCount: 0, premiumFeedLimit: 2 },
+        data: { results: [], total: 21 },
       } as never);
       vi.mocked(useDiscordUserMe).mockReturnValue({
         data: { maxUserFeeds: 25 },
@@ -96,7 +86,7 @@ describe("FeedLimitBar", () => {
   describe("Boundary: 3 remaining (22/25)", () => {
     beforeEach(() => {
       vi.mocked(useUserFeeds).mockReturnValue({
-        data: { results: [], total: 22, premiumFeedCount: 0, premiumFeedLimit: 2 },
+        data: { results: [], total: 22 },
       } as never);
       vi.mocked(useDiscordUserMe).mockReturnValue({
         data: { maxUserFeeds: 25 },
@@ -115,7 +105,7 @@ describe("FeedLimitBar", () => {
   describe("At limit (25/25)", () => {
     beforeEach(() => {
       vi.mocked(useUserFeeds).mockReturnValue({
-        data: { results: [], total: 25, premiumFeedCount: 0, premiumFeedLimit: 2 },
+        data: { results: [], total: 25 },
       } as never);
       vi.mocked(useDiscordUserMe).mockReturnValue({
         data: { maxUserFeeds: 25 },
@@ -133,22 +123,9 @@ describe("FeedLimitBar", () => {
   });
 
   describe("showOnlyWhenConstrained", () => {
-    it("shows the bar when only the premium limit is reached", () => {
+    it("hides the bar when there is room", () => {
       vi.mocked(useUserFeeds).mockReturnValue({
-        data: { results: [], total: 12, premiumFeedCount: 2, premiumFeedLimit: 2 },
-      } as never);
-      vi.mocked(useDiscordUserMe).mockReturnValue({
-        data: { maxUserFeeds: 25 },
-      } as never);
-
-      renderBar({ showOnlyWhenConstrained: true });
-
-      expect(screen.getByText("Premium Feed Limit: 2/2")).toBeInTheDocument();
-    });
-
-    it("hides the bar when a user with no premium allowance has regular feed headroom", () => {
-      vi.mocked(useUserFeeds).mockReturnValue({
-        data: { results: [], total: 12, premiumFeedCount: 0, premiumFeedLimit: 0 },
+        data: { results: [], total: 12 },
       } as never);
       vi.mocked(useDiscordUserMe).mockReturnValue({
         data: { maxUserFeeds: 25 },
@@ -161,7 +138,7 @@ describe("FeedLimitBar", () => {
 
     it("shows bar when near limit (3 remaining)", () => {
       vi.mocked(useUserFeeds).mockReturnValue({
-        data: { results: [], total: 22, premiumFeedCount: 0, premiumFeedLimit: 2 },
+        data: { results: [], total: 22 },
       } as never);
       vi.mocked(useDiscordUserMe).mockReturnValue({
         data: { maxUserFeeds: 25 },
@@ -174,7 +151,7 @@ describe("FeedLimitBar", () => {
 
     it("shows bar when at limit", () => {
       vi.mocked(useUserFeeds).mockReturnValue({
-        data: { results: [], total: 25, premiumFeedCount: 0, premiumFeedLimit: 2 },
+        data: { results: [], total: 25 },
       } as never);
       vi.mocked(useDiscordUserMe).mockReturnValue({
         data: { maxUserFeeds: 25 },
@@ -189,7 +166,7 @@ describe("FeedLimitBar", () => {
 
     it("does not show warning for small limits with plenty of headroom (0/3)", () => {
       vi.mocked(useUserFeeds).mockReturnValue({
-        data: { results: [], total: 0, premiumFeedCount: 0, premiumFeedLimit: 2 },
+        data: { results: [], total: 0 },
       } as never);
       vi.mocked(useDiscordUserMe).mockReturnValue({
         data: { maxUserFeeds: 3 },
@@ -202,7 +179,7 @@ describe("FeedLimitBar", () => {
 
     it("shows warning for small limits when at limit (3/3)", () => {
       vi.mocked(useUserFeeds).mockReturnValue({
-        data: { results: [], total: 3, premiumFeedCount: 0, premiumFeedLimit: 2 },
+        data: { results: [], total: 3 },
       } as never);
       vi.mocked(useDiscordUserMe).mockReturnValue({
         data: { maxUserFeeds: 3 },
@@ -247,14 +224,14 @@ describe("FeedLimitBar", () => {
   });
 
   describe("Workspace scope", () => {
-    const renderWorkspaceBar = () =>
+    const renderWorkspaceBar = (maxFeeds = 140) =>
       render(
         <ChakraProvider value={system}>
           <FeedScopeProvider
             value={{
               workspaceId: "t1",
               workspaceSlug: "my-workspace",
-              maxFeeds: 140,
+              maxFeeds,
             }}
           >
             <FeedLimitBar />
@@ -264,7 +241,7 @@ describe("FeedLimitBar", () => {
 
     beforeEach(() => {
       vi.mocked(useUserFeeds).mockReturnValue({
-        data: { results: [], total: 5, premiumFeedCount: 1, premiumFeedLimit: 5 },
+        data: { results: [], total: 5 },
       } as never);
       // Personal max must be ignored in workspace scope.
       vi.mocked(useDiscordUserMe).mockReturnValue({
@@ -276,7 +253,14 @@ describe("FeedLimitBar", () => {
       renderWorkspaceBar();
 
       expect(screen.getByText("Feed Limit: 5/140")).toBeInTheDocument();
-      expect(screen.getByText("Premium Feed Limit: 1/5")).toBeInTheDocument();
+    });
+
+    it("says so when the instance sets no limit for workspaces", () => {
+      renderWorkspaceBar(Number.MAX_SAFE_INTEGER);
+
+      expect(
+        screen.getByText("Feed Limit: 5 (no limit)"),
+      ).toBeInTheDocument();
     });
   });
 });

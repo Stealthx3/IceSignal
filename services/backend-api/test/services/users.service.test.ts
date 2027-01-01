@@ -5,8 +5,6 @@ import { UsersService } from "../../src/services/users/users.service";
 import type { Config } from "../../src/config";
 import type { IUserRepository } from "../../src/repositories/interfaces/user.types";
 import type { IUserFeedRepository } from "../../src/repositories/interfaces/user-feed.types";
-import type { ISupporterRepository } from "../../src/repositories/interfaces/supporter.types";
-import type { PaddleService } from "../../src/services/paddle/paddle.service";
 
 describe("UsersService", { concurrency: true }, () => {
   const harness = createUsersHarness();
@@ -70,33 +68,6 @@ describe("UsersService", { concurrency: true }, () => {
       assert.strictEqual(
         ctx.userRepository.updateEmailByDiscordId.mock.calls.length,
         1,
-      );
-    });
-
-    it("does not contact Paddle when the email changes", async () => {
-      const defaultUser = harness.createContext().defaultUser;
-      const existingUser = { ...defaultUser, email: "old@test.com" };
-      const updatedUser = { ...defaultUser, email: "new@test.com" };
-      const ctx = harness.createContext({
-        userRepository: {
-          findByDiscordId: () => Promise.resolve(existingUser),
-          updateEmailByDiscordId: () => Promise.resolve(updatedUser),
-        },
-        supporterRepository: {
-          findById: () =>
-            Promise.resolve({
-              paddleCustomer: { customerId: "paddle-cust-123" },
-            }),
-        },
-      });
-
-      await ctx.service.initDiscordUser("discord-user-id", {
-        email: "new@test.com",
-      });
-
-      assert.strictEqual(
-        ctx.paddleService.updateCustomer.mock.calls.length,
-        0,
       );
     });
   });
@@ -316,9 +287,6 @@ describe("UsersService", { concurrency: true }, () => {
         userRepository: ctx.userRepository as unknown as IUserRepository,
         userFeedRepository:
           ctx.userFeedRepository as unknown as IUserFeedRepository,
-        supporterRepository:
-          ctx.supporterRepository as unknown as ISupporterRepository,
-        paddleService: ctx.paddleService as unknown as PaddleService,
         redditApiService: {
           revokeRefreshToken: () => Promise.resolve(),
         } as never,

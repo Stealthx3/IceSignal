@@ -9,7 +9,7 @@ export const USER_FEED_DISABLED_REASONS: Partial<
   [UserFeedDisabledCode.ExceededFeedLimit]: {
     reason: "Exceeded feed limit",
     action:
-      "Remove some feeds or become a supporter to get an increased feed limit.",
+      "Remove some feeds, then turn this one on again in the control panel.",
   },
   [UserFeedDisabledCode.FailedRequests]: {
     reason: "Its source could not be reached after repeated attempts",

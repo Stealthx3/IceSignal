@@ -63,7 +63,6 @@ interface FeedCardProps {
   searchQuery?: string;
   wrapDescription?: boolean;
   redirectedFrom?: string;
-  supportingText?: string;
 }
 
 export const FeedCard = ({
@@ -86,7 +85,6 @@ export const FeedCard = ({
   searchQuery,
   wrapDescription = false,
   redirectedFrom,
-  supportingText,
 }: FeedCardProps) => {
   const navigate = useNavigate();
   const [showDetails, setShowDetails] = useState(false);
@@ -310,11 +308,6 @@ export const FeedCard = ({
               ) : (
                 feed.description
               )}
-            </Text>
-          )}
-          {supportingText && (
-            <Text color="fg.muted" fontSize="sm" mt={1}>
-              {supportingText}
             </Text>
           )}
         </Box>

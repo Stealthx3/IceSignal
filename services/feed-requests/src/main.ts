@@ -29,6 +29,7 @@ import {
   createPublisher,
   createQueueConsumer,
 } from './consumers/rabbitmq';
+import type { BackoffConfig } from './feed-fetcher/scheduled-fetch';
 import { createFeedFetcherListener } from './consumers/feed-fetcher-listener';
 
 async function tryDbConnection(currentTries = 0) {
@@ -166,6 +167,24 @@ async function buildCoreInfrastructure(
   };
 }
 
+function buildBackoffConfig(
+  config: ReturnType<typeof loadConfig>,
+): BackoffConfig {
+  return {
+    suspensionBaseMs:
+      config.FEED_REQUESTS_BACKOFF_SUSPENSION_BASE_MINUTES * 60_000,
+    suspensionRateMultiplier:
+      config.FEED_REQUESTS_BACKOFF_SUSPENSION_RATE_MULTIPLIER,
+    tier1BoundaryMs: config.FEED_REQUESTS_BACKOFF_TIER1_HOURS * 3_600_000,
+    tier2BoundaryMs: config.FEED_REQUESTS_BACKOFF_TIER2_HOURS * 3_600_000,
+    expiryMs: config.FEED_REQUESTS_BACKOFF_EXPIRY_DAYS * 24 * 3_600_000,
+    rateLimitFloorMs:
+      config.FEED_REQUESTS_BACKOFF_RATE_LIMIT_FLOOR_MINUTES * 60_000,
+    retryAfterClampMs:
+      config.FEED_REQUESTS_BACKOFF_RETRY_AFTER_MAX_HOURS * 3_600_000,
+  };
+}
+
 async function startApi() {
   const config = loadConfig();
   const platformUrlMatcher = buildPlatformUrlMatcher();
@@ -182,6 +201,7 @@ async function startApi() {
     feedFetcher,
     partitionedRequestsStore,
     hostRateLimiter,
+    backoffConfig: buildBackoffConfig(config),
     requestBudgetLimiter,
     // Upstream's premium metering classifies feeds through this. IceSignal
     // doesn't meter adapter sources (ADR-013), so none is "platform" here.
@@ -225,19 +245,7 @@ async function startService() {
     config.FEED_REQUESTS_RABBITMQ_BROKER_URL,
   );
   const publish = createPublisher(connection);
-  const backoffConfig = {
-    suspensionBaseMs:
-      config.FEED_REQUESTS_BACKOFF_SUSPENSION_BASE_MINUTES * 60_000,
-    suspensionRateMultiplier:
-      config.FEED_REQUESTS_BACKOFF_SUSPENSION_RATE_MULTIPLIER,
-    tier1BoundaryMs: config.FEED_REQUESTS_BACKOFF_TIER1_HOURS * 3_600_000,
-    tier2BoundaryMs: config.FEED_REQUESTS_BACKOFF_TIER2_HOURS * 3_600_000,
-    expiryMs: config.FEED_REQUESTS_BACKOFF_EXPIRY_DAYS * 24 * 3_600_000,
-    rateLimitFloorMs:
-      config.FEED_REQUESTS_BACKOFF_RATE_LIMIT_FLOOR_MINUTES * 60_000,
-    retryAfterClampMs:
-      config.FEED_REQUESTS_BACKOFF_RETRY_AFTER_MAX_HOURS * 3_600_000,
-  };
+  const backoffConfig = buildBackoffConfig(config);
   const listener = createFeedFetcherListener({
     backoffConfig,
     feedFetcher,

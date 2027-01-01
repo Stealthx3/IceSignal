@@ -9,13 +9,10 @@ import type { IBannedFeedRepository } from "./repositories/interfaces/banned-fee
 import type { IFeedScheduleRepository } from "./repositories/interfaces/feed-schedule.types";
 import type { IDiscordServerProfileRepository } from "./repositories/interfaces/discord-server-profile.types";
 import type { IUserFeedLimitOverrideRepository } from "./repositories/interfaces/user-feed-limit-override.types";
-import type { IPatronRepository } from "./repositories/interfaces/patron.types";
 import type { INotificationDeliveryAttemptRepository } from "./repositories/interfaces/notification-delivery-attempt.types";
 import type { IFeedSubscriberRepository } from "./repositories/interfaces/feed-subscriber.types";
-import type { ICustomerRepository } from "./repositories/interfaces/customer.types";
 import type { IFeedRepository } from "./repositories/interfaces/feed.types";
 import type { IFeedFilteredFormatRepository } from "./repositories/interfaces/feed-filtered-format.types";
-import type { ISupporterRepository } from "./repositories/interfaces/supporter.types";
 import type { IUserFeedRepository } from "./repositories/interfaces/user-feed.types";
 import type { ICuratedFeedRepository } from "./repositories/interfaces/curated-feed.types";
 import type { ICuratedCategoryRepository } from "./repositories/interfaces/curated-category.types";
@@ -26,16 +23,14 @@ import { BannedFeedMongooseRepository } from "./repositories/mongoose/banned-fee
 import { FeedScheduleMongooseRepository } from "./repositories/mongoose/feed-schedule.mongoose.repository";
 import { DiscordServerProfileMongooseRepository } from "./repositories/mongoose/discord-server-profile.mongoose.repository";
 import { UserFeedLimitOverrideMongooseRepository } from "./repositories/mongoose/user-feed-limit-override.mongoose.repository";
-import { PatronMongooseRepository } from "./repositories/mongoose/patron.mongoose.repository";
+import { BillingRecordsMongooseRepository } from "./repositories/mongoose/billing-records.mongoose.repository";
 import { NotificationDeliveryAttemptMongooseRepository } from "./repositories/mongoose/notification-delivery-attempt.mongoose.repository";
 import { FeedSubscriberMongooseRepository } from "./repositories/mongoose/feed-subscriber.mongoose.repository";
 import { UserMongooseRepository } from "./repositories/mongoose/user.mongoose.repository";
 import { WorkspaceMongooseRepository } from "./repositories/mongoose/workspace.mongoose.repository";
 import { EmailVerificationMongooseRepository } from "./repositories/mongoose/email-verification.mongoose.repository";
-import { CustomerMongooseRepository } from "./repositories/mongoose/customer.mongoose.repository";
 import { FeedMongooseRepository } from "./repositories/mongoose/feed.mongoose.repository";
 import { FeedFilteredFormatMongooseRepository } from "./repositories/mongoose/feed-filtered-format.mongoose.repository";
-import { SupporterMongooseRepository } from "./repositories/mongoose/supporter.mongoose.repository";
 import { UserFeedMongooseRepository } from "./repositories/mongoose/user-feed.mongoose.repository";
 import { CuratedFeedMongooseRepository } from "./repositories/mongoose/curated-feed.mongoose.repository";
 import { CuratedCategoryMongooseRepository } from "./repositories/mongoose/curated-category.mongoose.repository";
@@ -46,12 +41,9 @@ import { DiscordPermissionsService } from "./services/discord-permissions/discor
 import { DiscordWebhooksService } from "./services/discord-webhooks/discord-webhooks.service";
 import { FeedFetcherApiService } from "./services/feed-fetcher-api/feed-fetcher-api.service";
 import { FeedHandlerService } from "./services/feed-handler/feed-handler.service";
-import { GuildSubscriptionsService } from "./services/guild-subscriptions/guild-subscriptions.service";
 import { MessageBrokerService } from "./services/message-broker/message-broker.service";
-import { PaddleService } from "./services/paddle/paddle.service";
-import { PatronsService } from "./services/patrons/patrons.service";
 import { RedditApiService } from "./services/reddit-api/reddit-api.service";
-import { SupportersService } from "./services/supporters/supporters.service";
+import { LimitsService } from "./services/limits/limits.service";
 import { UsersService } from "./services/users/users.service";
 import { DiscordUsersService } from "./services/discord-users/discord-users.service";
 import { FeedSchedulingService } from "./services/feed-scheduling/feed-scheduling.service";
@@ -92,20 +84,18 @@ export interface Container {
   feedScheduleRepository: IFeedScheduleRepository;
   discordServerProfileRepository: IDiscordServerProfileRepository;
   userFeedLimitOverrideRepository: IUserFeedLimitOverrideRepository;
-  patronRepository: IPatronRepository;
   notificationDeliveryAttemptRepository: INotificationDeliveryAttemptRepository;
   feedSubscriberRepository: IFeedSubscriberRepository;
   userRepository: UserMongooseRepository;
   workspaceRepository: WorkspaceMongooseRepository;
   emailVerificationRepository: EmailVerificationMongooseRepository;
-  customerRepository: ICustomerRepository;
   feedRepository: IFeedRepository;
   feedFilteredFormatRepository: IFeedFilteredFormatRepository;
-  supporterRepository: ISupporterRepository;
   userFeedRepository: IUserFeedRepository;
   curatedFeedRepository: ICuratedFeedRepository;
   curatedCategoryRepository: ICuratedCategoryRepository;
   discoverySearchEventRepository: IDiscoverySearchEventRepository;
+  billingRecordsRepository: BillingRecordsMongooseRepository;
 
   // External API Services
   discordApiService: DiscordApiService;
@@ -115,14 +105,11 @@ export interface Container {
   feedFetcherApiService: FeedFetcherApiService;
   feedFetcherService: FeedFetcherService;
   feedHandlerService: FeedHandlerService;
-  paddleService: PaddleService;
   redditApiService: RedditApiService;
 
   // Core Services
-  guildSubscriptionsService: GuildSubscriptionsService;
   messageBrokerService: MessageBrokerService;
-  patronsService: PatronsService;
-  supportersService: SupportersService;
+  limitsService: LimitsService;
   usersService: UsersService;
   discordUsersService: DiscordUsersService;
   feedSchedulingService: FeedSchedulingService;
@@ -168,7 +155,9 @@ export function createContainer(deps: {
     new DiscordServerProfileMongooseRepository(deps.mongoConnection);
   const userFeedLimitOverrideRepository =
     new UserFeedLimitOverrideMongooseRepository(deps.mongoConnection);
-  const patronRepository = new PatronMongooseRepository(deps.mongoConnection);
+  const billingRecordsRepository = new BillingRecordsMongooseRepository(
+    deps.mongoConnection,
+  );
   const notificationDeliveryAttemptRepository =
     new NotificationDeliveryAttemptMongooseRepository(deps.mongoConnection);
   const feedSubscriberRepository = new FeedSubscriberMongooseRepository(
@@ -181,14 +170,8 @@ export function createContainer(deps: {
   const emailVerificationRepository = new EmailVerificationMongooseRepository(
     deps.mongoConnection,
   );
-  const customerRepository = new CustomerMongooseRepository(
-    deps.mongoConnection,
-  );
   const feedRepository = new FeedMongooseRepository(deps.mongoConnection);
   const feedFilteredFormatRepository = new FeedFilteredFormatMongooseRepository(
-    deps.mongoConnection,
-  );
-  const supporterRepository = new SupporterMongooseRepository(
     deps.mongoConnection,
   );
   const userFeedRepository = new UserFeedMongooseRepository(
@@ -221,42 +204,30 @@ export function createContainer(deps: {
   const feedFetcherApiService = new FeedFetcherApiService(deps.config);
   const feedFetcherService = new FeedFetcherService();
   const feedHandlerService = new FeedHandlerService(deps.config);
-  const paddleService = new PaddleService(deps.config);
   const redditApiService = new RedditApiService(deps.config);
 
   // Core Services
-  const guildSubscriptionsService = new GuildSubscriptionsService(deps.config);
   const messageBrokerService = new MessageBrokerService(publishMessage);
-  const patronsService = new PatronsService(deps.config);
-  const supportersService = new SupportersService({
+  const limitsService = new LimitsService({
     config: deps.config,
-    patronsService,
-    guildSubscriptionsService,
-    discordApiService,
-    supporterRepository,
     userFeedLimitOverrideRepository,
-    patronRepository,
-    workspaceRepository,
   });
 
   const usersService = new UsersService({
     config: deps.config,
     userRepository,
     userFeedRepository,
-    supporterRepository,
-    paddleService,
     redditApiService,
   });
 
   const discordUsersService = new DiscordUsersService({
     config: deps.config,
     discordApiService,
-    supportersService,
+    limitsService,
   });
 
   const feedSchedulingService = new FeedSchedulingService({
     config: deps.config,
-    supportersService,
     feedScheduleRepository,
   });
 
@@ -332,7 +303,6 @@ export function createContainer(deps: {
       feedsService,
       userFeedRepository,
       feedHandlerService,
-      supportersService,
       discordWebhooksService,
       discordApiService,
       discordAuthService,
@@ -346,7 +316,7 @@ export function createContainer(deps: {
     userFeedRepository,
     userRepository,
     feedsService,
-    supportersService,
+    limitsService,
     workspacesService,
     feedCredentialsService,
     feedFetcherApiService,
@@ -360,26 +330,23 @@ export function createContainer(deps: {
   const userFeedManagementInvitesService = new UserFeedManagementInvitesService(
     {
       userFeedRepository,
-      supportersService,
+      limitsService,
     },
   );
 
   const accountService = new AccountService({
-    config: deps.config,
     userRepository,
     emailVerificationService,
     usersService,
     userFeedsService,
     workspacesService,
-    supportersService,
     userFeedLimitOverrideRepository,
-    supporterRepository,
-    patronRepository,
+    billingRecordsRepository,
   });
 
   const legacyFeedConversionService = new LegacyFeedConversionService({
     discordApiService,
-    supportersService,
+    limitsService,
     feedRepository,
     feedSubscriberRepository,
     feedFilteredFormatRepository,
@@ -391,8 +358,7 @@ export function createContainer(deps: {
 
   const scheduleHandlerService = new ScheduleHandlerService({
     config: deps.config,
-    supportersService,
-    userFeedsService,
+    limitsService,
     usersService,
     userFeedRepository,
     messageBrokerService,
@@ -402,7 +368,6 @@ export function createContainer(deps: {
     config: deps.config,
     connection: deps.rabbitmq,
     userFeedRepository,
-    supportersService,
     notificationsService,
     publishMessage,
   });
@@ -421,20 +386,18 @@ export function createContainer(deps: {
     feedScheduleRepository,
     discordServerProfileRepository,
     userFeedLimitOverrideRepository,
-    patronRepository,
     notificationDeliveryAttemptRepository,
     feedSubscriberRepository,
     userRepository,
     workspaceRepository,
     emailVerificationRepository,
-    customerRepository,
     feedRepository,
     feedFilteredFormatRepository,
-    supporterRepository,
     userFeedRepository,
     curatedFeedRepository,
     curatedCategoryRepository,
     discoverySearchEventRepository,
+    billingRecordsRepository,
 
     // External API Services
     discordApiService,
@@ -444,14 +407,11 @@ export function createContainer(deps: {
     feedFetcherApiService,
     feedFetcherService,
     feedHandlerService,
-    paddleService,
     redditApiService,
 
     // Core Services
-    guildSubscriptionsService,
     messageBrokerService,
-    patronsService,
-    supportersService,
+    limitsService,
     usersService,
     discordUsersService,
     feedSchedulingService,

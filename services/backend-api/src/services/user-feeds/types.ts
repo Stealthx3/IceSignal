@@ -24,7 +24,7 @@ import type { FeedsService } from "../feeds/feeds.service";
 import type { FeedFetcherApiService } from "../feed-fetcher-api/feed-fetcher-api.service";
 import type { FeedFetcherService } from "../feed-fetcher";
 import type { FeedHandlerService } from "../feed-handler/feed-handler.service";
-import type { SupportersService } from "../supporters/supporters.service";
+import type { LimitsService } from "../limits/limits.service";
 import type { UsersService } from "../users/users.service";
 import type { WorkspacesService } from "../../features/workspaces/workspaces.service";
 import type { FeedCredentialsService } from "../feed-credentials/feed-credentials.service";
@@ -66,7 +66,7 @@ export interface UserFeedsServiceDeps {
   userFeedRepository: IUserFeedRepository;
   userRepository: IUserRepository;
   feedsService: FeedsService;
-  supportersService: SupportersService;
+  limitsService: LimitsService;
   workspacesService: WorkspacesService;
   feedCredentialsService: FeedCredentialsService;
   feedFetcherApiService: FeedFetcherApiService;
@@ -168,7 +168,6 @@ export interface CreateUserFeedInput {
 export interface ValidateFeedUrlOutput {
   resolvedToUrl: string | null;
   feedTitle?: string;
-  premiumFeedUsage?: { used: number; limit: number };
 }
 
 export interface PreviewFeedByUrlArticle {

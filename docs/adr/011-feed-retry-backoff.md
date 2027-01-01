@@ -38,6 +38,8 @@ Any successful fetch — scheduled, manual, delivery-preview, any source — res
 
 The backoff state is computed per tick from `request_partitioned` rows (latest OK timestamp, latest attempt's `response_headers`). No new state store, no new tables, restart-safe. `next_retry_date` stays populated as `lastAttempt + currentInterval` for observability (the delivery preview's next-retry text keeps working) but no longer drives the skip decision.
 
+*IceSignal, 1 January 2027: the delivery preview follows the schedule too. It opens with a feed's logs, and each request it sent to a suspended source counted as the latest attempt, which moved the next probe away. It now shows the stored failure until the next attempt is due. In the active phase it requests a source only when the scheduled fetch is overdue (two rounds). Manual retries still request at once.*
+
 ### 3. Rate-limit responses get a floor
 
 When the latest attempt returned 429 (or 503), the next interval is floored at `max(interval, Retry-After header, 1h)`, clamped at 24h so a hostile header cannot silence a URL. The 1h floor only binds in the active phase; once tiers engage they dominate, and `Retry-After` matters only when longer than the current tier. 429s run the availability clock like any failure — a host that rate-limits us for 14 continuous days expires like any dead source. Host-level cooldown is explicitly out of scope (see Non-goals).

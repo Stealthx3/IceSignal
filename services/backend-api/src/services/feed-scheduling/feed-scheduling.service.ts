@@ -3,12 +3,10 @@ import type {
   IFeedSchedule,
   IFeedScheduleRepository,
 } from "../../repositories/interfaces/feed-schedule.types";
-import type { SupportersService } from "../supporters/supporters.service";
 import type { FeedDetails } from "./types";
 
 export interface FeedSchedulingServiceDeps {
   config: Config;
-  supportersService: SupportersService;
   feedScheduleRepository: IFeedScheduleRepository;
 }
 
@@ -21,31 +19,12 @@ export class FeedSchedulingService {
   }
 
   async getRefreshRatesOfFeeds(feeds: FeedDetails[]): Promise<number[]> {
-    const serverIds = Array.from(new Set(feeds.map((feed) => feed.guild)));
-    const [schedules, serverBenefits] = await Promise.all([
-      this.deps.feedScheduleRepository.findAllExcludingDefault(),
-      this.deps.supportersService.getBenefitsOfServers(serverIds),
-    ]);
+    const schedules =
+      await this.deps.feedScheduleRepository.findAllExcludingDefault();
 
-    return feeds.map((feed) => {
-      const feedServerBenefits = serverBenefits.find(
-        (serverBenefit) => serverBenefit.serverId === feed.guild,
-      );
-
-      if (!feedServerBenefits) {
-        return this.defaultRefreshRateSeconds;
-      }
-
-      if (
-        feedServerBenefits.hasSupporter &&
-        feedServerBenefits.refreshRateSeconds !== undefined &&
-        !feed.url.includes("feed43")
-      ) {
-        return feedServerBenefits.refreshRateSeconds;
-      }
-
-      return this.getRefreshRateOfFeedFromSchedules(feed, schedules);
-    });
+    return feeds.map((feed) =>
+      this.getRefreshRateOfFeedFromSchedules(feed, schedules),
+    );
   }
 
   private getRefreshRateOfFeedFromSchedules(

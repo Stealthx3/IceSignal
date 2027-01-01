@@ -240,120 +240,83 @@ describe("GET /api/v1/discord-users/:id", { concurrency: true }, () => {
   });
 });
 
-describe(
-  "GET /api/v1/discord-users/@me - with supporter",
-  { concurrency: false },
-  () => {
-    let supporterCtx: AppTestContext;
+describe("GET /api/v1/discord-users/@me - limits", () => {
+  async function getMe(testCtx: AppTestContext, userId: string) {
+    const user = await testCtx.asUser(userId);
 
-    before(async () => {
-      supporterCtx = await createAppTestContext({
-        configOverrides: {
-          BACKEND_API_ENABLE_SUPPORTERS: true,
+    testCtx.discordMockServer.registerRouteForToken(
+      "GET",
+      "/users/@me",
+      user.accessToken.access_token,
+      {
+        status: 200,
+        body: {
+          id: userId,
+          username: "TestUser",
+          discriminator: "0",
+          avatar: "abc123",
         },
-      });
-    });
+      },
+    );
 
-    after(async () => {
-      await supporterCtx.teardown();
-    });
+    const response = await user.fetch("/api/v1/discord-users/@me");
 
-    it("returns the default limits whatever a supporter record says", async () => {
-      const userId = generateSnowflake();
-      const user = await supporterCtx.asUser(userId);
+    assert.strictEqual(response.status, 200);
 
-      supporterCtx.discordMockServer.registerRouteForToken(
-        "GET",
-        "/users/@me",
-        user.accessToken.access_token,
-        {
-          status: 200,
-          body: {
-            id: userId,
-            username: "TestUser",
-            discriminator: "0",
-            avatar: "abc123",
-          },
-        },
-      );
+    return (await response.json()) as Record<string, unknown>;
+  }
 
-      await supporterCtx.createSupporter({
-        id: userId,
-        guilds: ["guild-1", "guild-2"],
-        expireAt: new Date("2030-12-31"),
-        maxFeeds: 100,
-        maxUserFeeds: 50,
-        maxGuilds: 10,
-        allowCustomPlaceholders: true,
-      });
+  it("returns the instance's limits", async () => {
+    const userId = generateSnowflake();
+    const body = await getMe(ctx, userId);
 
-      const response = await user.fetch("/api/v1/discord-users/@me");
+    assert.strictEqual(body.id, userId);
+    assert.strictEqual(
+      body.iconUrl,
+      `https://cdn.discordapp.com/avatars/${userId}/abc123.png`,
+    );
+    assert.strictEqual(
+      body.maxUserFeeds,
+      ctx.container.config.BACKEND_API_DEFAULT_MAX_USER_FEEDS,
+    );
+    assert.strictEqual(
+      body.maxDailyArticles,
+      ctx.container.config.BACKEND_API_MAX_DAILY_ARTICLES_DEFAULT,
+    );
+  });
 
-      assert.strictEqual(response.status, 200);
-      const body = (await response.json()) as {
-        id: string;
-        username: string;
-        iconUrl: string;
-        maxFeeds: number;
-        maxUserFeeds: number;
-        allowCustomPlaceholders?: boolean;
-        supporter?: unknown;
-      };
-      assert.strictEqual(body.id, userId);
-      assert.strictEqual(body.username, "TestUser");
-      assert.strictEqual(
-        body.iconUrl,
-        `https://cdn.discordapp.com/avatars/${userId}/abc123.png`,
-      );
-      assert.strictEqual(body.maxFeeds, 5);
-      assert.strictEqual(body.maxUserFeeds, 5);
-      assert.strictEqual(body.allowCustomPlaceholders, true);
-      assert.strictEqual(body.supporter, undefined);
-    });
+  it("adds the feeds of a user's own override", async () => {
+    const userId = generateSnowflake();
+    await ctx.container.userFeedLimitOverrideRepository.upsertIncrement(
+      userId,
+      7,
+    );
 
-    it("returns the default limits when the user has no supporter record", async () => {
-      const userId = generateSnowflake();
-      const user = await supporterCtx.asUser(userId);
+    const body = await getMe(ctx, userId);
 
-      supporterCtx.discordMockServer.registerRouteForToken(
-        "GET",
-        "/users/@me",
-        user.accessToken.access_token,
-        {
-          status: 200,
-          body: {
-            id: userId,
-            username: "RegularUser",
-            discriminator: "0",
-            avatar: "regular123",
-          },
-        },
-      );
+    assert.strictEqual(
+      body.maxUserFeeds,
+      ctx.container.config.BACKEND_API_DEFAULT_MAX_USER_FEEDS + 7,
+    );
+  });
 
-      const response = await user.fetch("/api/v1/discord-users/@me");
+  it("ignores a stored supporter record", async () => {
+    const userId = generateSnowflake();
+    await ctx.connection.collection<{ _id: string }>("supporters").insertOne({
+      _id: userId,
+      expireAt: new Date("2099-12-31"),
+      maxUserFeeds: 50,
+    } as { _id: string });
 
-      assert.strictEqual(response.status, 200);
-      const body = (await response.json()) as {
-        id: string;
-        username: string;
-        iconUrl: string;
-        maxFeeds: number;
-        maxUserFeeds: number;
-        allowCustomPlaceholders?: boolean;
-        supporter?: unknown;
-      };
-      assert.strictEqual(body.id, userId);
-      assert.strictEqual(body.username, "RegularUser");
-      assert.strictEqual(
-        body.iconUrl,
-        `https://cdn.discordapp.com/avatars/${userId}/regular123.png`,
-      );
-      assert.strictEqual(body.supporter, undefined);
-      assert.ok(body.maxFeeds > 0);
-      assert.ok(body.maxUserFeeds > 0);
-    });
-  },
-);
+    const body = await getMe(ctx, userId);
+
+    assert.strictEqual(
+      body.maxUserFeeds,
+      ctx.container.config.BACKEND_API_DEFAULT_MAX_USER_FEEDS,
+    );
+    assert.strictEqual(body.supporter, undefined);
+  });
+});
 
 describe("GET /api/v1/discord-users/@me/servers", { concurrency: true }, () => {
   it("returns 401 without authentication", async () => {

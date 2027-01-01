@@ -47,6 +47,7 @@ import {
 } from "../features/feed";
 import { useScopeCrumbLabel } from "../contexts/ScopeLabelContext";
 import { feedLimitCountInput } from "../features/feed/utils/feedLimitCountInput";
+import { formatFeedLimit } from "../features/feed/utils/formatFeedLimit";
 import { useCreateUserFeedUrlValidation } from "../features/feed/hooks/useCreateUserFeedUrlValidation";
 import { useDiscordUserMe } from "../features/discordUser";
 import { SourceFeedContext, SourceFeedProvider, SourceFeedSelector } from "@/features/feed";
@@ -486,12 +487,19 @@ const AddFormView = ({ onSubmitted }: { onSubmitted: (urls: string[]) => void })
     status: deduplicateStatus,
   } = useCreateUserFeedDeduplicatedUrls();
   const navigate = useNavigate();
-  const { workspaceId, workspaceSlug, maxDailyArticles } = useFeedScope();
+  const {
+    workspaceId,
+    workspaceSlug,
+    maxDailyArticles: workspaceMaxDailyArticles,
+  } = useFeedScope();
   const { data: userFeedsResults, isPreviousData } = useUserFeeds(feedLimitCountInput(workspaceId));
   const scope = workspaceSlug ? { workspaceSlug } : undefined;
   const scopeCrumbLabel = useScopeCrumbLabel();
 
   const feedCount = isPreviousData ? undefined : userFeedsResults?.total;
+  const maxDailyArticles = workspaceId
+    ? workspaceMaxDailyArticles
+    : discordUserMe?.maxDailyArticles;
   const { maxFeeds: feedLimit, isAtLimit } = useFeedCapacity({
     feedCount,
     personalMaxFeeds: discordUserMe?.maxUserFeeds,
@@ -587,7 +595,7 @@ const AddFormView = ({ onSubmitted }: { onSubmitted: (urls: string[]) => void })
                   </Heading>
                   {feedCount !== undefined && feedLimit !== undefined ? (
                     <Text color={isAtLimit ? "text.error" : undefined}>
-                      {feedCount}/{feedLimit}
+                      {formatFeedLimit(feedCount, feedLimit)}
                     </Text>
                   ) : (
                     <Spinner />
@@ -597,11 +605,7 @@ const AddFormView = ({ onSubmitted }: { onSubmitted: (urls: string[]) => void })
                   <Heading as="h3" size="sm" fontWeight="semibold">
                     Daily Article Limit Per Feed
                   </Heading>
-                  {/* The API gives the number for workspaces only; a personal feed's own page
-                      shows it once the feed exists. */}
-                  {!workspaceId && <Text>Shown on each feed&apos;s page</Text>}
-                  {workspaceId && maxDailyArticles === undefined && <Spinner />}
-                  {workspaceId && maxDailyArticles !== undefined && <Text>{maxDailyArticles}</Text>}
+                  {maxDailyArticles === undefined ? <Spinner /> : <Text>{maxDailyArticles}</Text>}
                 </Stack>
               </HStack>
             </Stack>

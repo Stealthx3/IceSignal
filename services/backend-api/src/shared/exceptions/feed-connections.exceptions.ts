@@ -29,12 +29,6 @@ export class InvalidFilterExpressionException extends StandardException {
   }
 }
 
-export class InsufficientSupporterLevelException extends StandardException {
-  constructor(message?: string) {
-    super(message ?? "Insufficient supporter level for this feature");
-  }
-}
-
 export class DiscordWebhookNonexistentException extends StandardException {
   constructor(message?: string) {
     super(message ?? "Discord webhook does not exist");

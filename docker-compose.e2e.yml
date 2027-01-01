@@ -377,8 +377,8 @@ services:
       # One more than the workspace limit below, so a spec can tell which of the
       # two a page shows.
       - BACKEND_API_DEFAULT_MAX_USER_FEEDS=6
-      # Small workspace feed limit so the over-limit enforcement spec can exercise
-      # disable/re-enable with a handful of seeded feeds. Other specs create at
+      # Small workspace feed limit so the feed limit spec can reach it with a
+      # handful of seeded feeds. Other specs create at
       # most a couple of feeds per workspace.
       - BACKEND_API_DEFAULT_MAX_WORKSPACE_FEEDS=5
       # 1-minute default refresh rate so the schedule emitter ticks feeds fast

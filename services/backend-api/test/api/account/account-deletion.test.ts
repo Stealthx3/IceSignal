@@ -59,17 +59,14 @@ describe("Account deletion API", () => {
 
     ctx.container.emailVerificationService = emailVerificationService;
     ctx.container.accountService = new AccountService({
-      config: ctx.container.config,
       userRepository: ctx.container.userRepository,
       emailVerificationService,
       usersService: ctx.container.usersService,
       userFeedsService: ctx.container.userFeedsService,
       workspacesService: ctx.container.workspacesService,
-      supportersService: ctx.container.supportersService,
       userFeedLimitOverrideRepository:
         ctx.container.userFeedLimitOverrideRepository,
-      supporterRepository: ctx.container.supporterRepository,
-      patronRepository: ctx.container.patronRepository,
+      billingRecordsRepository: ctx.container.billingRecordsRepository,
     });
   });
 
@@ -438,14 +435,16 @@ describe("Account deletion API", () => {
     });
 
     // Billing records keyed by discord id and email, plus a feed-limit override.
-    await ctx.container.supporterRepository.upsertPaddleCustomer(
-      user.discordUserId,
-      {
+    // The subscription still counts as active: nothing here can cancel it, so
+    // it must not stand in the way.
+    await ctx.connection.collection("supporters").insertOne({
+      _id: user.discordUserId as never,
+      paddleCustomer: {
         customerId: "cus_1",
         email: user.verifiedEmail,
-        subscription: null,
-      } as never,
-    );
+        subscription: { id: "sub_1", status: "ACTIVE" },
+      },
+    });
     await ctx.connection.collection("patrons").insertOne({
       _id: `patron-${user.discordUserId}` as never,
       status: "active_patron",
@@ -454,6 +453,18 @@ describe("Account deletion API", () => {
       name: "Patron",
       discord: user.discordUserId,
       email: user.verifiedEmail,
+    });
+    await ctx.connection.collection("customers").insertOne({
+      connections: {
+        discord: { id: user.discordUserId, benefits: { maxUserFeeds: 10 } },
+        stripe: { id: "stripe-1" },
+      },
+    });
+    // Somebody else's record has to survive.
+    const otherDiscordUserId = randomUUID();
+    await ctx.connection.collection("supporters").insertOne({
+      _id: otherDiscordUserId as never,
+      paddleCustomer: { customerId: "cus_2" },
     });
     await ctx.container.userFeedLimitOverrideRepository.upsertIncrement(
       user.discordUserId,
@@ -519,20 +530,34 @@ describe("Account deletion API", () => {
       .findOne({ invitedByUserId: new Types.ObjectId(user.internalId) });
     assert.strictEqual(inviteByUser, null, "Invite sent by user gone");
 
-    // Billing rows survive, but the email is stripped.
-    const supporter = await ctx.connection
-      .collection("supporters")
-      .findOne({ _id: user.discordUserId as never });
-    assert.ok(supporter, "Supporter row must be retained");
-    assert.ok(
-      !supporter!.paddleCustomer?.email,
-      "Supporter paddle email must be stripped",
+    // Nothing of the old paid plans stays under the Discord ID.
+    assert.strictEqual(
+      await ctx.connection
+        .collection("supporters")
+        .findOne({ _id: user.discordUserId as never }),
+      null,
+      "Supporter record should be deleted",
     );
-    const patron = await ctx.connection
-      .collection("patrons")
-      .findOne({ discord: user.discordUserId });
-    assert.ok(patron, "Patron row must be retained");
-    assert.ok(!patron!.email, "Patron email must be stripped");
+    assert.strictEqual(
+      await ctx.connection
+        .collection("patrons")
+        .findOne({ discord: user.discordUserId }),
+      null,
+      "Patron record should be deleted",
+    );
+    assert.strictEqual(
+      await ctx.connection
+        .collection("customers")
+        .findOne({ "connections.discord.id": user.discordUserId }),
+      null,
+      "Customer record should be deleted",
+    );
+    assert.ok(
+      await ctx.connection
+        .collection("supporters")
+        .findOne({ _id: otherDiscordUserId as never }),
+      "Another person's supporter record must survive",
+    );
 
     // Override gone.
     const override = await ctx.connection

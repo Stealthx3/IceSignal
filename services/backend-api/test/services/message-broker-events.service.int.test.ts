@@ -49,18 +49,6 @@ describe("MessageBrokerEventsService - scheduled fan-out (integration)", () => {
       config: {} as Config,
       connection: ctx.connection,
       userFeedRepository,
-      supportersService: {
-        resolveFeedBenefits: async () => ({
-          maxFeeds: 0,
-          maxDailyArticles: 100,
-          refreshRateSeconds: 600,
-          allowWebhooks: false,
-          allowCustomPlaceholders: false,
-          allowExternalProperties: false,
-          articleRateLimits: [],
-          dormant: false,
-        }),
-      },
       notificationsService: {
         sendDisabledFeedsAlert: async () => {},
         sendDisabledFeedConnectionAlert: async () => {},

@@ -129,8 +129,6 @@ services:
         condition: service_healthy
       mongo:
         condition: service_started
-    environment:
-      - BOT_PRESENCE_RABBITMQ_URL=${BOT_PRESENCE_RABBITMQ_URL:-amqp://rabbitmq-broker:5672}
     networks:
       - monitorss-default
 

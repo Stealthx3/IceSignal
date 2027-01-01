@@ -33,10 +33,6 @@ export type DeduplicateFeedUrlsBody = Static<
 
 export const ValidateUrlBodySchema = Type.Object({
   url: Type.String({ minLength: 1 }),
-  // Set when validating a replacement URL for an existing feed. The validation
-  // endpoint uses the feed's current premium slot instead of treating the URL
-  // as a new premium feed.
-  feedId: Type.Optional(Type.String({ minLength: 1 })),
   // Validate in workspace scope: reddit-connection checks resolve against the
   // workspace's connection instead of the caller's personal one.
   workspaceId: Type.Optional(Type.String({ minLength: 1 })),

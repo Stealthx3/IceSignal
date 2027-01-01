@@ -20,6 +20,10 @@ import {
   parseWithMessages,
 } from '../feed-fetcher/schemas';
 import { createFetchFeedFlow } from '../feed-fetcher/fetch-feed';
+import {
+  createScheduledFetchPolicies,
+  type BackoffConfig,
+} from '../feed-fetcher/scheduled-fetch';
 import type { PagePlaces, Places } from '../feed-fetcher/places';
 import { RequestStatus } from '../feed-fetcher/types';
 import type { PartitionedRequestsStore } from '../stores/postgres/partitioned-requests-store';
@@ -107,6 +111,8 @@ export interface HttpAppDeps {
   feedFetcher: FeedFetcherService;
   partitionedRequestsStore: PartitionedRequestsStore;
   hostRateLimiter: HostRateLimiterService;
+  /** The same as for the scheduled fetches. Without it, previews ignore it. */
+  backoffConfig?: BackoffConfig;
   feedPlaces?: Places;
   pagePlaces?: PagePlaces;
   discoveryHints?: unknown[];
@@ -150,6 +156,12 @@ export function createApp(deps: HttpAppDeps): FastifyInstance {
     cacheNamespaceSecret: deps.apiKey,
     feedPlaces: deps.feedPlaces,
     pagePlaces: deps.pagePlaces,
+    getBackoffDecision: deps.backoffConfig
+      ? createScheduledFetchPolicies({
+          backoffConfig: deps.backoffConfig,
+          partitionedRequestsStore: deps.partitionedRequestsStore,
+        }).getBackoffDecision
+      : undefined,
   });
 
   const requireApiKey = async (

@@ -19,6 +19,7 @@ import {
 import { storeAnswer } from './store-answer';
 import { withTimeout } from '../shared/utils/with-timeout';
 import type { HostRateLimiterService } from '../host-rate-limiter/host-rate-limiter';
+import type { ScheduledFetchPolicies } from './scheduled-fetch';
 import type { PartitionedRequestsStore } from '../stores/postgres/partitioned-requests-store';
 
 const HTTP_STATUS_NOT_MODIFIED = 304;
@@ -28,6 +29,11 @@ const HTTP_STATUS_NOT_MODIFIED = 304;
 const DEFAULT_MAX_LOOKUP_WAIT_MS = 40_000;
 
 const DEFAULT_STALENESS_THRESHOLD_SECONDS = 1800;
+
+// The scheduled fetch of a feed can come up to one and a half rounds after the
+// last request. A preview leaves it that time: a failure that the preview finds
+// first isn't reported, so the feed wouldn't be marked as failing.
+const PREVIEW_OVERDUE_ROUNDS = 2;
 
 const isStaleSince = (createdAt: Date, thresholdSeconds: number) =>
   dayjs().diff(createdAt, 'second') > thresholdSeconds;
@@ -173,11 +179,14 @@ export function createFetchFeedFlow({
   feedPlaces = createFeedPlaces(),
   pagePlaces = createPagePlaces(),
   maxLookupWaitMs = DEFAULT_MAX_LOOKUP_WAIT_MS,
+  getBackoffDecision,
 }: {
   /** Shared with the scheduled fetches of the same process. */
   feedPlaces?: Places;
   pagePlaces?: PagePlaces;
   maxLookupWaitMs?: number;
+  /** The retry backoff of the scheduled fetches, which previews follow too. */
+  getBackoffDecision?: ScheduledFetchPolicies['getBackoffDecision'];
   hostRateLimiter: Pick<HostRateLimiterService, 'incrementUrlCount'>;
   cacheNamespaceSecret: string;
   feedFetcher: Pick<
@@ -424,6 +433,27 @@ export function createFetchFeedFlow({
     );
   }
 
+  // A preview opens with a feed's logs. It must not request a source that the
+  // backoff (ADR-011) is leaving alone: that would also move the next automatic
+  // attempt further away, each time someone looks.
+  async function isLeftAlone(
+    data: FetchFeedDeliveryPreviewInput,
+    latestStatus: RequestStatus,
+    rateSeconds: number,
+  ): Promise<boolean> {
+    if (!getBackoffDecision || latestStatus === RequestStatus.OK) {
+      return false;
+    }
+
+    const { skip } = await getBackoffDecision({
+      lookupKey: data.lookupKey,
+      url: data.url,
+      rateSeconds,
+    });
+
+    return skip;
+  }
+
   async function fetchFeedDeliveryPreview(
     data: FetchFeedDeliveryPreviewInput,
   ): Promise<FetchFeedDetails> {
@@ -444,10 +474,20 @@ export function createFetchFeedFlow({
     const threshold =
       data.stalenessThresholdSeconds ?? DEFAULT_STALENESS_THRESHOLD_SECONDS;
     const isStale =
-      !latestRequest || isStaleSince(latestRequest.createdAt, threshold);
+      !latestRequest ||
+      isStaleSince(
+        latestRequest.createdAt,
+        threshold * PREVIEW_OVERDUE_ROUNDS,
+      );
 
     // 3. If stale, fetch new
-    if (isStale) {
+    if (
+      isStale &&
+      !(
+        latestRequest &&
+        (await isLeftAlone(data, latestRequest.status, threshold))
+      )
+    ) {
       await fetchBudgeted(
         data.url,
         data.requestBudget,

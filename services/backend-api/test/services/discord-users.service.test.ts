@@ -161,10 +161,6 @@ describe("DiscordUsersService", { concurrency: true }, () => {
         discordApiService: {
           executeBearerRequest: () => Promise.resolve(guilds),
         },
-        supportersService: {
-          getBenefitsOfServers: () =>
-            Promise.resolve([{ maxFeeds: 10, webhooks: true }]),
-        },
       });
 
       const result = await ctx.service.getGuilds(accessToken);
@@ -176,7 +172,7 @@ describe("DiscordUsersService", { concurrency: true }, () => {
       );
     });
 
-    it("returns the benefits correctly", async () => {
+    it("returns the instance's feed limit for every server", async () => {
       const accessToken = "abc";
       const guilds = [
         {
@@ -194,29 +190,23 @@ describe("DiscordUsersService", { concurrency: true }, () => {
           permissions: "123",
         },
       ];
-      const benefitsResponse = [
-        { maxFeeds: 10, webhooks: true },
-        { maxFeeds: 20, webhooks: false },
-      ];
       const ctx = harness.createContext({
         discordApiService: {
           executeBearerRequest: () => Promise.resolve(guilds),
         },
-        supportersService: {
-          getBenefitsOfServers: () => Promise.resolve(benefitsResponse),
-        },
+        config: { BACKEND_API_DEFAULT_MAX_FEEDS: 20 },
       });
 
       const result = await ctx.service.getGuilds(accessToken);
 
       assert.strictEqual(result.length, 2);
       assert.deepStrictEqual(result[0]?.benefits, {
-        maxFeeds: 10,
+        maxFeeds: 20,
         webhooks: true,
       });
       assert.deepStrictEqual(result[1]?.benefits, {
         maxFeeds: 20,
-        webhooks: false,
+        webhooks: true,
       });
     });
 
@@ -234,10 +224,6 @@ describe("DiscordUsersService", { concurrency: true }, () => {
       const ctx = harness.createContext({
         discordApiService: {
           executeBearerRequest: () => Promise.resolve(guilds),
-        },
-        supportersService: {
-          getBenefitsOfServers: () =>
-            Promise.resolve([{ maxFeeds: 10, webhooks: true }]),
         },
       });
 
@@ -260,10 +246,6 @@ describe("DiscordUsersService", { concurrency: true }, () => {
       const ctx = harness.createContext({
         discordApiService: {
           executeBearerRequest: () => Promise.resolve(guilds),
-        },
-        supportersService: {
-          getBenefitsOfServers: () =>
-            Promise.resolve([{ maxFeeds: 10, webhooks: true }]),
         },
       });
 
@@ -299,7 +281,7 @@ describe("DiscordUsersService", { concurrency: true }, () => {
       );
     });
 
-    it("returns the user with the limits of their benefits", async () => {
+    it("returns the user with their limits", async () => {
       const accessToken = "abc";
       const user = {
         id: "user_id",
@@ -307,23 +289,12 @@ describe("DiscordUsersService", { concurrency: true }, () => {
         discriminator: "0",
         avatar: "icon_hash",
       };
-      const supporterBenefits = {
-        isSupporter: true,
-        guilds: ["1"],
-        maxFeeds: 10,
-        maxGuilds: 10,
-        maxUserFeeds: 15,
-        maxUserFeedsComposition: { base: 15, legacy: 0 },
-        expireAt: new Date("2025-01-01"),
-        allowCustomPlaceholders: true,
-      };
       const ctx = harness.createContext({
         discordApiService: {
           executeBearerRequest: () => Promise.resolve(user),
         },
-        supportersService: {
-          getBenefitsOfDiscordUser: () => Promise.resolve(supporterBenefits),
-        },
+        config: { BACKEND_API_DEFAULT_MAX_FEEDS: 10 },
+        limits: { maxUserFeeds: 15, maxDailyArticles: 200 },
       });
 
       const result = await ctx.service.getUser(accessToken);
@@ -335,38 +306,9 @@ describe("DiscordUsersService", { concurrency: true }, () => {
         result.avatarUrl,
         `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png`,
       );
-      assert.strictEqual(result.maxFeeds, supporterBenefits.maxFeeds);
-      assert.strictEqual(result.maxUserFeeds, supporterBenefits.maxUserFeeds);
-      assert.ok(!("supporter" in result));
-    });
-  });
-
-  describe("updateSupporter", { concurrency: true }, () => {
-    it("calls supportersService to set the guilds if guild ids is inputted", async () => {
-      const guildIds = ["1", "2"];
-      const userId = "user-id";
-      const ctx = harness.createContext();
-
-      await ctx.service.updateSupporter(userId, { guildIds });
-
-      assert.strictEqual(ctx.supportersService.setGuilds.mock.calls.length, 1);
-      assert.strictEqual(
-        ctx.supportersService.setGuilds.mock.calls[0]?.arguments[0],
-        userId,
-      );
-      assert.deepStrictEqual(
-        ctx.supportersService.setGuilds.mock.calls[0]?.arguments[1],
-        guildIds,
-      );
-    });
-
-    it("does not call setGuilds if guildIds is not provided", async () => {
-      const userId = "user-id";
-      const ctx = harness.createContext();
-
-      await ctx.service.updateSupporter(userId, {});
-
-      assert.strictEqual(ctx.supportersService.setGuilds.mock.calls.length, 0);
+      assert.strictEqual(result.maxFeeds, 10);
+      assert.strictEqual(result.maxUserFeeds, 15);
+      assert.strictEqual(result.maxDailyArticles, 200);
     });
   });
 });

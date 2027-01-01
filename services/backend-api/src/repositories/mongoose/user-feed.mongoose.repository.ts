@@ -16,14 +16,6 @@ import type {
   RemoveConnectionsFromInvitesInput,
   UserFeedListingInput,
   UserFeedListItem,
-  UserFeedLimitEnforcementResult,
-  UserFeedLimitEnforcementQuery,
-  WorkspaceFeedLimitEnforcementResult,
-  WorkspaceFeedLimitEnforcementQuery,
-  WebhookEnforcementTarget,
-  WorkspaceWebhookEnforcementTarget,
-  RefreshRateEnforcementTarget,
-  WorkspaceRefreshRateEnforcementTarget,
   CloneConnectionToFeedsInput,
   CloneConnectionToFeedsResult,
   CreateUserFeedInput,
@@ -41,9 +33,6 @@ import type {
   FeedForSlotOffsetRecalculation,
   RefreshRateSyncInput,
   BulkRetryableFeed,
-  MaxDailyArticlesSyncInput,
-  WorkspaceRefreshRateSyncInput,
-  WorkspaceMaxDailyArticlesSyncInput,
   UserFeedForDelivery,
   FeedLimitScope,
   MovePersonalFeedsToWorkspaceInput,
@@ -61,11 +50,7 @@ import {
 import type { SlotWindow } from "../../shared/types/slot-window.types";
 import { getCommonFeedAggregateStages } from "../../shared/utils/get-common-feed-aggregate-stages";
 import { calculateSlotOffsetMs, fnv1aHash } from "../../shared/utils/fnv1a-hash";
-import {
-  DISABLED_CODES_FOR_EXCEEDED_FEED_LIMITS,
-  FREE_PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS,
-} from "../../shared/utils/billing";
-import { resolvePremiumFeedIntervalSeconds } from "../../shared/utils/premium-feed-rates";
+import { DISABLED_CODES_FOR_EXCEEDED_FEED_LIMITS } from "../../shared/utils/feed-limit-codes";
 import { UserFeedComputedStatus } from "../interfaces/user-feed.types";
 import type {
   IDiscordChannelConnection,
@@ -94,6 +79,8 @@ import { BaseMongooseRepository } from "./base.mongoose.repository";
 // wait for each other.
 const PERSONAL_FEED_LIMIT_LOCKS_COLLECTION = "personalfeedlimitlocks";
 const PERSONAL_FEED_LIMIT_LOCK_COUNT = 1024;
+
+const SECONDS_PER_DAY = 24 * 60 * 60;
 
 function getPersonalFeedLimitLockId(discordUserId: string): number {
   return fnv1aHash(discordUserId) % PERSONAL_FEED_LIMIT_LOCK_COUNT;
@@ -1291,23 +1278,6 @@ export class UserFeedMongooseRepository
     return results[0]?.count || 0;
   }
 
-  async getPremiumFeedCount(
-    input: Pick<UserFeedListingInput, "discordUserId" | "workspaceId">,
-  ): Promise<number> {
-    const scopeMatch = input.workspaceId
-      ? { workspaceId: this.stringToObjectId(input.workspaceId) }
-      : {
-          $and: [
-            this.getOwnershipFilter(input.discordUserId),
-            { workspaceId: null },
-          ],
-        };
-
-    return this.model.countDocuments({
-      $and: [scopeMatch, { isMeteredPlatformFeed: true }],
-    });
-  }
-
   async findFeedIdsByFilters(input: UserFeedListingInput): Promise<string[]> {
     const pipeline = this.buildListingPipeline(input);
     pipeline.push({ $project: { _id: 1 } });
@@ -1470,30 +1440,6 @@ export class UserFeedMongooseRepository
         "user.discordUserId": discordUserId,
         url: { $in: urls },
       })
-      .select("url")
-      .lean();
-
-    return docs.map((doc) => ({ url: doc.url }));
-  }
-
-  async findPersonalFeedUrlsByOwner(
-    discordUserId: string,
-  ): Promise<Array<{ url: string }>> {
-    const docs = await this.model
-      .find({
-        $and: [this.getOwnershipFilter(discordUserId), { workspaceId: null }],
-      })
-      .select("url")
-      .lean();
-
-    return docs.map((doc) => ({ url: doc.url }));
-  }
-
-  async findWorkspaceFeedUrls(
-    workspaceId: string,
-  ): Promise<Array<{ url: string }>> {
-    const docs = await this.model
-      .find({ workspaceId: this.stringToObjectId(workspaceId) })
       .select("url")
       .lean();
 
@@ -1953,421 +1899,6 @@ export class UserFeedMongooseRepository
         },
       };
     });
-  }
-
-  async *getFeedsGroupedByUserForLimitEnforcement(
-    query: UserFeedLimitEnforcementQuery,
-  ): AsyncIterable<UserFeedLimitEnforcementResult> {
-    // Workspace feeds (workspaceId set) are excluded: the personal feed-limit
-    // enforcement is keyed on the creator's discordUserId and must not disable
-    // a workspace feed under the creator's personal limit.
-    const matchFilter =
-      query.type === "include"
-        ? {
-            "user.discordUserId": { $in: query.discordUserIds },
-            workspaceId: null,
-          }
-        : query.discordUserIds.length > 0
-          ? {
-              "user.discordUserId": { $nin: query.discordUserIds },
-              workspaceId: null,
-            }
-          : { workspaceId: null };
-
-    if (query.type === "include" && query.discordUserIds.length === 0) {
-      return;
-    }
-
-    const cursor = this.model
-      .aggregate([
-        {
-          $match: matchFilter,
-        },
-        {
-          $sort: { createdAt: 1 },
-        },
-        {
-          $group: {
-            _id: "$user.discordUserId",
-            disabledFeedIds: {
-              $push: {
-                $cond: [
-                  {
-                    $eq: [
-                      "$disabledCode",
-                      UserFeedDisabledCode.ExceededFeedLimit,
-                    ],
-                  },
-                  "$_id",
-                  "$$REMOVE",
-                ],
-              },
-            },
-            enabledFeedIds: {
-              $push: {
-                $cond: [
-                  {
-                    $not: [
-                      {
-                        $in: [
-                          "$disabledCode",
-                          [
-                            UserFeedDisabledCode.ExceededFeedLimit,
-                            UserFeedDisabledCode.Manual,
-                          ],
-                        ],
-                      },
-                    ],
-                  },
-                  "$_id",
-                  "$$REMOVE",
-                ],
-              },
-            },
-          },
-        },
-      ])
-      .cursor();
-
-    for await (const doc of cursor) {
-      const result = doc as {
-        _id: string;
-        disabledFeedIds: Types.ObjectId[];
-        enabledFeedIds: Types.ObjectId[];
-      };
-
-      yield {
-        discordUserId: result._id,
-        disabledFeedIds: result.disabledFeedIds.map((id) => id.toString()),
-        enabledFeedIds: result.enabledFeedIds.map((id) => id.toString()),
-      };
-    }
-  }
-
-  // Workspace analog of getFeedsGroupedByUserForLimitEnforcement: groups by
-  // workspaceId so a workspace's feed count is enforced against the workspace's
-  // own limit, never the creator's personal one.
-  async *getFeedsGroupedByWorkspaceForLimitEnforcement(
-    query: WorkspaceFeedLimitEnforcementQuery,
-  ): AsyncIterable<WorkspaceFeedLimitEnforcementResult> {
-    if (query.type === "include" && query.workspaceIds.length === 0) {
-      return;
-    }
-
-    const matchFilter =
-      query.type === "include"
-        ? {
-            workspaceId: {
-              $in: query.workspaceIds.map((id) => this.stringToObjectId(id)),
-            },
-          }
-        : { workspaceId: { $ne: null } };
-
-    const cursor = this.model
-      .aggregate([
-        {
-          $match: matchFilter,
-        },
-        {
-          $sort: { createdAt: 1 },
-        },
-        {
-          $group: {
-            _id: "$workspaceId",
-            disabledFeedIds: {
-              $push: {
-                $cond: [
-                  {
-                    $eq: [
-                      "$disabledCode",
-                      UserFeedDisabledCode.ExceededFeedLimit,
-                    ],
-                  },
-                  "$_id",
-                  "$$REMOVE",
-                ],
-              },
-            },
-            enabledFeedIds: {
-              $push: {
-                $cond: [
-                  {
-                    $not: [
-                      {
-                        $in: [
-                          "$disabledCode",
-                          [
-                            UserFeedDisabledCode.ExceededFeedLimit,
-                            UserFeedDisabledCode.Manual,
-                          ],
-                        ],
-                      },
-                    ],
-                  },
-                  "$_id",
-                  "$$REMOVE",
-                ],
-              },
-            },
-          },
-        },
-      ])
-      .cursor();
-
-    for await (const doc of cursor) {
-      const result = doc as {
-        _id: Types.ObjectId;
-        disabledFeedIds: Types.ObjectId[];
-        enabledFeedIds: Types.ObjectId[];
-      };
-
-      yield {
-        workspaceId: result._id.toString(),
-        disabledFeedIds: result.disabledFeedIds.map((id) => id.toString()),
-        enabledFeedIds: result.enabledFeedIds.map((id) => id.toString()),
-      };
-    }
-  }
-
-  async getDistinctWorkspaceIdsWithFeeds(): Promise<string[]> {
-    const workspaceIds = await this.model.distinct("workspaceId", {
-      workspaceId: { $ne: null },
-    });
-
-    return workspaceIds.map((id) => (id as Types.ObjectId).toString());
-  }
-
-  async disableFeedsByIds(
-    feedIds: string[],
-    disabledCode: UserFeedDisabledCode,
-  ): Promise<void> {
-    if (feedIds.length === 0) {
-      return;
-    }
-
-    const objectIds = feedIds.map((id) => this.stringToObjectId(id));
-    await this.model.updateMany(
-      { _id: { $in: objectIds } },
-      { $set: { disabledCode } },
-    );
-  }
-
-  async enableFeedsByIds(feedIds: string[]): Promise<void> {
-    if (feedIds.length === 0) {
-      return;
-    }
-
-    const objectIds = feedIds.map((id) => this.stringToObjectId(id));
-    await this.model.updateMany(
-      { _id: { $in: objectIds } },
-      { $unset: { disabledCode: "" } },
-    );
-  }
-
-  async enforceWebhookConnections(
-    target: WebhookEnforcementTarget,
-  ): Promise<void> {
-    if (target.type === "all-users" || !target.allowWebhooks) {
-      const userFilter =
-        target.type === "all-users"
-          ? { $nin: target.supporterDiscordUserIds }
-          : target.discordUserId;
-
-      await this.model.updateMany(
-        {
-          "user.discordUserId": userFilter,
-          // Workspace feeds derive webhook entitlement from workspace benefits, not the
-          // creator's personal subscription.
-          workspaceId: null,
-          "connections.discordChannels": {
-            $elemMatch: {
-              "details.webhook.id": { $exists: true },
-              disabledCode: {
-                $nin: [
-                  FeedConnectionDisabledCode.NotPaidSubscriber,
-                  FeedConnectionDisabledCode.Manual,
-                ],
-              },
-            },
-          },
-        },
-        {
-          $set: {
-            "connections.discordChannels.$[].disabledCode":
-              FeedConnectionDisabledCode.NotPaidSubscriber,
-          },
-        },
-      );
-    }
-
-    if (target.type === "all-users" || target.allowWebhooks) {
-      const userFilter =
-        target.type === "all-users"
-          ? { $in: target.supporterDiscordUserIds }
-          : target.discordUserId;
-
-      await this.model.updateMany(
-        {
-          "user.discordUserId": userFilter,
-          workspaceId: null,
-          "connections.discordChannels": {
-            $elemMatch: {
-              "details.webhook.id": { $exists: true },
-              disabledCode: {
-                $eq: FeedConnectionDisabledCode.NotPaidSubscriber,
-              },
-            },
-          },
-        },
-        {
-          $unset: { "connections.discordChannels.$[].disabledCode": "" },
-        },
-      );
-    }
-  }
-
-  // Workspace analog of enforceWebhookConnections: webhook entitlement comes
-  // from workspace benefits, not the creator's personal subscription.
-  async enforceWorkspaceWebhookConnections(
-    target: WorkspaceWebhookEnforcementTarget,
-  ): Promise<void> {
-    if (target.type === "all-workspaces" || !target.allowWebhooks) {
-      const workspaceFilter =
-        target.type === "all-workspaces"
-          ? {
-              $ne: null,
-              $nin: target.webhookAllowedWorkspaceIds.map((id) =>
-                this.stringToObjectId(id),
-              ),
-            }
-          : this.stringToObjectId(target.workspaceId);
-
-      await this.model.updateMany(
-        {
-          workspaceId: workspaceFilter,
-          "connections.discordChannels": {
-            $elemMatch: {
-              "details.webhook.id": { $exists: true },
-              disabledCode: {
-                $nin: [
-                  FeedConnectionDisabledCode.NotPaidSubscriber,
-                  FeedConnectionDisabledCode.Manual,
-                ],
-              },
-            },
-          },
-        },
-        {
-          $set: {
-            "connections.discordChannels.$[].disabledCode":
-              FeedConnectionDisabledCode.NotPaidSubscriber,
-          },
-        },
-      );
-    }
-
-    if (
-      (target.type === "all-workspaces" &&
-        target.webhookAllowedWorkspaceIds.length > 0) ||
-      (target.type === "single-workspace" && target.allowWebhooks)
-    ) {
-      const workspaceFilter =
-        target.type === "all-workspaces"
-          ? {
-              $in: target.webhookAllowedWorkspaceIds.map((id) =>
-                this.stringToObjectId(id),
-              ),
-            }
-          : this.stringToObjectId(target.workspaceId);
-
-      await this.model.updateMany(
-        {
-          workspaceId: workspaceFilter,
-          "connections.discordChannels": {
-            $elemMatch: {
-              "details.webhook.id": { $exists: true },
-              disabledCode: {
-                $eq: FeedConnectionDisabledCode.NotPaidSubscriber,
-              },
-            },
-          },
-        },
-        {
-          $unset: { "connections.discordChannels.$[].disabledCode": "" },
-        },
-      );
-    }
-  }
-
-  async enforceRefreshRates(
-    target: RefreshRateEnforcementTarget,
-    supporterRefreshRateSeconds: number,
-  ): Promise<void> {
-    if (target.type === "all-users") {
-      const supporterDiscordUserIds = target.supporterLimits
-        .filter(
-          ({ refreshRateSeconds }) =>
-            refreshRateSeconds === supporterRefreshRateSeconds,
-        )
-        .map(({ discordUserId }) => discordUserId);
-
-      await this.model.updateMany(
-        {
-          userRefreshRateSeconds: supporterRefreshRateSeconds,
-          "user.discordUserId": { $nin: supporterDiscordUserIds },
-          // Workspace feeds keep their workspace-derived rate.
-          workspaceId: null,
-        },
-        { $unset: { userRefreshRateSeconds: "" } },
-      );
-    } else {
-      if (target.refreshRateSeconds === supporterRefreshRateSeconds) {
-        return;
-      }
-
-      await this.model.updateMany(
-        {
-          userRefreshRateSeconds: supporterRefreshRateSeconds,
-          "user.discordUserId": target.discordUserId,
-          workspaceId: null,
-        },
-        { $unset: { userRefreshRateSeconds: "" } },
-      );
-    }
-  }
-
-  // Workspace analog of enforceRefreshRates: removes the fast-rate override on
-  // workspace feeds whose workspace benefits no longer grant it.
-  async enforceWorkspaceRefreshRates(
-    target: WorkspaceRefreshRateEnforcementTarget,
-    supporterRefreshRateSeconds: number,
-  ): Promise<void> {
-    if (target.type === "all-workspaces") {
-      await this.model.updateMany(
-        {
-          userRefreshRateSeconds: supporterRefreshRateSeconds,
-          workspaceId: {
-            $ne: null,
-            $nin: target.fastRateWorkspaceIds.map((id) =>
-              this.stringToObjectId(id),
-            ),
-          },
-        },
-        { $unset: { userRefreshRateSeconds: "" } },
-      );
-    } else {
-      if (target.refreshRateSeconds === supporterRefreshRateSeconds) {
-        return;
-      }
-
-      await this.model.updateMany(
-        {
-          userRefreshRateSeconds: supporterRefreshRateSeconds,
-          workspaceId: this.stringToObjectId(target.workspaceId),
-        },
-        { $unset: { userRefreshRateSeconds: "" } },
-      );
-    }
   }
 
   async deleteAll(): Promise<void> {
@@ -3071,325 +2602,81 @@ export class UserFeedMongooseRepository
     };
   }
 
-  async syncRefreshRates(input: RefreshRateSyncInput): Promise<void> {
-    const {
-      supporterLimits,
-      defaultRefreshRateSeconds,
+  // Gives every feed, personal or a workspace's, the instance's refresh rate.
+  // Metered platform feeds never sync below the provider floor. A rate someone
+  // chose for a feed stays, raised to that floor where it has to be.
+  async syncRefreshRates({
+    refreshRateSeconds,
+    premiumFloorSeconds,
+  }: RefreshRateSyncInput): Promise<void> {
+    const premiumRateSeconds = Math.max(
+      refreshRateSeconds,
       premiumFloorSeconds,
-      defaultPremiumFloorSeconds = 0,
-      supporterPremiumFloorSeconds = 0,
-    } = input;
-
-    const allSupporterUserIds = supporterLimits.flatMap(
-      (s) => s.discordUserIds,
     );
 
-    // Metered platform feeds never sync below the provider floor; all other
-    // feeds follow their tier rate.
-    const rateOpsForGroup = (
-      filter: Record<string, unknown>,
-      refreshRateSeconds: number,
-      additionalPremiumFloorSeconds = 0,
-    ): Array<Parameters<typeof this.model.bulkWrite>[0][number]> => {
-      const premiumRateSeconds = Math.max(
-        refreshRateSeconds,
-        premiumFloorSeconds,
-        additionalPremiumFloorSeconds,
-      );
-
-      return [
-        {
-          updateMany: {
-            filter: {
-              ...filter,
-              isMeteredPlatformFeed: true,
-              refreshRateSeconds: { $ne: premiumRateSeconds },
-            },
-            update: { $set: { refreshRateSeconds: premiumRateSeconds } },
-          },
-        },
-        ...(premiumFloorSeconds > 0
-          ? [
-              {
-                updateMany: {
-                  filter: {
-                    ...filter,
-                    isMeteredPlatformFeed: true,
-                    userRefreshRateSeconds: {
-                      $lt: premiumFloorSeconds,
-                    },
-                  },
-                  update: {
-                    $set: { userRefreshRateSeconds: premiumFloorSeconds },
-                  },
-                },
-              },
-            ]
-          : []),
-        ...(additionalPremiumFloorSeconds > 0
-          ? [
-              {
-                updateMany: {
-                  filter: {
-                    ...filter,
-                    isMeteredPlatformFeed: true,
-                    userRefreshRateSeconds: {
-                      $lt: additionalPremiumFloorSeconds,
-                    },
-                  },
-                  update: { $unset: { userRefreshRateSeconds: "" } },
-                },
-              },
-            ]
-          : []),
-        {
-          updateMany: {
-            filter: {
-              ...filter,
-              isMeteredPlatformFeed: { $ne: true },
-              refreshRateSeconds: { $ne: refreshRateSeconds },
-            },
-            update: { $set: { refreshRateSeconds } },
-          },
-        },
-      ];
-    };
-
-    const bulkOps: Parameters<typeof this.model.bulkWrite>[0] = [
-      // workspaceId: null excludes workspace feeds — their refresh rate comes
-      // from workspace benefits at creation, not the creator's personal
-      // benefits.
-      ...supporterLimits.flatMap(({ discordUserIds, refreshRateSeconds }) =>
-        rateOpsForGroup(
-          { "user.discordUserId": { $in: discordUserIds }, workspaceId: null },
-          refreshRateSeconds,
-          supporterPremiumFloorSeconds,
-        ),
-      ),
-      ...rateOpsForGroup(
-        {
-          "user.discordUserId": { $nin: allSupporterUserIds },
-          workspaceId: null,
-        },
-        defaultRefreshRateSeconds,
-        defaultPremiumFloorSeconds,
-      ),
-    ];
-
-    if (bulkOps.length > 0) {
-      await this.model.bulkWrite(bulkOps);
-    }
-  }
-
-  async syncMaxDailyArticles(input: MaxDailyArticlesSyncInput): Promise<void> {
-    const { supporterLimits, defaultMaxDailyArticles } = input;
-
-    const allSupporterUserIds = supporterLimits.flatMap(
-      (s) => s.discordUserIds,
-    );
-
-    const bulkOps: Parameters<typeof this.model.bulkWrite>[0] = [
-      // workspaceId: null excludes workspace feeds — their daily article limit comes from
-      // workspace benefits at creation, not the creator's benefits.
-      ...supporterLimits.map(({ discordUserIds, maxDailyArticles }) => ({
-        updateMany: {
-          filter: {
-            "user.discordUserId": { $in: discordUserIds },
-            workspaceId: null,
-            maxDailyArticles: { $ne: maxDailyArticles },
-          },
-          update: { $set: { maxDailyArticles } },
-        },
-      })),
+    await this.model.bulkWrite([
       {
         updateMany: {
           filter: {
-            "user.discordUserId": { $nin: allSupporterUserIds },
-            workspaceId: null,
-            maxDailyArticles: { $ne: defaultMaxDailyArticles },
+            isMeteredPlatformFeed: true,
+            refreshRateSeconds: { $ne: premiumRateSeconds },
           },
-          update: { $set: { maxDailyArticles: defaultMaxDailyArticles } },
+          update: { $set: { refreshRateSeconds: premiumRateSeconds } },
         },
       },
-    ];
-
-    if (bulkOps.length > 0) {
-      await this.model.bulkWrite(bulkOps);
-    }
-  }
-
-  // Workspace analogs of syncRefreshRates/syncMaxDailyArticles: workspace feeds
-  // are stamped from workspace benefits at creation, so a benefits change must
-  // re-stamp them here or it never takes effect.
-  async syncWorkspaceRefreshRates(
-    input: WorkspaceRefreshRateSyncInput,
-  ): Promise<void> {
-    // Same metered-provider floor as the personal-feed sync: a workspace tier
-    // rate must not push metered feeds below their per-fetch cost floor.
-    const bulkOps: Parameters<typeof this.model.bulkWrite>[0] =
-      input.workspaceLimits.flatMap(({ workspaceIds, refreshRateSeconds }) => {
-        const workspaceFilter = {
-          workspaceId: {
-            $in: workspaceIds.map((id) => this.stringToObjectId(id)),
-          },
-        };
-        const premiumRateSeconds = resolvePremiumFeedIntervalSeconds(
-          refreshRateSeconds,
-          input.premiumFloorSeconds,
-        );
-
-        return [
-          ...(premiumRateSeconds !== refreshRateSeconds
-            ? [
-                {
-                  updateMany: {
-                    filter: {
-                      ...workspaceFilter,
-                      isMeteredPlatformFeed: true,
-                      refreshRateSeconds: { $ne: premiumRateSeconds },
-                    },
-                    update: {
-                      $set: { refreshRateSeconds: premiumRateSeconds },
-                    },
-                  },
-                },
-              ]
-            : []),
-          {
-            updateMany: {
-              filter: {
-                ...workspaceFilter,
-                isMeteredPlatformFeed: { $ne: true },
-                refreshRateSeconds: { $ne: refreshRateSeconds },
-              },
-              update: { $set: { refreshRateSeconds } },
-            },
-          },
-        ];
-      });
-
-    if (bulkOps.length > 0) {
-      await this.model.bulkWrite(bulkOps);
-    }
-  }
-
-  async syncWorkspaceMaxDailyArticles(
-    input: WorkspaceMaxDailyArticlesSyncInput,
-  ): Promise<void> {
-    const bulkOps: Parameters<typeof this.model.bulkWrite>[0] =
-      input.workspaceLimits.map(({ workspaceIds, maxDailyArticles }) => ({
+      {
         updateMany: {
           filter: {
-            workspaceId: {
-              $in: workspaceIds.map((id) => this.stringToObjectId(id)),
-            },
-            maxDailyArticles: { $ne: maxDailyArticles },
+            isMeteredPlatformFeed: true,
+            userRefreshRateSeconds: { $lt: premiumFloorSeconds },
           },
-          update: { $set: { maxDailyArticles } },
+          update: { $set: { userRefreshRateSeconds: premiumFloorSeconds } },
         },
-      }));
-
-    if (bulkOps.length > 0) {
-      await this.model.bulkWrite(bulkOps);
-    }
+      },
+      {
+        updateMany: {
+          filter: {
+            isMeteredPlatformFeed: { $ne: true },
+            refreshRateSeconds: { $ne: refreshRateSeconds },
+          },
+          update: { $set: { refreshRateSeconds } },
+        },
+      },
+    ]);
   }
 
-  async *iterateFeedsForRefreshRateSync(
-    input: RefreshRateSyncInput,
-  ): AsyncIterable<
+  async syncMaxDailyArticles(maxDailyArticles: number): Promise<void> {
+    await this.model.updateMany(
+      { maxDailyArticles: { $ne: maxDailyArticles } },
+      { $set: { maxDailyArticles } },
+    );
+  }
+
+  // The feeds syncRefreshRates is about to change, with their new rates.
+  async *iterateFeedsForRefreshRateSync({
+    refreshRateSeconds,
+    premiumFloorSeconds,
+  }: RefreshRateSyncInput): AsyncIterable<
     FeedForSlotOffsetRecalculation & { newRefreshRateSeconds: number }
   > {
-    const {
-      supporterLimits,
-      defaultRefreshRateSeconds,
+    const premiumRateSeconds = Math.max(
+      refreshRateSeconds,
       premiumFloorSeconds,
-      defaultPremiumFloorSeconds = 0,
-      supporterPremiumFloorSeconds = 0,
-    } = input;
-    const allSupporterUserIds = supporterLimits.flatMap(
-      (s) => s.discordUserIds,
-    );
-
-    for (const { discordUserIds, refreshRateSeconds } of supporterLimits) {
-      const premiumRateSeconds = resolvePremiumFeedIntervalSeconds(
-        refreshRateSeconds,
-        premiumFloorSeconds,
-        supporterPremiumFloorSeconds,
-      );
-      const cursor = this.model
-        .find({
-          "user.discordUserId": { $in: discordUserIds },
-          workspaceId: null,
-          $or: [
-            {
-              isMeteredPlatformFeed: { $ne: true },
-              refreshRateSeconds: { $ne: refreshRateSeconds },
-            },
-            {
-              isMeteredPlatformFeed: true,
-              refreshRateSeconds: { $ne: premiumRateSeconds },
-            },
-            {
-              isMeteredPlatformFeed: true,
-              userRefreshRateSeconds: {
-                $lt: Math.max(
-                  premiumFloorSeconds,
-                  supporterPremiumFloorSeconds,
-                ),
-              },
-            },
-          ],
-        })
-        .select("_id url userRefreshRateSeconds isMeteredPlatformFeed")
-        .lean()
-        .cursor();
-
-      for await (const feed of cursor) {
-        yield {
-          id: (feed._id as Types.ObjectId).toString(),
-          url: feed.url as string,
-          userRefreshRateSeconds:
-            feed.isMeteredPlatformFeed &&
-            typeof feed.userRefreshRateSeconds === "number"
-              ? Math.max(
-                  feed.userRefreshRateSeconds,
-                  premiumFloorSeconds,
-                  supporterPremiumFloorSeconds,
-                )
-              : (feed.userRefreshRateSeconds as number | undefined),
-          isMeteredPlatformFeed: feed.isMeteredPlatformFeed as
-            boolean | undefined,
-          newRefreshRateSeconds: feed.isMeteredPlatformFeed
-            ? premiumRateSeconds
-            : refreshRateSeconds,
-        };
-      }
-    }
-
-    const defaultPlatformFloorSeconds = resolvePremiumFeedIntervalSeconds(
-      premiumFloorSeconds,
-      defaultPremiumFloorSeconds,
-    );
-    const defaultPlatformRateSeconds = resolvePremiumFeedIntervalSeconds(
-      defaultRefreshRateSeconds,
-      defaultPlatformFloorSeconds,
     );
     const cursor = this.model
       .find({
-        "user.discordUserId": { $nin: allSupporterUserIds },
-        workspaceId: null,
         $or: [
           {
             isMeteredPlatformFeed: { $ne: true },
-            refreshRateSeconds: { $ne: defaultRefreshRateSeconds },
+            refreshRateSeconds: { $ne: refreshRateSeconds },
           },
           {
             isMeteredPlatformFeed: true,
-            refreshRateSeconds: { $ne: defaultPlatformRateSeconds },
+            refreshRateSeconds: { $ne: premiumRateSeconds },
           },
           {
             isMeteredPlatformFeed: true,
-            userRefreshRateSeconds: { $lt: defaultPlatformFloorSeconds },
+            userRefreshRateSeconds: { $lt: premiumFloorSeconds },
           },
         ],
       })
@@ -3398,64 +2685,20 @@ export class UserFeedMongooseRepository
       .cursor();
 
     for await (const feed of cursor) {
-      const storedUserRefreshRateSeconds =
-        typeof feed.userRefreshRateSeconds === "number"
-          ? feed.userRefreshRateSeconds
-          : undefined;
-      const clampedUserRefreshRateSeconds =
-        feed.isMeteredPlatformFeed && storedUserRefreshRateSeconds !== undefined
-          ? Math.max(storedUserRefreshRateSeconds, premiumFloorSeconds)
-          : storedUserRefreshRateSeconds;
-      const userRefreshRateSeconds =
-        feed.isMeteredPlatformFeed &&
-        clampedUserRefreshRateSeconds !== undefined &&
-        clampedUserRefreshRateSeconds < defaultPremiumFloorSeconds
-          ? undefined
-          : clampedUserRefreshRateSeconds;
-
       yield {
         id: (feed._id as Types.ObjectId).toString(),
         url: feed.url as string,
-        userRefreshRateSeconds,
+        userRefreshRateSeconds:
+          feed.isMeteredPlatformFeed &&
+          typeof feed.userRefreshRateSeconds === "number"
+            ? Math.max(feed.userRefreshRateSeconds, premiumFloorSeconds)
+            : (feed.userRefreshRateSeconds as number | undefined),
         isMeteredPlatformFeed: feed.isMeteredPlatformFeed as
           boolean | undefined,
         newRefreshRateSeconds: feed.isMeteredPlatformFeed
-          ? defaultPlatformRateSeconds
-          : defaultRefreshRateSeconds,
+          ? premiumRateSeconds
+          : refreshRateSeconds,
       };
-    }
-  }
-
-  async *iterateWorkspaceFeedsForRefreshRateSync(
-    input: WorkspaceRefreshRateSyncInput,
-  ): AsyncIterable<
-    FeedForSlotOffsetRecalculation & { newRefreshRateSeconds: number }
-  > {
-    for (const { workspaceIds, refreshRateSeconds } of input.workspaceLimits) {
-      const cursor = this.model
-        .find({
-          workspaceId: {
-            $in: workspaceIds.map((id) => this.stringToObjectId(id)),
-          },
-          refreshRateSeconds: { $ne: refreshRateSeconds },
-        })
-        .select("_id url userRefreshRateSeconds isMeteredPlatformFeed")
-        .lean()
-        .cursor();
-
-      for await (const feed of cursor) {
-        yield {
-          id: (feed._id as Types.ObjectId).toString(),
-          url: feed.url as string,
-          userRefreshRateSeconds: feed.userRefreshRateSeconds as
-            number | undefined,
-          isMeteredPlatformFeed: feed.isMeteredPlatformFeed as
-            boolean | undefined,
-          newRefreshRateSeconds: feed.isMeteredPlatformFeed
-            ? Math.max(refreshRateSeconds, input.premiumFloorSeconds)
-            : refreshRateSeconds,
-        };
-      }
     }
   }
 
@@ -3703,8 +2946,7 @@ export class UserFeedMongooseRepository
         minimumIntervalSeconds:
           doc.isMeteredPlatformFeed === true &&
           typeof doc.refreshRateSeconds === "number" &&
-          doc.refreshRateSeconds >=
-            FREE_PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS
+          doc.refreshRateSeconds >= SECONDS_PER_DAY
             ? doc.refreshRateSeconds
             : undefined,
         schedule: doc.schedule,

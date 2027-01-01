@@ -25,8 +25,6 @@ export enum ApiErrorCode {
   FEED_USER_MISSING_MANAGE_GUILD = "FEED_USER_MISSING_MANAGE_GUILD",
   FEED_LIMIT_REACHED = "FEED_LIMIT_REACHED",
   FEED_CHANGED_HANDS = "FEED_CHANGED_HANDS",
-  PREMIUM_FEEDS_PLAN_REQUIRED = "PREMIUM_FEEDS_PLAN_REQUIRED",
-  PREMIUM_FEEDS_LIMIT_REACHED = "PREMIUM_FEEDS_LIMIT_REACHED",
   BANNED_FEED = "BANNED_FEED",
   FEED_NOT_FOUND = "FEED_NOT_FOUND",
   USER_FEED_NOT_FOUND = "USER_FEED_NOT_FOUND",
@@ -45,7 +43,6 @@ export enum ApiErrorCode {
   MISSING_SHARED_MANAGER_PERMISSIONS = "MISSING_SHARED_MANAGER_PERMISSIONS",
   USER_MANAGER_ALREADY_INVITED = "USER_MANAGER_ALREADY_INVITED",
   USER_FEED_TRANSFER_REQUEST_EXISTS = "USER_FEED_TRANSFER_REQUEST_EXISTS",
-  INSUFFICIENT_SUPPORTER_LEVEL = "INSUFFICIENT_SUPPORTER_LEVEL",
   INVALID_CUSTOM_PLACEHOLDERS_REGEX_PREVIEW_INPUT = "INVALID_CUSTOM_PLACEHOLDERS_REGEX_PREVIEW_INPUT",
   INVALID_FILTERS_REGEX = "INVALID_FILTERS_REGEX",
   FEED_INVALID_SSL_CERT = "FEED_INVALID_SSL_CERT",
@@ -83,7 +80,6 @@ export enum ApiErrorCode {
   WORKSPACE_PERSONAL_FEED_MOVE_MEMBERSHIP_CHANGED = "WORKSPACE_PERSONAL_FEED_MOVE_MEMBERSHIP_CHANGED",
   WORKSPACE_PERSONAL_FEED_MOVE_OWNERSHIP_CHANGED = "WORKSPACE_PERSONAL_FEED_MOVE_OWNERSHIP_CHANGED",
   ACCOUNT_DELETE_SOLE_WORKSPACE_OWNER = "ACCOUNT_DELETE_SOLE_WORKSPACE_OWNER",
-  ACCOUNT_DELETE_ACTIVE_SUBSCRIPTION = "ACCOUNT_DELETE_ACTIVE_SUBSCRIPTION",
 }
 
 const ERROR_CODE_MESSAGES: Record<ApiErrorCode, string> = {
@@ -118,9 +114,6 @@ const ERROR_CODE_MESSAGES: Record<ApiErrorCode, string> = {
   FEED_LIMIT_REACHED: t("common.apiErrors.feedLimitReached"),
   FEED_CHANGED_HANDS:
     "This feed was moved or transferred in the meantime. Reload the page and try again.",
-  PREMIUM_FEEDS_PLAN_REQUIRED:
-    "Premium feeds are unavailable for this account or workspace right now",
-  PREMIUM_FEEDS_LIMIT_REACHED: "Premium feed limit reached",
   FEED_MISSING_CHANNEL: t("common.apiErrors.feedMissingChannel"),
   FEED_USER_MISSING_MANAGE_GUILD: t(
     "common.apiErrors.feedUserMissingManageGuild",
@@ -156,8 +149,6 @@ const ERROR_CODE_MESSAGES: Record<ApiErrorCode, string> = {
     "You have already invited this user to manage this feed",
   USER_FEED_TRANSFER_REQUEST_EXISTS:
     "You already have a feed ownership transfer invite for this feed.",
-  INSUFFICIENT_SUPPORTER_LEVEL:
-    "This isn't available for your account on this instance.",
   INVALID_CUSTOM_PLACEHOLDERS_REGEX_PREVIEW_INPUT:
     "Invalid regex search preview input for custom placeholders",
   INVALID_FILTERS_REGEX: "Invalid regex for filters",
@@ -223,8 +214,6 @@ const ERROR_CODE_MESSAGES: Record<ApiErrorCode, string> = {
     "One or more selected feeds are no longer your personal feeds. No feeds were moved. Review the refreshed list and try again.",
   ACCOUNT_DELETE_SOLE_WORKSPACE_OWNER:
     "You are the only owner of one or more workspaces. Transfer ownership or delete those workspaces before deleting your account.",
-  ACCOUNT_DELETE_ACTIVE_SUBSCRIPTION:
-    "This account still has a subscription record. Ask the administrator of this instance.",
 };
 
 export const getStandardErrorCodeMessage = (code: ApiErrorCode) => {

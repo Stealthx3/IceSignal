@@ -96,7 +96,6 @@ export const BrowseFeedsModal = ({
     onRemove,
     searchInputRef,
     onSearchChange: handleSearchChange,
-    onManageFeeds: onClose,
     onFeedAdded,
     onFeedRemoved,
   });

@@ -6,11 +6,11 @@ import type {
   UserFeedManagerInviteType,
   UserFeedManagerStatus,
 } from "../../repositories/shared/enums";
-import type { SupportersService } from "../supporters/supporters.service";
+import type { LimitsService } from "../limits/limits.service";
 
 export interface UserFeedManagementInvitesServiceDeps {
   userFeedRepository: IUserFeedRepository;
-  supportersService: SupportersService;
+  limitsService: LimitsService;
 }
 
 export interface CreateInviteInput {

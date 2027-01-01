@@ -6,11 +6,8 @@ import {
   type InferSchemaType,
 } from "mongoose";
 import { BaseMongooseRepository } from "./base.mongoose.repository";
-import { PaddleCustomerSchema } from "./paddle-customer.subdocument";
-import type { IPaddleCustomer } from "../interfaces/supporter.types";
 import { normalizeEmail } from "../../shared/utils/normalizeEmail";
 import {
-  SubscriptionStatus,
   UserExternalCredentialStatus,
   UserExternalCredentialType,
 } from "../shared/enums";
@@ -53,42 +50,14 @@ function isDuplicateKeyError(err: unknown): boolean {
   );
 }
 
-export interface PendingCapacityGrant {
-  feeds: number;
-  grantedAt: Date;
-  expiresAt: Date;
-  nextBillDate?: Date | null;
-}
-
 export interface IWorkspace {
   id: string;
   name: string;
   slug: string;
   createdByUserId: string;
-  // The workspace's own Paddle subscription record, independent of any
-  // member's personal supporter record. Mirrors the supporter paddleCustomer
-  // shape so both billing surfaces stay interchangeable.
-  paddleCustomer?: IPaddleCustomer | null;
-  // Stamped once, on the first benefit-granting subscription write. Its
-  // absence marks a "never-activated" workspace for the creation cap; lapsing
-  // never clears it (activation permanently exits never-activated).
-  firstActivatedAt?: Date | null;
-  // Transient marker set while a personal-subscription conversion is in flight
-  // (feeds re-parented, Paddle custom_data patched, webhook not yet landed).
-  // While set and fresh, feed-limit enforcement skips its disable step so the
-  // just-moved feeds aren't disabled before the subscription record exists.
-  // Cleared by the webhook that records the subscription; a TTL expires a stale
-  // one so a dropped webhook can never exempt the workspace indefinitely.
-  conversionInProgressAt?: Date | null;
-    // Low-value courtesy extension: when a prorated increase is below Paddle's
-    // charge limit, billing is deferred to renewal but capacity is granted
-    // immediately. While live, effective maxFeeds is max(subscription, grant).
-    // Cleared on successful renewal (webhook promotes), failed renewal/cancel,
-    // or expiry.
-    pendingCapacityGrant?: PendingCapacityGrant | null;
-    // Set on every workspace bulk retry (ADR-011): throttles repeat clicks so
-    // forced re-fetches of every expired feed can't hammer hosts.
-    lastBulkRetryAt?: Date | null;
+  // Set on every workspace bulk retry (ADR-011): throttles repeat clicks so
+  // forced re-fetches of every expired feed can't hammer hosts.
+  lastBulkRetryAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -192,26 +161,12 @@ const WorkspaceExternalCredentialSchema = new Schema(
   { timestamps: false },
 );
 
-const PendingCapacityGrantSchema = new Schema(
-  {
-    feeds: { type: Number, required: true },
-    grantedAt: { type: Date, required: true },
-    expiresAt: { type: Date, required: true },
-    nextBillDate: { type: Date },
-  },
-  { _id: false, timestamps: false },
-);
-
 const WorkspaceSchema = new Schema(
   {
     name: { type: String, required: true, trim: true },
     slug: { type: String, required: true, trim: true, lowercase: true },
     createdByUserId: { type: Schema.Types.ObjectId, required: true },
     externalCredentials: { type: [WorkspaceExternalCredentialSchema] },
-    paddleCustomer: { type: PaddleCustomerSchema },
-    firstActivatedAt: { type: Date },
-    conversionInProgressAt: { type: Date },
-    pendingCapacityGrant: { type: PendingCapacityGrantSchema },
     lastBulkRetryAt: { type: Date },
     // Incremented transactionally to serialize writes that consume workspace
     // feed capacity across feed creation, cloning, and personal-feed moves.
@@ -321,77 +276,10 @@ export class WorkspaceMongooseRepository extends BaseMongooseRepository<
       name: doc.name,
       slug: doc.slug,
       createdByUserId: this.objectIdToString(doc.createdByUserId),
-      paddleCustomer: (doc.paddleCustomer ?? null) as IPaddleCustomer | null,
-      firstActivatedAt: doc.firstActivatedAt ?? null,
-      conversionInProgressAt: doc.conversionInProgressAt ?? null,
-      pendingCapacityGrant: (doc.pendingCapacityGrant ?? null) as IWorkspace["pendingCapacityGrant"],
       lastBulkRetryAt: doc.lastBulkRetryAt ?? null,
       createdAt: doc.createdAt,
       updatedAt: doc.updatedAt,
     };
-  }
-
-  // Webhook-driven write: replaces the workspace's whole Paddle record on every
-  // subscription event, mirroring the supporter upsert. Returns null when the
-  // workspace no longer exists (e.g. deleted between checkout and webhook).
-  async upsertPaddleCustomer(
-    workspaceId: string,
-    paddleCustomer: IPaddleCustomer,
-  ): Promise<IWorkspace | null> {
-    if (!Types.ObjectId.isValid(workspaceId)) {
-      return null;
-    }
-
-    const update: Record<string, unknown> = {
-      $set: { paddleCustomer },
-      // The authoritative subscription write ends any in-flight conversion
-      // guard, so the guard's lifetime is bounded by the webhook, not by the
-      // converting caller staying online.
-      $unset: { conversionInProgressAt: "" },
-    };
-
-    // First benefit-granting write permanently exits "never-activated" ($min
-    // keeps the earliest stamp on later renewals/updates).
-    if (paddleCustomer.subscription?.status === SubscriptionStatus.Active) {
-      update.$min = { firstActivatedAt: new Date() };
-    }
-
-    const doc = await this.workspaceModel
-      .findByIdAndUpdate(this.stringToObjectId(workspaceId), update, {
-        new: true,
-      })
-      .lean();
-
-    return doc
-      ? this.toEntity(doc as WorkspaceDoc & { _id: Types.ObjectId })
-      : null;
-  }
-
-  // Whether the user owns at least one workspace that has never had an active
-  // subscription — the subject of the creation cap when billing is enabled.
-  async ownsNeverActivatedWorkspace(userId: string): Promise<boolean> {
-    const results = await this.membershipModel.aggregate([
-      {
-        $match: {
-          userId: this.stringToObjectId(userId),
-          role: "owner",
-        },
-      },
-      {
-        $lookup: {
-          from: this.workspaceModel.collection.name,
-          localField: "workspaceId",
-          foreignField: "_id",
-          as: "workspace",
-        },
-      },
-      { $unwind: "$workspace" },
-      // null matches both an absent field and an explicit null.
-      { $match: { "workspace.firstActivatedAt": null } },
-      { $limit: 1 },
-    ]);
-
-    return results.length > 0;
   }
 
   async findById(workspaceId: string): Promise<IWorkspace | null> {
@@ -406,104 +294,6 @@ export class WorkspaceMongooseRepository extends BaseMongooseRepository<
     return doc
       ? this.toEntity(doc as WorkspaceDoc & { _id: Types.ObjectId })
       : null;
-  }
-
-  // Atomically acquires the in-flight conversion guard. Returns true if this
-  // caller set it, false if a live guard (set within `liveSinceMs`) was already
-  // held — so two concurrent conversions can't both proceed. The webhook that
-  // records the subscription clears it; a TTL in enforcement expires a stale
-  // one. The filter treats a guard older than `liveSinceMs` as expired and lets
-  // a fresh conversion reclaim it.
-  async setConversionInProgress(
-    workspaceId: string,
-    liveSinceMs: number,
-  ): Promise<boolean> {
-    if (!Types.ObjectId.isValid(workspaceId)) {
-      return false;
-    }
-
-    const result = await this.workspaceModel.findOneAndUpdate(
-      {
-        _id: this.stringToObjectId(workspaceId),
-        $or: [
-          { conversionInProgressAt: { $exists: false } },
-          { conversionInProgressAt: null },
-          {
-            conversionInProgressAt: {
-              $lt: new Date(Date.now() - liveSinceMs),
-            },
-          },
-        ],
-      },
-      { $set: { conversionInProgressAt: new Date() } },
-    );
-
-    return result !== null;
-  }
-
-  // Bulk guard check for the feed-limit sweep: returns, in one query, which of
-  // the given workspaces have a live (set within `liveSinceMs`) conversion
-  // guard. Replaces a per-workspace findById fan-out on a hot path where the
-  // guard is set on essentially no workspaces at any moment.
-  async findWorkspaceIdsWithLiveConversionGuard(
-    workspaceIds: string[],
-    liveSinceMs: number,
-  ): Promise<string[]> {
-    const objectIds = workspaceIds
-      .filter((id) => Types.ObjectId.isValid(id))
-      .map((id) => this.stringToObjectId(id));
-
-    if (!objectIds.length) {
-      return [];
-    }
-
-    const docs = await this.workspaceModel
-      .find({
-        _id: { $in: objectIds },
-        conversionInProgressAt: { $gte: new Date(Date.now() - liveSinceMs) },
-      })
-      .select("_id")
-      .lean();
-
-    return docs.map((doc) => this.objectIdToString(doc._id));
-  }
-
-  // Clears the guard. Used on conversion rollback (the webhook clears it on the
-  // happy path as part of recording the subscription).
-  async clearConversionInProgress(workspaceId: string): Promise<void> {
-    if (!Types.ObjectId.isValid(workspaceId)) {
-      return;
-    }
-
-    await this.workspaceModel.findByIdAndUpdate(
-      this.stringToObjectId(workspaceId),
-      { $unset: { conversionInProgressAt: "" } },
-    );
-  }
-
-  async setPendingCapacityGrant(
-    workspaceId: string,
-    grant: PendingCapacityGrant,
-  ): Promise<void> {
-    if (!Types.ObjectId.isValid(workspaceId)) {
-      return;
-    }
-
-    await this.workspaceModel.findByIdAndUpdate(
-      this.stringToObjectId(workspaceId),
-      { $set: { pendingCapacityGrant: grant } },
-    );
-  }
-
-  async clearPendingCapacityGrant(workspaceId: string): Promise<void> {
-    if (!Types.ObjectId.isValid(workspaceId)) {
-      return;
-    }
-
-    await this.workspaceModel.findByIdAndUpdate(
-      this.stringToObjectId(workspaceId),
-      { $unset: { pendingCapacityGrant: "" } },
-    );
   }
 
   // Deletes the workspace and its dependent rows (memberships, invites) in
@@ -522,48 +312,6 @@ export class WorkspaceMongooseRepository extends BaseMongooseRepository<
     } finally {
       await session.endSession();
     }
-  }
-
-  // Paddle cancellation is keyed by subscription id, not workspace id, so the
-  // canceled-event handler resolves the workspace through its subscription
-  // record. Mirrors the supporter repository's method of the same name.
-  async nullifySubscriptionBySubscriptionId(
-    subscriptionId: string,
-  ): Promise<IWorkspace | null> {
-    const doc = await this.workspaceModel
-      .findOneAndUpdate(
-        { "paddleCustomer.subscription.id": subscriptionId },
-        { $set: { "paddleCustomer.subscription": null } },
-      )
-      .lean();
-
-    return doc
-      ? this.toEntity(doc as WorkspaceDoc & { _id: Types.ObjectId })
-      : null;
-  }
-
-  // Owner-edited billing email: touches only this workspace's
-  // paddleCustomer.email, leaving sibling workspaces untouched. Callers must
-  // have updated the provider first; this is the local follow-on write.
-  async updatePaddleCustomerEmail(
-    workspaceId: string,
-    email: string,
-  ): Promise<IWorkspace | null> {
-    if (!Types.ObjectId.isValid(workspaceId)) {
-      return null;
-    }
-
-    const doc = await this.workspaceModel
-      .findByIdAndUpdate(
-        this.stringToObjectId(workspaceId),
-        { $set: { "paddleCustomer.email": email } },
-        { new: true },
-      )
-      .lean();
-
-    return doc
-      ? this.toEntity(doc as WorkspaceDoc & { _id: Types.ObjectId })
-      : null;
   }
 
   // Creating a workspace takes a transaction, which a MongoDB server that isn't
@@ -881,42 +629,6 @@ export class WorkspaceMongooseRepository extends BaseMongooseRepository<
       workspaceId: this.stringToObjectId(workspaceId),
       role: "owner",
     });
-  }
-
-  // The verified email of any one owner, used only to seed a workspace's
-  // billing email on first checkout. Billing is per-workspace and owner-editable
-  // afterwards, so later verified-email changes never propagate here. Returns
-  // null when no owner has a verified email (a workspace cannot be created
-  // without one, so this guards a since-cleared address, not a normal state).
-  async getOwnerVerifiedEmail(workspaceId: string): Promise<string | null> {
-    if (!Types.ObjectId.isValid(workspaceId)) {
-      return null;
-    }
-
-    const results = await this.membershipModel.aggregate<{
-      user: { verifiedEmail?: string };
-    }>([
-      {
-        $match: {
-          workspaceId: this.stringToObjectId(workspaceId),
-          role: "owner",
-        },
-      },
-      {
-        $lookup: {
-          from: "users",
-          localField: "userId",
-          foreignField: "_id",
-          as: "user",
-        },
-      },
-      { $unwind: "$user" },
-      { $match: { "user.verifiedEmail": { $type: "string" } } },
-      { $limit: 1 },
-      { $project: { user: { verifiedEmail: 1 } } },
-    ]);
-
-    return results[0]?.user.verifiedEmail ?? null;
   }
 
   // The members of a workspace with their roles, joined with the minimal user

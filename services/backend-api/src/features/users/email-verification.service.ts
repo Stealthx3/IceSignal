@@ -274,8 +274,6 @@ export class EmailVerificationService {
       hadPreviousVerifiedEmail: previousVerifiedEmail !== null,
     });
 
-    // Identity-only change: owned workspaces keep their existing billing
-    // emails. Billing is edited separately per workspace from the billing area.
     // Notify the previous address that the verified email moved. Suppressed on
     // first-time verification (no previous address) and on idempotent
     // same-address re-verify (nothing changed). Best-effort: a send failure must
@@ -418,9 +416,6 @@ export class EmailVerificationService {
         ApiErrorCode.EMAIL_VERIFICATION_REVERT_SUPERSEDED,
       );
     }
-
-    // Identity-only revert: owned workspaces keep their existing billing
-    // emails.
 
     // Notify the restored address (the person who clicked revert) that the change
     // was undone. The displaced address is deliberately not notified: in a

@@ -18,8 +18,6 @@ export enum ApiErrorCode {
   FEED_REQUEST_TOO_MANY_REQUESTS = "FEED_REQUEST_TOO_MANY_REQUESTS",
   FEED_REQUEST_UNAUTHORIZED = "FEED_REQUEST_UNAUTHORIZED",
   REDDIT_CONNECTION_REQUIRED = "REDDIT_CONNECTION_REQUIRED",
-  PREMIUM_FEEDS_PLAN_REQUIRED = "PREMIUM_FEEDS_PLAN_REQUIRED",
-  PREMIUM_FEEDS_LIMIT_REACHED = "PREMIUM_FEEDS_LIMIT_REACHED",
   FEED_CONNECTION_NOT_FOUND = "FEED_CONNECTION_NOT_FOUND",
   WEBHOOKS_MANAGE_MISSING_PERMISSIONS = "WEBHOOKS_MANAGE_MISSING_PERMISSIONS",
   WEBHOOKS_DISABLED = "WEBHOOKS_DISABLED",
@@ -54,7 +52,6 @@ export enum ApiErrorCode {
   USER_MANAGER_ALREADY_INVITED = "USER_MANAGER_ALREADY_INVITED",
   USER_FEED_TRANSFER_REQUEST_EXISTS = "USER_FEED_TRANSFER_REQUEST_EXISTS",
   INVITE_NOT_FOUND = "INVITE_NOT_FOUND",
-  INSUFFICIENT_SUPPORTER_LEVEL = "INSUFFICIENT_SUPPORTER_LEVEL",
   INVALID_CUSTOM_PLACEHOLDERS_REGEX_PREVIEW_INPUT = "INVALID_CUSTOM_PLACEHOLDERS_REGEX_PREVIEW_INPUT",
   INVALID_FILTERS_REGEX = "INVALID_FILTERS_REGEX",
   USER_REFRESH_RATE_NOT_ALLOWED = "USER_REFRESH_RATE_NOT_ALLOWED",
@@ -78,8 +75,6 @@ export enum ApiErrorCode {
   EMAIL_NOT_VERIFIED = "EMAIL_NOT_VERIFIED",
   WORKSPACES_NOT_SET_UP = "WORKSPACES_NOT_SET_UP",
   WORKSPACE_NOT_FOUND = "WORKSPACE_NOT_FOUND",
-  WORKSPACE_NOT_SUBSCRIBED = "WORKSPACE_NOT_SUBSCRIBED",
-  WORKSPACE_NEVER_ACTIVATED_EXISTS = "WORKSPACE_NEVER_ACTIVATED_EXISTS",
   WORKSPACE_PERSONAL_FEED_MOVE_CAPACITY_CHANGED = "WORKSPACE_PERSONAL_FEED_MOVE_CAPACITY_CHANGED",
   WORKSPACE_PERSONAL_FEED_MOVE_FEED_MISSING = "WORKSPACE_PERSONAL_FEED_MOVE_FEED_MISSING",
   WORKSPACE_PERSONAL_FEED_MOVE_MEMBERSHIP_CHANGED = "WORKSPACE_PERSONAL_FEED_MOVE_MEMBERSHIP_CHANGED",
@@ -101,7 +96,6 @@ export enum ApiErrorCode {
   WORKSPACE_TRANSFER_TARGET_INVALID = "WORKSPACE_TRANSFER_TARGET_INVALID",
   WORKSPACE_FEED_SHARING_DISABLED = "WORKSPACE_FEED_SHARING_DISABLED",
   ACCOUNT_DELETE_SOLE_WORKSPACE_OWNER = "ACCOUNT_DELETE_SOLE_WORKSPACE_OWNER",
-  ACCOUNT_DELETE_ACTIVE_SUBSCRIPTION = "ACCOUNT_DELETE_ACTIVE_SUBSCRIPTION",
   ROUTE_NOT_FOUND = "ROUTE_NOT_FOUND",
 }
 
@@ -125,10 +119,6 @@ export const API_ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   FEED_REQUEST_UNAUTHORIZED: "Request to feed failed (401 code)",
   REDDIT_CONNECTION_REQUIRED:
     "Reddit heavily rate-limits unauthenticated requests, so Reddit feeds need a connected account to fetch reliably. Connect your Reddit account and try again.",
-  PREMIUM_FEEDS_PLAN_REQUIRED:
-    "Premium feeds are unavailable for this account or workspace right now",
-  PREMIUM_FEEDS_LIMIT_REACHED:
-    "Premium feed limit reached. Remove a premium feed or upgrade to add more.",
   FEED_CONNECTION_NOT_FOUND: "Feed connection was not found",
   WEBHOOKS_MANAGE_MISSING_PERMISSIONS:
     "Bot is missing Manage Webhooks permission",
@@ -178,7 +168,6 @@ export const API_ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   USER_FEED_TRANSFER_REQUEST_EXISTS:
     "Transfer request already exists for this feed.",
   INVITE_NOT_FOUND: "Invite not found.",
-  INSUFFICIENT_SUPPORTER_LEVEL: "Insufficient supporter level",
   INVALID_CUSTOM_PLACEHOLDERS_REGEX_PREVIEW_INPUT:
     "Invalid preview input in regex search for custom placeholders",
   INVALID_FILTERS_REGEX: "Invalid filters regex",
@@ -211,10 +200,6 @@ export const API_ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   WORKSPACES_NOT_SET_UP:
     'This IceSignal\'s database isn\'t set up for workspaces yet. The person who runs it finds the steps in the README, under "MongoDB Replica Set".',
   WORKSPACE_NOT_FOUND: "Workspace not found",
-  WORKSPACE_NOT_SUBSCRIBED:
-    "This workspace does not have an active subscription, so feeds cannot be added",
-  WORKSPACE_NEVER_ACTIVATED_EXISTS:
-    "You already own a workspace that has never been activated. Activate or delete it before creating another workspace.",
   WORKSPACE_PERSONAL_FEED_MOVE_CAPACITY_CHANGED:
     "The workspace's available feed capacity changed",
   WORKSPACE_PERSONAL_FEED_MOVE_FEED_MISSING:
@@ -253,7 +238,5 @@ export const API_ERROR_MESSAGES: Record<ApiErrorCode, string> = {
     "Per-user feed management invites are disabled for workspace feeds. Manage access through workspace members instead.",
   ACCOUNT_DELETE_SOLE_WORKSPACE_OWNER:
     "You are the only owner of one or more workspaces. Transfer ownership or delete those workspaces before deleting your account.",
-  ACCOUNT_DELETE_ACTIVE_SUBSCRIPTION:
-    "Cancel your subscription before deleting your account. Once the subscription is cancelled, you can delete your account.",
   ROUTE_NOT_FOUND: "Not Found",
 };

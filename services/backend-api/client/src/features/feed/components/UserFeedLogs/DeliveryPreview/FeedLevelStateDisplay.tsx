@@ -71,7 +71,7 @@ const FeedErrorDisplay = ({ errorInfo }: FeedErrorDisplayProps) => {
         mt={4}
         minH="44px"
       >
-        View Request History
+        Jump to request history
       </Button>
     </Box>
   );

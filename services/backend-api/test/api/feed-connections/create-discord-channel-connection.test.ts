@@ -1019,51 +1019,36 @@ describe(
       });
 
       it("returns 403 WEBHOOKS_MANAGE_MISSING_PERMISSIONS when bot cannot access webhook", async () => {
-        let supporterCtx: AppTestContext;
+        const discordUserId = generateSnowflake();
+        const user = await ctx.asUser(discordUserId);
+        const webhookId = generateSnowflake();
 
-        try {
-          supporterCtx = await createAppTestContext({
-            configOverrides: { BACKEND_API_ENABLE_SUPPORTERS: true },
-          });
+        const feed = await ctx.container.userFeedRepository.create({
+          title: "Webhook Forbidden Feed",
+          url: "https://example.com/webhook-forbidden.xml",
+          user: { id: generateTestId(), discordUserId },
+        });
 
-          const discordUserId = generateSnowflake();
-          const user = await supporterCtx.asUser(discordUserId);
-          const webhookId = generateSnowflake();
+        ctx.discordMockServer.registerRoute(
+          "GET",
+          `/webhooks/${webhookId}`,
+          { status: 403, body: { message: "Missing Permissions" } },
+        );
 
-          const feed = await supporterCtx.container.userFeedRepository.create({
-            title: "Webhook Forbidden Feed",
-            url: "https://example.com/webhook-forbidden.xml",
-            user: { id: generateTestId(), discordUserId },
-          });
+        const response = await user.fetch(
+          `/api/v1/user-feeds/${feed.id}/connections/discord-channels`,
+          {
+            method: "POST",
+            body: JSON.stringify({
+              name: "Webhook Connection",
+              webhook: { id: webhookId },
+            }),
+          },
+        );
 
-          await supporterCtx.createSupporter({
-            id: discordUserId,
-            expireAt: new Date("2030-12-31"),
-          });
-
-          supporterCtx.discordMockServer.registerRoute(
-            "GET",
-            `/webhooks/${webhookId}`,
-            { status: 403, body: { message: "Missing Permissions" } },
-          );
-
-          const response = await user.fetch(
-            `/api/v1/user-feeds/${feed.id}/connections/discord-channels`,
-            {
-              method: "POST",
-              body: JSON.stringify({
-                name: "Webhook Connection",
-                webhook: { id: webhookId },
-              }),
-            },
-          );
-
-          assert.strictEqual(response.status, 403);
-          const body = (await response.json()) as { code: string };
-          assert.strictEqual(body.code, "WEBHOOKS_MANAGE_MISSING_PERMISSIONS");
-        } finally {
-          await supporterCtx!.teardown();
-        }
+        assert.strictEqual(response.status, 403);
+        const body = (await response.json()) as { code: string };
+        assert.strictEqual(body.code, "WEBHOOKS_MANAGE_MISSING_PERMISSIONS");
       });
     });
   },

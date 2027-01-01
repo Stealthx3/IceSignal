@@ -1,38 +1,27 @@
 import {
   ApiErrorCode,
   BadRequestError,
-  ConflictError,
   ForbiddenError,
   NotFoundError,
 } from "../../infra/error-handler";
 import logger from "../../infra/logger";
-import type { Config } from "../../config";
-import {
-  isBillingEnabled,
-  logPaddleIdsBeforeDeletion,
-} from "../../shared/utils/billing";
-import { SubscriptionStatus } from "../../repositories/shared/enums";
+import { logPaddleIdsBeforeDeletion } from "../../shared/utils/old-billing";
 import type { IUserRepository } from "../../repositories/interfaces/user.types";
-import type { ISupporterRepository } from "../../repositories/interfaces/supporter.types";
-import type { IPatronRepository } from "../../repositories/interfaces/patron.types";
+import type { BillingRecordsMongooseRepository } from "../../repositories/mongoose/billing-records.mongoose.repository";
 import type { IUserFeedLimitOverrideRepository } from "../../repositories/interfaces/user-feed-limit-override.types";
 import type { EmailVerificationService } from "../users/email-verification.service";
 import type { WorkspacesService } from "../workspaces/workspaces.service";
 import type { UsersService } from "../../services/users/users.service";
 import type { UserFeedsService } from "../../services/user-feeds/user-feeds.service";
-import type { SupportersService } from "../../services/supporters/supporters.service";
 
 export interface AccountServiceDeps {
-  config: Config;
   userRepository: IUserRepository;
   emailVerificationService: EmailVerificationService;
   usersService: UsersService;
   userFeedsService: UserFeedsService;
   workspacesService: WorkspacesService;
-  supportersService: SupportersService;
   userFeedLimitOverrideRepository: IUserFeedLimitOverrideRepository;
-  supporterRepository: ISupporterRepository;
-  patronRepository: IPatronRepository;
+  billingRecordsRepository: BillingRecordsMongooseRepository;
 }
 
 // Orchestrates GDPR right-to-erasure for a user. It knows the cascade order and
@@ -60,7 +49,6 @@ export class AccountService {
     }
 
     await this.deps.workspacesService.assertNotSoleWorkspaceOwner(user.id);
-    await this.assertNoActiveSubscription(user.discordUserId);
 
     await this.deps.emailVerificationService.sendCode(
       user.id,
@@ -88,7 +76,6 @@ export class AccountService {
     // them and retry without re-requesting a code. They also ran at send time,
     // but state can change in between and API callers can skip the send step.
     await this.deps.workspacesService.assertNotSoleWorkspaceOwner(user.id);
-    await this.assertNoActiveSubscription(user.discordUserId);
 
     if (user.verifiedEmail) {
       if (!code) {
@@ -119,15 +106,8 @@ export class AccountService {
     }
 
     await this.deps.workspacesService.assertNotSoleWorkspaceOwner(user.id);
-    await this.assertNoActiveSubscription(user.discordUserId);
 
     logger.info("Starting account erasure", { userId: user.id });
-
-    // The supporter record stays, without its email address.
-    const supporter = await this.deps.supporterRepository.findById(
-      user.discordUserId,
-    );
-    logPaddleIdsBeforeDeletion("account", supporter?.paddleCustomer);
 
     const redditDisconnected = await this.deps.usersService.disconnectReddit(
       user.id,
@@ -161,7 +141,14 @@ export class AccountService {
       userId: user.id,
     });
 
-    await this.deps.supportersService.stripBillingEmailForUser(
+    // What paid plans left behind goes too: it is filed under the Discord ID.
+    logPaddleIdsBeforeDeletion(
+      "account",
+      await this.deps.billingRecordsRepository.findPaddleCustomerOfUser(
+        user.discordUserId,
+      ),
+    );
+    await this.deps.billingRecordsRepository.deleteAllForUser(
       user.discordUserId,
     );
 
@@ -171,7 +158,7 @@ export class AccountService {
 
     await this.deps.emailVerificationService.deleteAllForUser(user.id);
 
-    logger.info("Account erasure: billing email, override and codes cleared", {
+    logger.info("Account erasure: billing records, override and codes deleted", {
       userId: user.id,
     });
 
@@ -182,30 +169,5 @@ export class AccountService {
     logger.info("Account erasure complete: user document deleted", {
       userId: user.id,
     });
-  }
-
-  // A live personal Paddle subscription blocks deletion: erasure would destroy
-  // the only place that surfaces the subscription while Paddle keeps billing.
-  // Mirrors the workspace-deletion guard: a subscription already scheduled to
-  // cancel (cancellationDate set) no longer blocks, and a fully cancelled one
-  // is nullified off the supporter by the webhook. Patreon pledges never block;
-  // they are managed entirely on Patreon and our pledge data may be stale.
-  private async assertNoActiveSubscription(discordUserId: string): Promise<void> {
-    if (!isBillingEnabled(this.deps.config)) {
-      return;
-    }
-
-    const supporter = await this.deps.supporterRepository.findById(
-      discordUserId,
-    );
-    const subscription = supporter?.paddleCustomer?.subscription;
-
-    if (
-      subscription &&
-      subscription.status !== SubscriptionStatus.Cancelled &&
-      !subscription.cancellationDate
-    ) {
-      throw new ConflictError(ApiErrorCode.ACCOUNT_DELETE_ACTIVE_SUBSCRIPTION);
-    }
   }
 }

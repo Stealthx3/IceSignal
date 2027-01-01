@@ -13,7 +13,6 @@ import {
 import { CannotEnableAutoDisabledConnection } from "../../shared/exceptions/feed-connections.exceptions";
 import type { IFeedEmbed } from "../../repositories/interfaces/feed-embed.types";
 import type { IDiscordChannelConnection } from "../../repositories/interfaces/feed-connection.types";
-import { getFeedBenefitsScope } from "../../services/supporters/feed-benefits-scope";
 import { convertToFlatDiscordEmbeds } from "../../shared/utils/convert-to-flat-discord-embeds";
 import { convertToNestedDiscordEmbed } from "../../shared/utils/convert-to-nested-discord-embed";
 import type {
@@ -180,9 +179,9 @@ export async function createDiscordChannelConnectionHandler(
     const updatedFeed = await userFeedRepository.findById(feedId);
 
     if (updatedFeed) {
-      await messageBrokerEventsService.emitDeliverFeedArticlesEventWithPremiumCheck(
-        updatedFeed,
-      );
+      await messageBrokerEventsService.emitDeliverFeedArticlesEvent({
+        userFeed: updatedFeed,
+      });
     }
   } catch (err) {
     logger.error(
@@ -591,10 +590,6 @@ export async function updateDiscordChannelConnectionHandler(
       connectionId,
       {
         accessToken: accessToken.access_token,
-        benefitsScope: getFeedBenefitsScope(
-          feed.workspaceId,
-          feed.user.discordUserId,
-        ),
         oldConnection: connection,
         updates: {
           name: body.name,

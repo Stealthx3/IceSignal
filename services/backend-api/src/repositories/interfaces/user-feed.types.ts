@@ -177,24 +177,6 @@ export interface CreateUserFeedInput {
   userRefreshRateSeconds?: number;
 }
 
-export type WebhookEnforcementTarget =
-  | { type: "all-users"; supporterDiscordUserIds: string[] }
-  | { type: "single-user"; discordUserId: string; allowWebhooks: boolean };
-
-export type RefreshRateEnforcementTarget =
-  | {
-      type: "all-users";
-      supporterLimits: Array<{
-        discordUserId: string;
-        refreshRateSeconds: number;
-      }>;
-    }
-  | {
-      type: "single-user";
-      discordUserId: string;
-      refreshRateSeconds: number;
-    };
-
 export enum UserFeedComputedStatus {
   Ok = "OK",
   RequiresAttention = "REQUIRES_ATTENTION",
@@ -253,54 +235,6 @@ export interface UserFeedListItem {
   refreshRateSeconds?: number;
   connectionCount: number;
   sharedManagers?: UserFeedListItemSharedManager[];
-}
-
-export interface UserFeedLimitEnforcementResult {
-  discordUserId: string;
-  disabledFeedIds: string[];
-  enabledFeedIds: string[];
-}
-
-export type UserFeedLimitEnforcementQuery =
-  | { type: "include"; discordUserIds: string[] }
-  | { type: "exclude"; discordUserIds: string[] };
-
-export interface WorkspaceFeedLimitEnforcementResult {
-  workspaceId: string;
-  disabledFeedIds: string[];
-  enabledFeedIds: string[];
-}
-
-export type WorkspaceFeedLimitEnforcementQuery =
-  | { type: "include"; workspaceIds: string[] }
-  | { type: "all" };
-
-export type WorkspaceWebhookEnforcementTarget =
-  | { type: "all-workspaces"; webhookAllowedWorkspaceIds: string[] }
-  | { type: "single-workspace"; workspaceId: string; allowWebhooks: boolean };
-
-export type WorkspaceRefreshRateEnforcementTarget =
-  | { type: "all-workspaces"; fastRateWorkspaceIds: string[] }
-  | {
-      type: "single-workspace";
-      workspaceId: string;
-      refreshRateSeconds: number;
-    };
-
-export interface WorkspaceRefreshRateSyncInput {
-  workspaceLimits: Array<{
-    workspaceIds: string[];
-    refreshRateSeconds: number;
-  }>;
-  // Metered platform feeds never sync below this rate.
-  premiumFloorSeconds: number;
-}
-
-export interface WorkspaceMaxDailyArticlesSyncInput {
-  workspaceLimits: Array<{
-    workspaceIds: string[];
-    maxDailyArticles: number;
-  }>;
 }
 
 export interface CloneConnectionToFeedsInput {
@@ -433,7 +367,7 @@ export interface ScheduledFeedForClockScheduling {
   id: string;
   url: string;
   isMeteredPlatformFeed?: boolean;
-  // Set when the stored plan/provider floor is at least one day.
+  // Set when the stored rate of a platform feed is at least one day.
   minimumIntervalSeconds?: number;
   schedule: FeedSchedule;
   // Epoch ms of the last delivered scheduled occurrence; feeds already fired
@@ -464,24 +398,9 @@ export interface FeedForSlotOffsetRecalculation {
 }
 
 export interface RefreshRateSyncInput {
-  supporterLimits: Array<{
-    discordUserIds: string[];
-    refreshRateSeconds: number;
-  }>;
-  defaultRefreshRateSeconds: number;
+  refreshRateSeconds: number;
   // Metered platform feeds never sync below this rate.
   premiumFloorSeconds: number;
-  // Free personal premium feeds use a separate daily floor.
-  defaultPremiumFloorSeconds?: number;
-  supporterPremiumFloorSeconds?: number;
-}
-
-export interface MaxDailyArticlesSyncInput {
-  supporterLimits: Array<{
-    discordUserIds: string[];
-    maxDailyArticles: number;
-  }>;
-  defaultMaxDailyArticles: number;
 }
 
 export interface UserForDelivery {
@@ -663,9 +582,6 @@ export interface IUserFeedRepository {
   getUserFeedsCount(
     input: Omit<UserFeedListingInput, "limit" | "offset" | "sort">,
   ): Promise<number>;
-  getPremiumFeedCount(
-    input: Pick<UserFeedListingInput, "discordUserId" | "workspaceId">,
-  ): Promise<number>;
   findFeedIdsByFilters(
     input: UserFeedListingInput,
   ): Promise<string[]>;
@@ -690,12 +606,6 @@ export interface IUserFeedRepository {
     excludeDisabledCodes: UserFeedDisabledCode[],
   ): Promise<Array<{ id: string; title: string; url: string; createdAt: Date }>>;
   findByUrls(discordUserId: string, urls: string[]): Promise<{ url: string }[]>;
-  // Urls of the user's personal feeds (no workspaceId) they own directly.
-  // Used by platform-feed allowance counting.
-  findPersonalFeedUrlsByOwner(
-    discordUserId: string,
-  ): Promise<Array<{ url: string }>>;
-  findWorkspaceFeedUrls(workspaceId: string): Promise<Array<{ url: string }>>;
   // Id + url of every feed a copy-settings operation targets, resolved with
   // the same filter copySettingsToFeeds applies.
   findFeedUrlsForCopyTarget(
@@ -744,27 +654,6 @@ export interface IUserFeedRepository {
   findLimitScopesByFeedIds(
     feedIds: string[],
   ): Promise<Array<{ workspaceId?: string; discordUserId: string }>>;
-  getFeedsGroupedByUserForLimitEnforcement(
-    query: UserFeedLimitEnforcementQuery,
-  ): AsyncIterable<UserFeedLimitEnforcementResult>;
-  getFeedsGroupedByWorkspaceForLimitEnforcement(
-    query: WorkspaceFeedLimitEnforcementQuery,
-  ): AsyncIterable<WorkspaceFeedLimitEnforcementResult>;
-  getDistinctWorkspaceIdsWithFeeds(): Promise<string[]>;
-  enforceWorkspaceWebhookConnections(
-    target: WorkspaceWebhookEnforcementTarget,
-  ): Promise<void>;
-  enforceWorkspaceRefreshRates(
-    target: WorkspaceRefreshRateEnforcementTarget,
-    supporterRefreshRateSeconds: number,
-  ): Promise<void>;
-
-  disableFeedsByIds(
-    feedIds: string[],
-    disabledCode: UserFeedDisabledCode,
-  ): Promise<void>;
-  enableFeedsByIds(feedIds: string[]): Promise<void>;
-  enforceWebhookConnections(target: WebhookEnforcementTarget): Promise<void>;
 
   // Cloning
   clone(input: CloneUserFeedInput): Promise<IUserFeed>;
@@ -774,10 +663,6 @@ export interface IUserFeedRepository {
   findManyWithConnectionsByFilter(
     filter: Record<string, unknown>,
   ): Promise<UserFeedWithConnections[]>;
-  enforceRefreshRates(
-    target: RefreshRateEnforcementTarget,
-    supporterRefreshRateSeconds: number,
-  ): Promise<void>;
 
   // Copy settings
   copySettingsToFeeds(input: CopySettingsToFeedsInput): Promise<number>;
@@ -831,20 +716,9 @@ export interface IUserFeedRepository {
   // Schedule handler methods
   findDebugFeedUrls(): Promise<Set<string>>;
   syncRefreshRates(input: RefreshRateSyncInput): Promise<void>;
-  syncMaxDailyArticles(input: MaxDailyArticlesSyncInput): Promise<void>;
-  syncWorkspaceRefreshRates(
-    input: WorkspaceRefreshRateSyncInput,
-  ): Promise<void>;
-  syncWorkspaceMaxDailyArticles(
-    input: WorkspaceMaxDailyArticlesSyncInput,
-  ): Promise<void>;
+  syncMaxDailyArticles(maxDailyArticles: number): Promise<void>;
   iterateFeedsForRefreshRateSync(
     input: RefreshRateSyncInput,
-  ): AsyncIterable<
-    FeedForSlotOffsetRecalculation & { newRefreshRateSeconds: number }
-  >;
-  iterateWorkspaceFeedsForRefreshRateSync(
-    input: WorkspaceRefreshRateSyncInput,
   ): AsyncIterable<
     FeedForSlotOffsetRecalculation & { newRefreshRateSeconds: number }
   >;

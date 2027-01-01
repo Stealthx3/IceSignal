@@ -124,7 +124,10 @@ describe(
         result: { current: number; max: number };
       };
       assert.strictEqual(body.result.current, 42);
-      assert.strictEqual(body.result.max, 0);
+      assert.strictEqual(
+        body.result.max,
+        ctx.container.config.BACKEND_API_MAX_DAILY_ARTICLES_DEFAULT,
+      );
     });
 
     it("returns 200 when user is an accepted shared manager", async () => {
@@ -167,7 +170,10 @@ describe(
         result: { current: number; max: number };
       };
       assert.strictEqual(body.result.current, 7);
-      assert.strictEqual(body.result.max, 0);
+      assert.strictEqual(
+        body.result.max,
+        ctx.container.config.BACKEND_API_MAX_DAILY_ARTICLES_DEFAULT,
+      );
     });
 
     it("returns 404 when user has a pending (not accepted) invite", async () => {
@@ -236,7 +242,10 @@ describe(
         result: { current: number; max: number };
       };
       assert.strictEqual(body.result.current, 99);
-      assert.strictEqual(body.result.max, 0);
+      assert.strictEqual(
+        body.result.max,
+        ctx.container.config.BACKEND_API_MAX_DAILY_ARTICLES_DEFAULT,
+      );
 
       ctx.container.config.BACKEND_API_ADMIN_USER_IDS.pop();
     });

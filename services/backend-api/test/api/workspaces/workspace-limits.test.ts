@@ -1,6 +1,7 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert";
 import { randomUUID } from "node:crypto";
+import { Types } from "mongoose";
 import {
   createAppTestContext,
   type AppTestContext,
@@ -50,7 +51,7 @@ async function seedWorkspaceUser(
 }
 
 describe(
-  "Workspace benefits resolution (Paddle not configured)",
+  "Workspace limits",
   { concurrency: true },
   () => {
     let ctx: AppTestContext;
@@ -72,7 +73,7 @@ describe(
       await feedApiMockServer.stop();
     });
 
-    it("gives never-subscribed workspaces the configured default benefits with no dormancy", async () => {
+    it("gives a workspace the instance's limits and lets it add feeds", async () => {
       const discordUserId = randomUUID();
       await seedWorkspaceUser(ctx, discordUserId);
       const user = await ctx.asUser(discordUserId);
@@ -80,7 +81,7 @@ describe(
       const slug = `ws-${randomUUID().slice(0, 18)}`;
       const createRes = await user.fetch("/api/v1/workspaces", {
         method: "POST",
-        body: JSON.stringify({ name: "Self-host Workspace", slug }),
+        body: JSON.stringify({ name: "Limits Workspace", slug }),
       });
       assert.strictEqual(createRes.status, 201);
       const created = await readJson<{ result: { id: string } }>(createRes);
@@ -90,6 +91,7 @@ describe(
       );
       // 140 is the test config's BACKEND_API_DEFAULT_MAX_WORKSPACE_FEEDS.
       assert.strictEqual(detail.result.maxFeeds, 140);
+      assert.strictEqual(detail.result.maxDailyArticles, 100);
 
       const feedUrl = `https://example.com/${generateTestId()}.xml`;
       feedApiMockServer.registerRoute("POST", "/v1/user-feeds/get-articles", {
@@ -111,6 +113,49 @@ describe(
         body: JSON.stringify({ url: feedUrl, workspaceId: created.result.id }),
       });
       assert.strictEqual(feedRes.status, 201);
+    });
+
+    it("does not read a stored subscription, and keeps it on an update", async () => {
+      const discordUserId = randomUUID();
+      await seedWorkspaceUser(ctx, discordUserId);
+      const user = await ctx.asUser(discordUserId);
+
+      const slug = `ws-${randomUUID().slice(0, 18)}`;
+      const createRes = await user.fetch("/api/v1/workspaces", {
+        method: "POST",
+        body: JSON.stringify({ name: "Imported Workspace", slug }),
+      });
+      assert.strictEqual(createRes.status, 201);
+      const created = await readJson<{ result: { id: string } }>(createRes);
+      const workspaceObjectId = new Types.ObjectId(created.result.id);
+      const paddleCustomer = {
+        customerId: "customer-1",
+        email: "billing@example.com",
+        subscription: {
+          id: "subscription-1",
+          status: "ACTIVE",
+          benefits: { maxUserFeeds: 70, dailyArticleLimit: 1000 },
+        },
+      };
+      await ctx.connection
+        .collection("workspaces")
+        .updateOne({ _id: workspaceObjectId }, { $set: { paddleCustomer } });
+
+      const renameRes = await user.fetch(`/api/v1/workspaces/${slug}`, {
+        method: "PATCH",
+        body: JSON.stringify({ name: "Renamed Workspace" }),
+      });
+      assert.strictEqual(renameRes.status, 200);
+
+      const detail = await readJson<WorkspaceDetailResult>(
+        await user.fetch(`/api/v1/workspaces/${slug}`),
+      );
+      assert.strictEqual(detail.result.maxFeeds, 140);
+
+      const stored = await ctx.connection
+        .collection("workspaces")
+        .findOne({ _id: workspaceObjectId });
+      assert.deepStrictEqual(stored?.paddleCustomer, paddleCustomer);
     });
   },
 );

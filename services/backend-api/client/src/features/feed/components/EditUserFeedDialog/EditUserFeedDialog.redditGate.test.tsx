@@ -26,7 +26,7 @@ const redditError = new ApiAdapterError("Reddit connection required", {
 // the real subreddit -> authenticated-feed substitution), which exercises the
 // confirm-step path. Default null = already-valid, so onSubmit proceeds to onUpdate.
 let resolvedToUrl: string | null = null;
-const validationCalls: Array<{ details: { url: string; feedId?: string } }> =
+const validationCalls: Array<{ details: { url: string } }> =
   [];
 
 // Stateful validation mock: returns a non-resolving (already-valid) result so onSubmit proceeds
@@ -49,7 +49,7 @@ vi.mock("../../hooks/useCreateUserFeedUrlValidation", () => ({
         setData(undefined);
       },
       mutateAsync: async (input: {
-        details: { url: string; feedId?: string };
+        details: { url: string };
       }) => {
         validationCalls.push(input);
         setStatus("loading");
@@ -136,7 +136,7 @@ describe("EditUserFeedDialog - Reddit connect gate", () => {
     userMeListeners.clear();
   });
 
-  it("validates a replacement URL against the existing feed", async () => {
+  it("validates a replacement URL before saving it", async () => {
     const onUpdate = vi.fn().mockResolvedValue(undefined);
     const { user } = renderDialog(onUpdate);
     const urlInput = screen.getByDisplayValue("https://example.com/feed.xml");
@@ -148,7 +148,6 @@ describe("EditUserFeedDialog - Reddit connect gate", () => {
     await waitFor(() => expect(onUpdate).toHaveBeenCalled());
     expect(validationCalls[0]?.details).toEqual({
       url: "https://www.instagram.com/mrdalekjd",
-      feedId: "6b06e48dbb68b994d3b75c35",
     });
   });
 

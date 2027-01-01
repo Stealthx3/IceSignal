@@ -85,7 +85,7 @@ npm run e2e:report
 
 ## The stack has no billing
 
-The stack runs with `BACKEND_API_ENABLE_SUPPORTERS` off and no Paddle settings, which is what a self-hosted instance runs. Everyone has every feature, and the only feed limits are the two the stack sets: 6 per person (`BACKEND_API_DEFAULT_MAX_USER_FEEDS`) and 5 per workspace (`BACKEND_API_DEFAULT_MAX_WORKSPACE_FEEDS`). `workspace-self-host-posture.spec.ts` checks that no billing screen appears.
+Everyone has every feature, and the only feed limits are the two the stack sets: 6 per person (`BACKEND_API_DEFAULT_MAX_USER_FEEDS`) and 5 per workspace (`BACKEND_API_DEFAULT_MAX_WORKSPACE_FEEDS`). `workspace-self-host-posture.spec.ts` checks that no billing screen appears.
 
 ## Client build: always a `vite build`
 

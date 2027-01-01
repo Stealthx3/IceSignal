@@ -13,14 +13,6 @@ export class MessageBrokerService {
     ) => Promise<void>,
   ) {}
 
-  async publishSyncSupporterDiscordRoles(data: {
-    userId: string;
-  }): Promise<void> {
-    await this.publishMessage(MessageBrokerQueue.SyncSupporterDiscordRoles, {
-      data,
-    });
-  }
-
   async publishUrlFetchBatch(data: {
     rateSeconds: number;
     data: Array<{

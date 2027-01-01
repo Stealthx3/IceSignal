@@ -4,6 +4,7 @@ import {
   createAppTestContext,
   type AppTestContext,
 } from "../../helpers/test-context";
+import { disableFeeds } from "../../helpers/disable-feeds";
 import { generateSnowflake, generateTestId } from "../../helpers/test-id";
 import {
   createTestHttpServer,
@@ -207,10 +208,7 @@ describe("PATCH /api/v1/user-feeds", () => {
       user: { id: generateTestId(), discordUserId },
     });
 
-    await ctx.container.userFeedRepository.disableFeedsByIds(
-      [feed.id],
-      UserFeedDisabledCode.Manual,
-    );
+    await disableFeeds(ctx, [feed.id], UserFeedDisabledCode.Manual);
 
     const response = await user.fetch("/api/v1/user-feeds", {
       method: "PATCH",
@@ -307,10 +305,7 @@ describe("PATCH /api/v1/user-feeds", () => {
       user: { id: generateTestId(), discordUserId: ownerDiscordUserId },
     });
 
-    await ctx.container.userFeedRepository.disableFeedsByIds(
-      [ownerFeed.id],
-      UserFeedDisabledCode.Manual,
-    );
+    await disableFeeds(ctx, [ownerFeed.id], UserFeedDisabledCode.Manual);
 
     const response = await user.fetch("/api/v1/user-feeds", {
       method: "PATCH",

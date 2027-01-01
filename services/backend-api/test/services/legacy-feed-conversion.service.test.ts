@@ -22,12 +22,10 @@ describe("LegacyFeedConversionService", { concurrency: true }, () => {
           name: "channel-name",
         })),
       } as unknown as LegacyFeedConversionServiceDeps["discordApiService"],
-      supportersService: {
-        getBenefitsOfDiscordUser: mock.fn(async () => ({
-          refreshRateSeconds: 600,
-          maxUserFeeds: 10,
-        })),
-      } as unknown as LegacyFeedConversionServiceDeps["supportersService"],
+      limitsService: {
+        refreshRateSeconds: 600,
+        getMaxUserFeeds: mock.fn(async () => 10),
+      } as unknown as LegacyFeedConversionServiceDeps["limitsService"],
       feedRepository:
         {} as unknown as LegacyFeedConversionServiceDeps["feedRepository"],
       feedSubscriberRepository:
