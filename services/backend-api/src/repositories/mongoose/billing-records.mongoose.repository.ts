@@ -37,6 +37,11 @@ export class BillingRecordsMongooseRepository {
 
   // Everything filed under the person's Discord ID.
   async deleteAllForUser(discordUserId: string): Promise<void> {
+    // Without an ID, the queries below could match other people's records.
+    if (!discordUserId) {
+      throw new Error("A Discord ID is needed to delete billing records");
+    }
+
     await this.connection
       .collection<{ _id: string }>("supporters")
       .deleteOne({ _id: discordUserId });

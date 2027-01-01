@@ -135,12 +135,16 @@ describe("the limit settings", () => {
     );
   });
 
-  it("treats an empty optional limit as unset", () => {
+  it("treats an empty limit as unset", () => {
+    process.env.BACKEND_API_DEFAULT_MAX_USER_FEEDS = "";
+    process.env.BACKEND_API_MAX_DAILY_ARTICLES_DEFAULT = "";
     process.env.BACKEND_API_DEFAULT_MAX_WORKSPACE_FEEDS = "";
     process.env.BACKEND_API_MINIMUM_REFRESH_RATE_MINUTES = "";
 
     const config = loadConfig();
 
+    assert.strictEqual(config.BACKEND_API_DEFAULT_MAX_USER_FEEDS, 10000);
+    assert.strictEqual(config.BACKEND_API_MAX_DAILY_ARTICLES_DEFAULT, 100000);
     assert.strictEqual(
       config.BACKEND_API_DEFAULT_MAX_WORKSPACE_FEEDS,
       undefined,
@@ -149,6 +153,28 @@ describe("the limit settings", () => {
       config.BACKEND_API_MINIMUM_REFRESH_RATE_MINUTES,
       undefined,
     );
+  });
+
+  it("refuses a limit that would allow nothing or isn't a whole number", () => {
+    for (const name of [
+      "BACKEND_API_DEFAULT_MAX_USER_FEEDS",
+      "BACKEND_API_DEFAULT_MAX_WORKSPACE_FEEDS",
+      "BACKEND_API_MAX_DAILY_ARTICLES_DEFAULT",
+    ]) {
+      for (const value of ["0", "-1", "1.5", "many"]) {
+        process.env[name] = value;
+
+        assert.throws(
+          () => loadConfig(),
+          new RegExp(`${name}: must be `),
+          `${name}=${value}`,
+        );
+      }
+
+      process.env[name] = "1";
+      assert.doesNotThrow(() => loadConfig());
+      delete process.env[name];
+    }
   });
 
   it("refuses a fastest rate that is slower than the default", () => {

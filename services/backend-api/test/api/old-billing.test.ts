@@ -10,6 +10,7 @@ import {
 } from "../helpers/test-context";
 import { generateSnowflake } from "../helpers/test-id";
 import logger from "../../src/infra/logger";
+import { BillingRecordsMongooseRepository } from "../../src/repositories/mongoose/billing-records.mongoose.repository";
 import { warnAboutOldBillingSettings } from "../../src/shared/utils/old-billing";
 
 // What an instance that took payments through Paddle still has.
@@ -94,6 +95,22 @@ describe("What paid plans left behind", () => {
       warn.mock.restore();
     }
   }
+
+  it("refuses to delete records without a Discord ID", async () => {
+    const patrons = ctx.connection.collection("patrons");
+    const { insertedId } = await patrons.insertOne({ name: "no Discord ID" });
+
+    for (const id of ["", undefined as unknown as string]) {
+      await assert.rejects(
+        new BillingRecordsMongooseRepository(ctx.connection).deleteAllForUser(
+          id,
+        ),
+        /A Discord ID is needed/,
+      );
+    }
+
+    assert.ok(await patrons.findOne({ _id: insertedId }));
+  });
 
   it("logs a workspace's Paddle IDs, and nothing else, when it is deleted", async () => {
     const { user, slug, id } = await seedWorkspace();

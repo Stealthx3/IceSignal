@@ -17,6 +17,15 @@ const optionalHttpUrl = z
     message: "must start with http:// or https://",
   });
 
+// A limit of the instance. Empty means unset. 0 is refused: it used to be the
+// default for daily articles, and would stop every delivery.
+const limitNumber = z.coerce
+  .number({ error: "must be a whole number of 1 or more" })
+  .int("must be a whole number of 1 or more")
+  .min(1, "must be 1 or more (0 would allow nothing)");
+const emptyAsUnset = (val: unknown) =>
+  typeof val === "string" && val.trim() === "" ? undefined : val;
+
 export enum Environment {
   Development = "development",
   Production = "production",
@@ -76,22 +85,26 @@ const configSchema = z.object({
   // The fastest refresh rate that can be chosen for a feed. Unset or empty, it
   // is the default refresh rate.
   BACKEND_API_MINIMUM_REFRESH_RATE_MINUTES: z.preprocess(
-    (val) =>
-      typeof val === "string" && val.trim() === "" ? undefined : val,
+    emptyAsUnset,
     z.coerce.number().min(1).optional(),
   ),
   // Feeds per Discord server, for the feeds from before the control panel.
   BACKEND_API_DEFAULT_MAX_FEEDS: z.coerce.number().default(5),
   // Feeds one person may have turned on.
-  BACKEND_API_DEFAULT_MAX_USER_FEEDS: z.coerce.number().default(10000),
+  BACKEND_API_DEFAULT_MAX_USER_FEEDS: z.preprocess(
+    emptyAsUnset,
+    limitNumber.default(10000),
+  ),
   // Feeds one workspace may have turned on. Unset or empty means unlimited.
   BACKEND_API_DEFAULT_MAX_WORKSPACE_FEEDS: z.preprocess(
-    (val) =>
-      typeof val === "string" && val.trim() === "" ? undefined : val,
-    z.coerce.number().optional(),
+    emptyAsUnset,
+    limitNumber.optional(),
   ),
   // Articles each feed may deliver per day.
-  BACKEND_API_MAX_DAILY_ARTICLES_DEFAULT: z.coerce.number().default(100000),
+  BACKEND_API_MAX_DAILY_ARTICLES_DEFAULT: z.preprocess(
+    emptyAsUnset,
+    limitNumber.default(100000),
+  ),
   BACKEND_API_DEFAULT_DATE_FORMAT: z
     .string()
     .default("ddd, D MMMM YYYY, h:mm A z"),
