@@ -129,7 +129,7 @@ export const EditUserFeedDialog: React.FC<Props> = ({
     try {
       if (url && !feedUrlValidationData && !skipPreValidation) {
         const { result } = await createUserFeedUrlValidation({
-          details: { url, feedId },
+          details: { url },
         });
 
         if (result.resolvedToUrl) {

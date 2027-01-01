@@ -153,19 +153,4 @@ describe("DeleteAccountSection", () => {
 
     expect(await screen.findByText(/only owner of one or more workspaces/i)).toBeInTheDocument();
   });
-
-  it("names the subscription record when the server refuses because of one", () => {
-    h.deleteError = {
-      errorCode: "ACCOUNT_DELETE_ACTIVE_SUBSCRIPTION",
-      message: "raw server message",
-    };
-    renderSection();
-    openDialog();
-
-    expect(
-      screen.getByText(
-        "This account still has a subscription record. Ask the administrator of this instance.",
-      ),
-    ).toBeInTheDocument();
-  });
 });

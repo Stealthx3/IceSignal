@@ -1,4 +1,4 @@
-import { bool, InferType, number, object, string } from "yup";
+import { InferType, number, object, string } from "yup";
 
 export const DiscordMeUserSchema = object({
   id: string().required(),
@@ -7,7 +7,7 @@ export const DiscordMeUserSchema = object({
   iconUrl: string().optional(),
   maxFeeds: number().required(),
   maxUserFeeds: number().required(),
-  allowCustomPlaceholders: bool(),
+  maxDailyArticles: number().required(),
 });
 
 export type DiscordMeUser = InferType<typeof DiscordMeUserSchema>;

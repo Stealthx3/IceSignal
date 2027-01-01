@@ -7,7 +7,7 @@ const mockDiscordUserMe: DiscordMeUser = {
   iconUrl: undefined,
   maxFeeds: 10,
   maxUserFeeds: 5,
-  allowCustomPlaceholders: true,
+  maxDailyArticles: 1000,
 };
 
 export default mockDiscordUserMe;

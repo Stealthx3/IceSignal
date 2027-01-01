@@ -53,7 +53,6 @@ interface FeedDiscoverySearchProps {
   onSearchChange?: (query: string) => void;
   onFeedAdded?: (feedId: string, feedUrl: string) => void;
   onFeedRemoved?: (feedUrl: string) => void;
-  onManageFeeds?: () => void;
   /**
    * One-shot restore: initialize (and for URLs, validate) this query on mount. Used by the
    * OAuth returnTo round trip to put the user back into the search they were gated in.
@@ -83,7 +82,6 @@ export function useFeedDiscoverySearchState({
   onSearchChange,
   onFeedAdded,
   onFeedRemoved,
-  onManageFeeds,
 }: FeedDiscoverySearchProps) {
   const [inputValue, setInputValue] = useState("");
   const discoveryHints = useDiscoveryHints();
@@ -298,7 +296,6 @@ export function useFeedDiscoverySearchState({
     onRemove,
     onFeedAdded,
     onFeedRemoved,
-    onManageFeeds,
   };
 }
 
@@ -456,7 +453,6 @@ export const FeedDiscoverySearchResults = ({ state }: { state: SearchStateReturn
             onRetryValidation={state.handleRetryValidation}
             onFeedAdded={state.onFeedAdded}
             onFeedRemoved={state.onFeedRemoved}
-            onManageFeeds={state.onManageFeeds}
             autoAddUrl={state.autoAddUrl}
             isRestoredSearch={state.isRestoredQuery}
           />

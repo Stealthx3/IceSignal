@@ -35,7 +35,7 @@ const renderPage = (scope: FeedScope = {}) => {
 
 beforeEach(() => {
   vi.mocked(useDiscordUserMe).mockReturnValue({
-    data: { maxUserFeeds: 3 },
+    data: { maxUserFeeds: 3, maxDailyArticles: 250 },
   } as never);
 });
 
@@ -53,11 +53,24 @@ it("shows the workspace's limits in workspace scope", () => {
   expect(screen.getByText("1000", { exact: true })).toBeVisible();
 });
 
-it("shows the personal feed limit and doesn't guess the daily article limit", () => {
+it("shows the person's own limits in personal scope", () => {
   vi.mocked(useUserFeeds).mockReturnValue({ data: { total: 1 } } as never);
 
   renderPage();
 
   expect(screen.getByText("1/3")).toBeVisible();
-  expect(screen.getByText("Shown on each feed's page")).toBeVisible();
+  expect(screen.getByText("250", { exact: true })).toBeVisible();
+});
+
+it("says so when a workspace has no feed limit", () => {
+  vi.mocked(useUserFeeds).mockReturnValue({ data: { total: 16 } } as never);
+
+  renderPage({
+    workspaceId: "workspace-id",
+    workspaceSlug: "my-workspace",
+    maxFeeds: Number.MAX_SAFE_INTEGER,
+    maxDailyArticles: 1000,
+  });
+
+  expect(screen.getByText("16 (no limit)")).toBeVisible();
 });

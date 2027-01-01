@@ -6,10 +6,8 @@ import {
   Spinner,
   HStack,
   Alert,
-  Stack,
   VisuallyHidden,
 } from "@chakra-ui/react";
-import { Link } from "react-router-dom";
 import { Panel } from "@/components/Panel";
 import ApiAdapterError from "@/utils/ApiAdapterError";
 import { CreateUserFeedUrlValidationOutput } from "../../api/createUserFeedUrlValidation";
@@ -18,7 +16,6 @@ import { FixFeedRequestsCTA } from "../FixFeedRequestsCTA";
 import { ApiErrorCode } from "@/utils/getStandardErrorCodeMessage";
 import { pages } from "@/constants";
 import { useCreateUserFeed } from "../../hooks";
-import { useUserFeeds } from "../../hooks/useUserFeeds";
 import { useDeleteUserFeed } from "../../hooks/useDeleteUserFeed";
 import { useUserMe } from "@/features/discordUser";
 import { useFeedScope } from "../../contexts/FeedScopeContext";
@@ -43,7 +40,6 @@ interface UrlValidationResultProps {
   onRetryValidation: () => void;
   onFeedAdded?: (feedId: string, feedUrl: string) => void;
   onFeedRemoved?: (feedUrl: string) => void;
-  onManageFeeds?: () => void;
   /**
    * When set to the currently validated URL, the add is attempted automatically once
    * validation succeeds. Used to resume an add that was gated on the Reddit connection —
@@ -66,7 +62,6 @@ export const UrlValidationResult = ({
   onRetryValidation,
   onFeedAdded,
   onFeedRemoved,
-  onManageFeeds,
   autoAddUrl,
   isRestoredSearch,
 }: UrlValidationResultProps) => {
@@ -130,19 +125,6 @@ export const UrlValidationResult = ({
 
   const { data: userMeData } = useUserMe();
   const feedScope = useFeedScope();
-  const premiumError = addError ?? validationError;
-  const premiumUnavailable =
-    premiumError?.errorCode === ApiErrorCode.PREMIUM_FEEDS_PLAN_REQUIRED;
-  const premiumLimitReached =
-    premiumError?.errorCode === ApiErrorCode.PREMIUM_FEEDS_LIMIT_REACHED;
-  const premiumUsage = validationData?.result.premiumFeedUsage;
-  const { data: counts, isPreviousData } = useUserFeeds(
-    { limit: 1, offset: 0 },
-    { enabled: premiumLimitReached },
-  );
-  const feedCounts = isPreviousData ? undefined : counts;
-  const workspaceName = feedScope.workspaceName ?? feedScope.workspaceSlug;
-  const premiumLimit = feedCounts?.premiumFeedLimit;
   // In workspace scope the gate clears when the WORKSPACE's connection becomes active.
   const hasRedditConnected = feedScope.workspaceId
     ? feedScope.redditConnection?.status === "ACTIVE"
@@ -211,50 +193,6 @@ export const UrlValidationResult = ({
 
   const buttonState = getButtonState();
 
-  if (premiumUnavailable && !feedScope.workspaceId) {
-    return (
-      <Alert.Root mt={3} status="info" variant="subtle">
-        <Alert.Indicator />
-        <Alert.Content>
-          <Alert.Description>
-            Premium feeds are unavailable for this account right now.
-          </Alert.Description>
-        </Alert.Content>
-      </Alert.Root>
-    );
-  }
-
-  if (premiumLimitReached) {
-    const place = workspaceName ? ` in ${workspaceName}` : "";
-    let limitMessage = `All ${premiumLimit ? `${premiumLimit} ` : ""}places for this kind of feed${place} are in use. Remove one of those feeds to add this one.`;
-
-    if (premiumLimit === 0) {
-      limitMessage = `This kind of feed isn't available${place}. The person who runs this IceSignal can change that.`;
-    } else if (premiumLimit === 1) {
-      limitMessage = `The only place for this kind of feed${place} is in use. Remove that feed to add this one.`;
-    }
-
-    return (
-      <Alert.Root mt={3} status="warning" variant="subtle">
-        <Alert.Indicator />
-        <Alert.Content>
-          <Alert.Description>
-            <Stack gap={3} align="start">
-              <Text>{limitMessage}</Text>
-              {premiumLimit !== 0 && (
-                <Button variant="outline" size="sm" asChild>
-                  <Link to={pages.userFeeds(feedScope)} onClick={onManageFeeds}>
-                    Manage feeds
-                  </Link>
-                </Button>
-              )}
-            </Stack>
-          </Alert.Description>
-        </Alert.Content>
-      </Alert.Root>
-    );
-  }
-
   if (validationStatus === "loading") {
     return (
       <Box aria-live="polite" mt={3}>
@@ -290,14 +228,6 @@ export const UrlValidationResult = ({
 
     const showRedirectNote = hasResolvedUrl && !isExpectedResolutionUrl(url);
     const redirectedFrom = showRedirectNote ? url : undefined;
-    let supportingText: string | undefined;
-
-    if (premiumUsage && !addedFeedId) {
-      const { used, limit } = premiumUsage;
-      supportingText = workspaceName
-        ? `This feed uses 1 premium slot. ${workspaceName} is using ${used} of ${limit}.`
-        : `This feed uses 1 premium slot. You’re using ${used} of ${limit} in your personal feeds.`;
-    }
 
     const feedCardState =
       buttonState === "limit" || buttonState === "limit-error"
@@ -323,7 +253,6 @@ export const UrlValidationResult = ({
           }
           fullWidthAction
           redirectedFrom={redirectedFrom}
-          supportingText={supportingText}
           previewEnabled
           previewOpen
         />
