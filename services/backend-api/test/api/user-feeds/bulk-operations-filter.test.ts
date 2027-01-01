@@ -6,6 +6,7 @@ import {
   createAppTestContext,
   type AppTestContext,
 } from "../../helpers/test-context";
+import { disableFeeds } from "../../helpers/disable-feeds";
 import { generateSnowflake, generateTestId } from "../../helpers/test-id";
 import {
   createTestHttpServer,
@@ -193,13 +194,17 @@ describe("PATCH /api/v1/user-feeds with filters (bulk all-matching)", () => {
       url: "https://example.com/manual.xml",
       user: { id: generateTestId(), discordUserId },
     });
-    await ctx.container.userFeedRepository.disableFeedsByIds([manualDisabled.id], UserFeedDisabledCode.Manual);
+    await disableFeeds(ctx, [manualDisabled.id], UserFeedDisabledCode.Manual);
     const exceededFeed = await ctx.container.userFeedRepository.create({
       title: "Exceeded Feed",
       url: "https://example.com/exceeded.xml",
       user: { id: generateTestId(), discordUserId },
     });
-    await ctx.container.userFeedRepository.disableFeedsByIds([exceededFeed.id], UserFeedDisabledCode.ExceededFeedLimit);
+    await disableFeeds(
+      ctx,
+      [exceededFeed.id],
+      UserFeedDisabledCode.ExceededFeedLimit,
+    );
 
     // Filter that matches all three via search "Feed" - but disable should only affect enabled + exceeded (eligible)
     const res = await user.fetch("/api/v1/user-feeds", {
@@ -232,7 +237,11 @@ describe("PATCH /api/v1/user-feeds with filters (bulk all-matching)", () => {
       url: "https://example.com/manual2.xml",
       user: { id: generateTestId(), discordUserId },
     });
-    await ctx.container.userFeedRepository.disableFeedsByIds([manual1.id, manual2.id], UserFeedDisabledCode.Manual);
+    await disableFeeds(
+      ctx,
+      [manual1.id, manual2.id],
+      UserFeedDisabledCode.Manual,
+    );
     const enabledFeed = await ctx.container.userFeedRepository.create({
       title: "Enabled",
       url: "https://example.com/enabled2.xml",
@@ -275,10 +284,7 @@ describe("PATCH /api/v1/user-feeds with filters (bulk all-matching)", () => {
       ),
     );
     const pausedIds = paused.map((f) => f.id);
-    await ctx.container.userFeedRepository.disableFeedsByIds(
-      pausedIds,
-      UserFeedDisabledCode.Manual,
-    );
+    await disableFeeds(ctx, pausedIds, UserFeedDisabledCode.Manual);
 
     const res = await user.fetch("/api/v1/user-feeds", {
       method: "PATCH",

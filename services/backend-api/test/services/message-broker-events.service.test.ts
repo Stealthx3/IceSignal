@@ -1042,6 +1042,7 @@ describe("MessageBrokerEventsService", { concurrency: true }, () => {
       const userFeed = {
         id: "feed-123",
         url: "https://example.com/feed.xml",
+        maxDailyArticles: 100,
         connections: {
           discordChannels: [
             {
