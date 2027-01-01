@@ -304,6 +304,13 @@ vi.mock("../features/feed/hooks/useUnconfiguredFeeds", () => ({
   useUnconfiguredFeeds: () => mockUnconfiguredFeedsReturn(),
 }));
 
+// Mocked in its own file as well: the feed and workspace modules import each
+// other, so a component can get the real hook from the feed module, depending on
+// which of the two loads first.
+vi.mock("../features/feed/hooks/useOwnedPersonalFeeds", () => ({
+  useOwnedPersonalFeeds: () => mockUseOwnedPersonalFeedsReturn(),
+}));
+
 vi.mock("../features/feed/components/SetupChecklist", () => ({
   SetupChecklist: ({
     feeds,
