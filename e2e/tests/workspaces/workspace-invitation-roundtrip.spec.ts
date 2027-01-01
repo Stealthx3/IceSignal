@@ -1,6 +1,6 @@
 import { test, expect, type Page, newInstrumentedContext } from "../../fixtures/test-fixtures";
 import type { Browser } from "@playwright/test";
-import { getDiscordUserIdFromPage } from "../../helpers/paddle-db";
+import { getDiscordUserIdFromPage } from "../../helpers/session";
 import {
   enableWorkspacesFeatureInDb,
   getUserMongoIdFromDiscordId,

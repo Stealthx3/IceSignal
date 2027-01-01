@@ -23,9 +23,9 @@ async function withUsersCollection<T>(
 }
 
 /**
- * Seed the per-user workspaces rollout flag (`featureFlags.workspaces`) directly,
- * mirroring `setSupporterStatusInDb`. This flag is the sole gate for the workspaces
- * feature; without it the routes return 404.
+ * Seed the per-user workspaces rollout flag (`featureFlags.workspaces`) directly.
+ * This flag is the sole gate for the workspaces feature; without it the routes
+ * return 404.
  */
 export async function enableWorkspacesFeatureInDb(
   discordUserId: string,
@@ -150,8 +150,8 @@ export async function seedWorkspaceFeedsInDb(input: {
  * flow needs the owner to hold several personal feeds that are individually
  * identifiable in the UI; the curated/paste add-flow names every feed after the
  * source RSS title, so two added feeds would be indistinguishable. Seeding lets
- * each carry its own title while the conversion itself (re-parenting + Paddle
- * patch + webhook) still runs for real and is asserted through the UI.
+ * each carry its own title while the move itself still runs for real and is
+ * asserted through the UI.
  */
 export async function seedPersonalFeedsInDb(input: {
   userId: ObjectId;
@@ -403,19 +403,11 @@ export async function seedWorkspaceWithMembershipsInDb(input: {
   // sent invite); pass an older date to put the invite past its resend cooldown so
   // a resend succeeds immediately rather than tripping the per-invite window.
   invitedLastSentAt?: Date;
-  // Gives the workspace an active Paddle subscription so it does not "need
-  // billing". Omit to leave it without a subscription (the freshly-created
-  // default, which surfaces as needsBilling when billing is enabled).
-  withActiveSubscription?: boolean;
-  // Simulates a pre-ladder Tier 2 subscription whose stored benefits included
-  // add-on capacity. Billing reads honor the stored allowance.
-  legacyTier2AddonQuantity?: number;
 }): Promise<{ workspaceId: string; slug: string }> {
   return withDb(async (db) => {
     const now = new Date();
     const workspaceId = new ObjectId();
     const slug = `seeded-${workspaceId.toHexString()}`;
-    const legacyTier2AddonQuantity = input.legacyTier2AddonQuantity ?? 0;
 
     await db.collection("workspaces").insertOne({
       _id: workspaceId,
@@ -424,44 +416,6 @@ export async function seedWorkspaceWithMembershipsInDb(input: {
       createdByUserId: input.selfUserId,
       createdAt: now,
       updatedAt: now,
-      ...(input.withActiveSubscription
-        ? {
-            firstActivatedAt: now,
-            paddleCustomer: {
-              customerId: `ctm_${workspaceId.toHexString()}`,
-              email: "seeded-owner@example.com",
-              lastCurrencyCodeUsed: "USD",
-              createdAt: now,
-              updatedAt: now,
-              subscription: {
-                id: `sub_${workspaceId.toHexString()}`,
-                productKey: "tier2",
-                status: "ACTIVE",
-                currencyCode: "USD",
-                billingPeriodStart: now,
-                billingPeriodEnd: now,
-                billingInterval: "month",
-                // Mirrors the webhook's Tier 2 benefits so billing-enabled reads
-                // (getWorkspaceBenefits) resolve instead of throwing on a
-                // missing benefits subdocument.
-                benefits: {
-                  maxUserFeeds: 70 + legacyTier2AddonQuantity,
-                  allowWebhooks: true,
-                  dailyArticleLimit: 1000,
-                  refreshRateSeconds: 120,
-                },
-                addons:
-                  legacyTier2AddonQuantity > 0
-                    ? [{ key: "t3feed", quantity: legacyTier2AddonQuantity }]
-                    : [],
-                cancellationDate: null,
-                nextBillDate: now,
-                createdAt: now,
-                updatedAt: now,
-              },
-            },
-          }
-        : {}),
     });
 
     const memberships: Array<Record<string, unknown>> = [
@@ -511,32 +465,6 @@ export async function seedWorkspaceWithMembershipsInDb(input: {
     }
 
     return { workspaceId: workspaceId.toHexString(), slug };
-  });
-}
-
-/**
- * Point a seeded workspace's billing record at a REAL Paddle customer so the
- * billing-email edit flow hits the sandbox API for real. The workspace keeps
- * its seeded (fake) active subscription so the Billing page renders the
- * current-plan view with the "Billed to" line; only the customer id and email
- * are swapped to the real ones. Used by the billing-email E2E to exercise the
- * owner edit round-trip without paying for a full checkout.
- */
-export async function setWorkspaceBillingCustomerInDb(input: {
-  workspaceId: string;
-  customerId: string;
-  email: string;
-}): Promise<void> {
-  await withDb(async (db) => {
-    await db.collection("workspaces").updateOne(
-      { _id: new ObjectId(input.workspaceId) },
-      {
-        $set: {
-          "paddleCustomer.customerId": input.customerId,
-          "paddleCustomer.email": input.email.trim().toLowerCase(),
-        },
-      },
-    );
   });
 }
 

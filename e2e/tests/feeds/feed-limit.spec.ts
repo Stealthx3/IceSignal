@@ -1,5 +1,5 @@
 import { test, expect } from "../../fixtures/test-fixtures";
-import { getDiscordUserIdFromPage } from "../../helpers/paddle-db";
+import { getDiscordUserIdFromPage } from "../../helpers/session";
 import {
   getUserMongoIdFromDiscordId,
   seedPersonalFeedsInDb,
@@ -15,7 +15,7 @@ test("names the feed limit when it is reached and offers no plan", async ({
   await seedPersonalFeedsInDb({
     userId,
     discordUserId,
-    feeds: Array.from({ length: 5 }, (_, index) => ({
+    feeds: Array.from({ length: 6 }, (_, index) => ({
       title: `Feed ${index + 1}`,
       url: MOCK_RSS_FEED_URL,
     })),
@@ -25,7 +25,7 @@ test("names the feed limit when it is reached and offers no plan", async ({
   await page.getByRole("button", { name: "Add Feed", exact: true }).click();
   await expect(
     page.getByRole("status").filter({
-      hasText: /feed limit reached \(\d+\/5\)\. remove a feed to add another/i,
+      hasText: /feed limit reached \(\d+\/6\)\. remove a feed to add another/i,
     }),
   ).toBeVisible();
   await expect(

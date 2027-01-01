@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "../../fixtures/test-fixtures";
-import { getDiscordUserIdFromPage } from "../../helpers/paddle-db";
+import { getDiscordUserIdFromPage } from "../../helpers/session";
 import {
   enableWorkspacesFeatureInDb,
   getUserMongoIdFromDiscordId,
@@ -98,45 +98,5 @@ test.describe("Workspace ownership transfer (owner view)", () => {
     await expect(members.getByRole("button", { name: /make .* the owner/i })).toHaveCount(0);
     await expect(members.getByRole("button", { name: /^remove/i })).toHaveCount(0);
     await expect(members.getByRole("button", { name: /leave/i })).toBeVisible();
-  });
-
-  test("the transfer confirmation does not warn about billing when the team has no subscription", async ({
-    page,
-  }) => {
-    await page.goto("/feeds");
-    await waitForAuthenticatedApp(page);
-
-    const discordUserId = await getDiscordUserIdFromPage(page);
-    await enableWorkspacesFeatureInDb(discordUserId);
-    await setVerifiedEmailInDb(discordUserId, `owner2-${discordUserId}@example.com`);
-    const selfUserId = await getUserMongoIdFromDiscordId(discordUserId);
-
-    const workspaceName = `Transfer NoSub WS ${discordUserId}`;
-    await seedWorkspaceWithMembershipsInDb({
-      workspaceName,
-      selfUserId,
-      selfRole: "owner",
-      otherMembers: [
-        {
-          role: "admin",
-          discordUserId: `successor2-${discordUserId}`,
-          verifiedEmail: `successor2-${discordUserId}@example.com`,
-        },
-      ],
-    });
-
-    await page.reload();
-    await waitForAuthenticatedApp(page);
-    await gotoMembers(page, workspaceName);
-
-    const members = page.getByRole("region", { name: "Members" });
-    const adminRow = members.getByRole("listitem").filter({ hasText: /admin/i });
-    await adminRow.getByRole("button", { name: /make .* the owner/i }).click();
-
-    const dialog = page.getByRole("alertdialog");
-    await expect(dialog.getByRole("heading", { name: /transfer ownership/i })).toBeVisible();
-    // A workspace with no subscription has no card to bill, so the billing-tail
-    // note must not appear.
-    await expect(dialog.getByText(/keep billing your payment method/i)).toHaveCount(0);
   });
 });

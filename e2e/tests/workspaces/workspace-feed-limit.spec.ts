@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "../../fixtures/test-fixtures";
 import type { Locator } from "@playwright/test";
-import { getDiscordUserIdFromPage } from "../../helpers/paddle-db";
+import { getDiscordUserIdFromPage } from "../../helpers/session";
 import {
   enableWorkspacesFeatureInDb,
   setVerifiedEmailInDb,
