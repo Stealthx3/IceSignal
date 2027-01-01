@@ -259,7 +259,7 @@ async function main() {
       userFeedRepository: container.userFeedRepository,
       userFeedLimitOverrideRepository:
         container.userFeedLimitOverrideRepository,
-      supportersService: container.supportersService,
+      limitsService: container.limitsService,
       discordApiService: container.discordApiService,
     });
 

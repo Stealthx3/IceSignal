@@ -56,15 +56,6 @@ export class UserFeedLimitOverrideMongooseRepository
       : null;
   }
 
-  async findByIdsNotIn(
-    excludeIds: string[],
-  ): Promise<IUserFeedLimitOverride[]> {
-    const docs = await this.model.find({ _id: { $nin: excludeIds } }).lean();
-    return docs.map((doc) =>
-      this.toEntity(doc as UserFeedLimitOverrideDoc & { _id: string }),
-    );
-  }
-
   async create(input: IUserFeedLimitOverride): Promise<IUserFeedLimitOverride> {
     const doc = await this.model.create({
       _id: input.id,

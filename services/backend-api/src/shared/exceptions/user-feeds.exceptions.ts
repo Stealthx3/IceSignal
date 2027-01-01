@@ -63,15 +63,9 @@ function describeFeedLimitReached(details: FeedLimitReachedDetails): string {
 }
 // The feed was moved to a workspace or transferred while it was being turned on.
 export class FeedChangedHandsException extends StandardException {}
-// Adding a feed to a dormant workspace (billing enabled, no benefit-granting
-// subscription). Distinct from FeedLimitReachedException so the client can
-// show the workspace activation prompt instead of a generic limit error.
-export class WorkspaceNotSubscribedException extends StandardException {}
 export class BannedFeedException extends StandardException {}
 export class SourceFeedNotFoundException extends StandardException {}
 export class RefreshRateNotAllowedException extends StandardException {}
-export class PremiumFeedsPlanRequiredException extends StandardException {}
-export class PremiumFeedsLimitReachedException extends StandardException {}
 // Reddit fetches through the feed owner's own OAuth grant (the official API
 // meters per user and serves nothing anonymously); without one a reddit feed
 // would never fetch.

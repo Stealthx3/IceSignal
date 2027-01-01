@@ -5,15 +5,11 @@ import type {
   IUser,
 } from "../../repositories/interfaces/user.types";
 import type { IUserFeedRepository } from "../../repositories/interfaces/user-feed.types";
-import type { ISupporterRepository } from "../../repositories/interfaces/supporter.types";
-import type { PaddleService } from "../paddle/paddle.service";
 import type { RedditApiService } from "../reddit-api/reddit-api.service";
 import { decrypt } from "../../shared/utils/decrypt";
 import { UserExternalCredentialType } from "../../repositories/shared/enums";
 import { encrypt } from "../../utils/encrypt";
 import { reconcileFeedLookupKeys } from "../../shared/utils/reconcile-feed-lookup-keys";
-import { isBillingEnabled } from "../../shared/utils/billing";
-import logger from "../../infra/logger";
 import type {
   GetUserByDiscordIdOutput,
   UpdateUserPreferencesInput,
@@ -24,8 +20,6 @@ export interface UsersServiceDeps {
   config: Config;
   userRepository: IUserRepository;
   userFeedRepository: IUserFeedRepository;
-  supporterRepository: ISupporterRepository;
-  paddleService: PaddleService;
   redditApiService: RedditApiService;
 }
 
@@ -54,28 +48,6 @@ export class UsersService {
         discordUserId,
         data.email,
       );
-
-      if (found.email !== data.email) {
-        const supporter =
-          await this.deps.supporterRepository.findById(discordUserId);
-
-        if (
-          supporter?.paddleCustomer?.customerId &&
-          isBillingEnabled(this.deps.config)
-        ) {
-          try {
-            await this.deps.paddleService.updateCustomer(
-              supporter.paddleCustomer.customerId,
-              { email: data.email },
-            );
-          } catch (e) {
-            logger.error(
-              "Failed to update paddle customer email after email change",
-              { error: (e as Error).stack },
-            );
-          }
-        }
-      }
 
       return updated!;
     }

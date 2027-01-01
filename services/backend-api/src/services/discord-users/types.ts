@@ -21,7 +21,7 @@ export interface DiscordUserFormatted {
   email?: string;
   maxFeeds: number;
   maxUserFeeds: number;
-  allowCustomPlaceholders?: boolean;
+  maxDailyArticles: number;
 }
 
 export interface PartialUserGuild {
@@ -38,10 +38,6 @@ export interface PartialUserGuildFormatted extends PartialUserGuild {
     maxFeeds: number;
     webhooks: boolean;
   };
-}
-
-export interface UpdateSupporterInput {
-  guildIds?: string[];
 }
 
 export interface GetGuildsOptions {

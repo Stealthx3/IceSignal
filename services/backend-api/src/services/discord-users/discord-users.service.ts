@@ -1,13 +1,12 @@
 import type { Config } from "../../config";
 import type { DiscordApiService } from "../discord-api/discord-api.service";
-import type { SupportersService } from "../supporters/supporters.service";
+import type { LimitsService } from "../limits/limits.service";
 import type {
   DiscordBotUser,
   DiscordUser,
   DiscordUserFormatted,
   PartialUserGuild,
   PartialUserGuildFormatted,
-  UpdateSupporterInput,
   GetGuildsOptions,
 } from "./types";
 import { MANAGE_CHANNEL } from "../../shared/constants/permissions";
@@ -15,7 +14,7 @@ import { MANAGE_CHANNEL } from "../../shared/constants/permissions";
 export interface DiscordUsersServiceDeps {
   config: Config;
   discordApiService: DiscordApiService;
-  supportersService: SupportersService;
+  limitsService: LimitsService;
 }
 
 export class DiscordUsersService {
@@ -78,24 +77,16 @@ export class DiscordUsersService {
         (BigInt(guild.permissions) & MANAGE_CHANNEL) === MANAGE_CHANNEL,
     );
 
-    const guildIds = guildsWithPermission.map((guild) => guild.id);
-    const guildBenefits =
-      await this.deps.supportersService.getBenefitsOfServers(guildIds);
-
-    return guildsWithPermission.map((guild, index) => {
-      const benefits = guildBenefits[index]!;
-
-      return {
-        ...guild,
-        iconUrl:
-          `https://cdn.discordapp.com/icons` +
-          `/${guild.id}/${guild.icon}.${iconFormat}?size=${iconSize}`,
-        benefits: {
-          maxFeeds: benefits.maxFeeds,
-          webhooks: benefits.webhooks,
-        },
-      };
-    });
+    return guildsWithPermission.map((guild) => ({
+      ...guild,
+      iconUrl:
+        `https://cdn.discordapp.com/icons` +
+        `/${guild.id}/${guild.icon}.${iconFormat}?size=${iconSize}`,
+      benefits: {
+        maxFeeds: this.deps.config.BACKEND_API_DEFAULT_MAX_FEEDS,
+        webhooks: true,
+      },
+    }));
   }
 
   async getUser(accessToken: string): Promise<DiscordUserFormatted> {
@@ -107,18 +98,19 @@ export class DiscordUsersService {
         endpoint,
       );
 
-    const benefits = await this.deps.supportersService.getBenefitsOfDiscordUser(
-      user.id,
-    );
+    const limits = await this.deps.limitsService.getFeedLimits({
+      scope: "personal",
+      discordUserId: user.id,
+    });
 
     const toReturn: DiscordUserFormatted = {
       id: user.id,
       discriminator: user.discriminator,
       username: user.username,
       avatar: user.avatar,
-      maxFeeds: benefits.maxFeeds,
-      maxUserFeeds: benefits.maxUserFeeds,
-      allowCustomPlaceholders: benefits.allowCustomPlaceholders,
+      maxFeeds: this.deps.config.BACKEND_API_DEFAULT_MAX_FEEDS,
+      maxUserFeeds: limits.maxFeeds,
+      maxDailyArticles: limits.maxDailyArticles,
     };
 
     if (user.avatar) {
@@ -126,14 +118,5 @@ export class DiscordUsersService {
     }
 
     return toReturn;
-  }
-
-  async updateSupporter(
-    userId: string,
-    data: UpdateSupporterInput,
-  ): Promise<void> {
-    if (data.guildIds) {
-      await this.deps.supportersService.setGuilds(userId, data.guildIds);
-    }
   }
 }

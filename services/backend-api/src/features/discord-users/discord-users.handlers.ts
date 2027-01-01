@@ -18,7 +18,7 @@ export async function getMeHandler(
     iconUrl: user.avatarUrl,
     maxFeeds: user.maxFeeds,
     maxUserFeeds: user.maxUserFeeds,
-    allowCustomPlaceholders: user.allowCustomPlaceholders,
+    maxDailyArticles: user.maxDailyArticles,
   });
 }
 

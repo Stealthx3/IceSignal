@@ -146,10 +146,9 @@ export class UserFeedManagementInvitesService {
       return;
     }
 
-    const { maxUserFeeds: maxFeeds } =
-      await this.deps.supportersService.getBenefitsOfDiscordUser(
-        invite.discordUserId,
-      );
+    const maxFeeds = await this.deps.limitsService.getMaxUserFeeds(
+      invite.discordUserId,
+    );
     const limit: FeedLimitScope = {
       scope: "personal",
       discordUserId: invite.discordUserId,

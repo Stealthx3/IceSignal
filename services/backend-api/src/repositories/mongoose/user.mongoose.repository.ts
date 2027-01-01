@@ -121,7 +121,6 @@ const UserSchema = new Schema(
     sessionEpoch: { type: Number },
     preferences: { type: UserPreferencesSchema, default: {} },
     featureFlags: { type: UserFeatureFlagsSchema, default: {} },
-    enableBilling: { type: Boolean },
     externalCredentials: { type: [UserExternalCredentialSchema] },
   },
   { timestamps: true },
@@ -170,7 +169,6 @@ export class UserMongooseRepository
             workspaces: doc.featureFlags.workspaces ?? undefined,
           }
         : undefined,
-      enableBilling: doc.enableBilling ?? undefined,
       externalCredentials: doc.externalCredentials?.map((cred) => {
         let data: Record<string, string> = {};
         if (cred.data) {

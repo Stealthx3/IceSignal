@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import dayjs from "dayjs";
 import type { DiscordApiService } from "../discord-api/discord-api.service";
-import type { SupportersService } from "../supporters/supporters.service";
+import type { LimitsService } from "../limits/limits.service";
 import type {
   IFeedRepository,
   IFeed,
@@ -152,7 +152,7 @@ function getConnectionDisabledCode(
 
 export interface LegacyFeedConversionServiceDeps {
   discordApiService: DiscordApiService;
-  supportersService: SupportersService;
+  limitsService: LimitsService;
   feedRepository: IFeedRepository;
   feedSubscriberRepository: IFeedSubscriberRepository;
   feedFilteredFormatRepository: IFeedFilteredFormatRepository;
@@ -195,8 +195,8 @@ export class LegacyFeedConversionService {
         );
       }
 
-      const [{ maxUserFeeds }, currentUserFeedCount] = await Promise.all([
-        this.deps.supportersService.getBenefitsOfDiscordUser(discordUserId),
+      const [maxUserFeeds, currentUserFeedCount] = await Promise.all([
+        this.deps.limitsService.getMaxUserFeeds(discordUserId),
         this.deps.userFeedRepository.countByOwnership(discordUserId),
       ]);
 
@@ -341,9 +341,6 @@ export class LegacyFeedConversionService {
       disabledCode = UserFeedDisabledCode.FailedRequests;
     }
 
-    const { refreshRateSeconds } =
-      await this.deps.supportersService.getBenefitsOfDiscordUser(discordUserId);
-
     const blockingComparisons = [...(feed.ncomparisons || [])];
     const passingComparisons = [...(feed.pcomparisons || [])];
 
@@ -371,7 +368,7 @@ export class LegacyFeedConversionService {
         dateFormat: profile?.dateFormat || undefined,
         dateTimezone: profile?.timezone || undefined,
       },
-      refreshRateSeconds,
+      refreshRateSeconds: this.deps.limitsService.refreshRateSeconds,
     };
 
     if (feed.checkDates) {

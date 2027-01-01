@@ -8,31 +8,6 @@ export enum UserExternalCredentialStatus {
   Active = "ACTIVE",
 }
 
-// Subscription/billing enums
-export enum SubscriptionStatus {
-  Active = "ACTIVE",
-  Cancelled = "CANCELLED",
-  PastDue = "PAST_DUE",
-  Paused = "PAUSED",
-}
-
-export enum SubscriptionProductKey {
-  Free = "free",
-  Tier1 = "tier1",
-  Tier2 = "tier2",
-  Tier3 = "tier3",
-  Tier3AdditionalFeed = "t3feed",
-}
-
-export enum LegacySubscriptionProductKey {
-  Tier1Legacy = "tier1-legacy",
-  Tier2Legacy = "tier2-legacy",
-  Tier3Legacy = "tier3-legacy",
-  Tier4Legacy = "tier4-legacy",
-  Tier5Legacy = "tier5-legacy",
-  Tier6Legacy = "tier6-legacy",
-}
-
 // Feed connection enums
 export enum FeedConnectionType {
   DiscordChannel = "DISCORD_CHANNEL",
@@ -139,13 +114,6 @@ export enum FeedSubscriberType {
   ROLE = "role",
 }
 
-// Patron enums
-export enum PatronStatus {
-  ACTIVE = "active_patron",
-  FORMER = "former_patron",
-  DECLINED = "declined_patron",
-}
-
 // Notification enums
 export enum NotificationDeliveryAttemptStatus {
   Pending = "pending",
@@ -158,11 +126,4 @@ export enum NotificationDeliveryAttemptType {
   DisabledConnection = "DISABLED_CONNECTION",
   // No longer sent. Kept because stored delivery attempts carry it.
   DisabledFeedsDigest = "DISABLED_FEEDS_DIGEST",
-}
-
-// Supporter enums
-export enum SupporterSource {
-  Paddle = "paddle",
-  Patron = "patron",
-  Manual = "manual",
 }

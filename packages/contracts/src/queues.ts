@@ -21,7 +21,4 @@ export enum MessageBrokerQueue {
   FeedDeleted = "feed.deleted",
   FeedRejectedDisableFeed = "feed.rejected.disable-feed",
   FeedRejectedArticleDisableConnection = "feed.rejected-article.disable-connection",
-
-  // Cross-cutting
-  SyncSupporterDiscordRoles = "sync-supporter-discord-roles",
 }

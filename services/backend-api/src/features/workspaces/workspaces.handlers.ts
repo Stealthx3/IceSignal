@@ -1,7 +1,6 @@
 import type { FastifyRequest, FastifyReply } from "fastify";
 import {
   ApiErrorCode,
-  BadRequestError,
   ConflictError,
   ForbiddenError,
   NotFoundError,
@@ -22,7 +21,7 @@ import type {
   WorkspacePersonalFeedMovesBody,
   WorkspaceSlugParams,
 } from "./workspaces.schemas";
-import { logPaddleIdsBeforeDeletion } from "../../shared/utils/billing";
+import { logPaddleIdsBeforeDeletion } from "../../shared/utils/old-billing";
 
 // Whether the request's user is a site admin (an id in
 // BACKEND_API_ADMIN_USER_IDS, matched against either the internal user id or the
@@ -75,7 +74,7 @@ export async function getWorkspaceHandler(
   request: FastifyRequest<{ Params: WorkspaceSlugParams }>,
   reply: FastifyReply,
 ): Promise<void> {
-  const { workspacesService, supportersService, userRepository } =
+  const { workspacesService, limitsService, userRepository } =
     request.container;
 
   const { workspace, role } = await workspacesService.getWorkspaceForViewer(
@@ -84,8 +83,10 @@ export async function getWorkspaceHandler(
     { asAdmin: isSiteAdmin(request) },
   );
 
-  const { maxFeeds, maxDailyArticles } =
-    await supportersService.getWorkspaceBenefits(workspace.id);
+  const { maxFeeds, maxDailyArticles } = await limitsService.getFeedLimits({
+    scope: "workspace",
+    workspaceId: workspace.id,
+  });
 
   // The workspace's Reddit connection state with named attribution ("Connected
   // by X"), so members always see whose personal grant backs the workspace.
@@ -142,7 +143,7 @@ export async function movePersonalFeedsToWorkspaceHandler(
   }>,
   reply: FastifyReply,
 ): Promise<void> {
-  const { workspacesService, supportersService, personalFeedMovesService } =
+  const { workspacesService, limitsService, personalFeedMovesService } =
     request.container;
   const { workspace } = await workspacesService
     .getWorkspaceForMemberBySlug(
@@ -158,18 +159,17 @@ export async function movePersonalFeedsToWorkspaceHandler(
 
       throw error;
     });
-  const benefits = await supportersService.getWorkspaceBenefits(workspace.id);
-
-  if (benefits.dormant) {
-    throw new BadRequestError(ApiErrorCode.WORKSPACE_NOT_SUBSCRIBED);
-  }
+  const { maxFeeds } = await limitsService.getFeedLimits({
+    scope: "workspace",
+    workspaceId: workspace.id,
+  });
 
   const receipt = await personalFeedMovesService
     .moveToWorkspace({
       discordUserId: request.discordUserId,
       feedIds: request.body.feedIds,
       workspaceId: workspace.id,
-      maxWorkspaceFeeds: benefits.maxFeeds,
+      maxWorkspaceFeeds: maxFeeds,
     })
     .catch((error: unknown) => {
       if (error instanceof PersonalFeedMoveCapacityExceededError) {
@@ -205,6 +205,7 @@ export async function deleteWorkspaceHandler(
     userFeedsService,
     userFeedRepository,
     workspaceRepository,
+    billingRecordsRepository,
   } = request.container;
 
   const { workspace, role } =
@@ -224,7 +225,10 @@ export async function deleteWorkspaceHandler(
     await userFeedsService.bulkDelete(feedIds);
   }
 
-  logPaddleIdsBeforeDeletion("workspace", workspace.paddleCustomer);
+  logPaddleIdsBeforeDeletion(
+    "workspace",
+    await billingRecordsRepository.findPaddleCustomerOfWorkspace(workspace.id),
+  );
   await workspaceRepository.deleteWorkspaceCascade(workspace.id);
 
   // A feed creation that passed its membership check before the cascade can

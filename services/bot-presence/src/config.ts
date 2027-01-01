@@ -5,8 +5,6 @@ import { HelpLinks, toHttpUrl } from "./help-message";
 export interface AppConfig {
   botToken: string;
   botClientId?: string;
-  supporterGuildId?: string;
-  rabbitMqUrl: string;
   helpLinks: HelpLinks;
   presenceStatus: {
     status: DiscordPresenceStatus;
@@ -24,14 +22,6 @@ export function loadConfig(): AppConfig {
   if (!botToken) {
     throw new Error(
       "Config validation failed\nBOT_PRESENCE_DISCORD_BOT_TOKEN is required",
-    );
-  }
-
-  const rabbitMqUrlRaw = process.env.BOT_PRESENCE_RABBITMQ_URL;
-
-  if (!rabbitMqUrlRaw) {
-    throw new Error(
-      "Config validation failed\nBOT_PRESENCE_RABBITMQ_URL is required",
     );
   }
 
@@ -83,8 +73,6 @@ export function loadConfig(): AppConfig {
   return {
     botToken,
     botClientId: process.env.BOT_PRESENCE_DISCORD_BOT_CLIENT_ID,
-    supporterGuildId: process.env.BOT_PRESENCE_SUPPORTER_GUILD_ID,
-    rabbitMqUrl: encodeURI(rabbitMqUrlRaw),
     // The services share one .env, so the backend's settings are the default.
     helpLinks: {
       controlPanelUrl: toHttpUrl(

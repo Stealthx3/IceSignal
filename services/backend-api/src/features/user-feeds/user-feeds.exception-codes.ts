@@ -11,10 +11,6 @@ export const FEED_EXCEPTION_ERROR_CODES: ExceptionErrorCodes = {
     status: 409,
     code: ApiErrorCode.FEED_CHANGED_HANDS,
   },
-  WorkspaceNotSubscribedException: {
-    status: 400,
-    code: ApiErrorCode.WORKSPACE_NOT_SUBSCRIBED,
-  },
   SourceFeedNotFoundException: {
     status: 400,
     code: ApiErrorCode.ADD_FEED_WITH_SOURCE_FEED_NOT_FOUND,
@@ -52,14 +48,6 @@ export const FEED_EXCEPTION_ERROR_CODES: ExceptionErrorCodes = {
   },
   FeedNotFoundException: { status: 400, code: ApiErrorCode.FEED_NOT_FOUND },
   FeedTooLargeException: { status: 400, code: ApiErrorCode.FEED_TOO_LARGE },
-  PremiumFeedsPlanRequiredException: {
-    status: 400,
-    code: ApiErrorCode.PREMIUM_FEEDS_PLAN_REQUIRED,
-  },
-  PremiumFeedsLimitReachedException: {
-    status: 400,
-    code: ApiErrorCode.PREMIUM_FEEDS_LIMIT_REACHED,
-  },
   RedditConnectionRequiredException: {
     status: 400,
     code: ApiErrorCode.REDDIT_CONNECTION_REQUIRED,
@@ -102,10 +90,6 @@ const CHANNEL_PERMISSION_ERROR_CODES: ExceptionErrorCodes = {
   WebhookMissingPermissionsException: {
     status: 403,
     code: ApiErrorCode.WEBHOOKS_MANAGE_MISSING_PERMISSIONS,
-  },
-  InsufficientSupporterLevelException: {
-    status: 400,
-    code: ApiErrorCode.INSUFFICIENT_SUPPORTER_LEVEL,
   },
   DiscordChannelMissingViewPermissionsException: {
     status: 400,

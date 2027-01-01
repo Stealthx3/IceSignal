@@ -61,7 +61,6 @@ export interface IUser {
   sessionEpoch?: number;
   preferences?: IUserPreferences;
   featureFlags?: IUserFeatureFlags;
-  enableBilling?: boolean;
   externalCredentials?: IUserExternalCredential[];
   createdAt: Date;
   updatedAt: Date;

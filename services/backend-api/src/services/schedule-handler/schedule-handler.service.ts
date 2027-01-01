@@ -1,15 +1,11 @@
 import type { UrlFetchTrigger } from "@icesignal/contracts";
 import type { Config } from "../../config";
-import type { SupportersService } from "../supporters/supporters.service";
-import type { UserFeedsService } from "../user-feeds/user-feeds.service";
+import type { LimitsService } from "../limits/limits.service";
 import type { UsersService } from "../users/users.service";
 import type { MessageBrokerService } from "../message-broker/message-broker.service";
 import type {
   IUserFeedRepository,
   RefreshRateSyncInput,
-  MaxDailyArticlesSyncInput,
-  WorkspaceRefreshRateSyncInput,
-  WorkspaceMaxDailyArticlesSyncInput,
   FeedForSlotOffsetRecalculation,
   ScheduledFeedForClockScheduling,
 } from "../../repositories/interfaces/user-feed.types";
@@ -29,16 +25,10 @@ import {
 } from "../../shared/utils/get-feed-request-lookup-details";
 import { UserExternalCredentialType } from "../../repositories/shared/enums";
 import logger from "../../infra/logger";
-import {
-  FREE_PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS,
-  PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS,
-  isBillingEnabled,
-} from "../../shared/utils/billing";
 
 export interface ScheduleHandlerServiceDeps {
   config: Config;
-  supportersService: SupportersService;
-  userFeedsService: UserFeedsService;
+  limitsService: LimitsService;
   usersService: UsersService;
   userFeedRepository: IUserFeedRepository;
   messageBrokerService: MessageBrokerService;
@@ -85,31 +75,21 @@ export class ScheduleHandlerService {
   }
 
   async runMaintenanceOperations(): Promise<void> {
-    const allBenefits =
-      await this.deps.supportersService.getBenefitsOfAllDiscordUsers();
-
-    const refreshRateSyncInput = this.buildRefreshRateSyncInput(allBenefits);
-    const maxDailyArticlesSyncInput =
-      this.buildMaxDailyArticlesSyncInput(allBenefits);
+    const refreshRates: RefreshRateSyncInput = {
+      refreshRateSeconds: this.deps.limitsService.refreshRateSeconds,
+      premiumFloorSeconds:
+        this.deps.config.BACKEND_API_PREMIUM_FEEDS_MIN_REFRESH_RATE_SECONDS,
+    };
 
     await this.deps.usersService.syncLookupKeys();
-    await this.recalculateSlotOffsetsForChangedRates(refreshRateSyncInput);
-    await this.deps.userFeedRepository.syncRefreshRates(refreshRateSyncInput);
-    await this.deps.userFeedRepository.syncMaxDailyArticles(
-      maxDailyArticlesSyncInput,
-    );
-
-    const workspaceSyncInputs = await this.buildWorkspaceSyncInputs();
+    // Slot offsets first: this finds the feeds whose stored rate is about to
+    // change.
     await this.recalculateSlotOffsets(
-      this.deps.userFeedRepository.iterateWorkspaceFeedsForRefreshRateSync(
-        workspaceSyncInputs.refreshRates,
-      ),
+      this.deps.userFeedRepository.iterateFeedsForRefreshRateSync(refreshRates),
     );
-    await this.deps.userFeedRepository.syncWorkspaceRefreshRates(
-      workspaceSyncInputs.refreshRates,
-    );
-    await this.deps.userFeedRepository.syncWorkspaceMaxDailyArticles(
-      workspaceSyncInputs.maxDailyArticles,
+    await this.deps.userFeedRepository.syncRefreshRates(refreshRates);
+    await this.deps.userFeedRepository.syncMaxDailyArticles(
+      this.deps.limitsService.maxDailyArticles,
     );
 
     logger.info("Maintenance operations completed");
@@ -307,6 +287,10 @@ export class ScheduleHandlerService {
     }
   }
 
+  private redditAccountsEnabled(): boolean {
+    return this.deps.config.BACKEND_API_ENABLE_REDDIT_ACCOUNTS === true;
+  }
+
   // Reddit feeds fetch through the redditofficial provider with the
   // credential owner's own OAuth grant: workspace feeds use only the
   // workspace connection, personal feeds only the creator's. The stored
@@ -315,10 +299,6 @@ export class ScheduleHandlerService {
   // plain URL. A reddit feed without a usable credential emits nothing — the
   // feed idles until its owner connects. Non-reddit lookup-key feeds keep
   // fetching their raw URL with the stored key for request-row identity.
-  private redditAccountsEnabled(): boolean {
-    return this.deps.config.BACKEND_API_ENABLE_REDDIT_ACCOUNTS === true;
-  }
-
   private resolveLookupKeyBatchItem(input: {
     url: string;
     usePlatformProvider?: boolean;
@@ -443,177 +423,6 @@ export class ScheduleHandlerService {
     }
 
     return resolved.size;
-  }
-
-  async getValidDiscordUserSupporters(): Promise<
-    Awaited<
-      ReturnType<
-        typeof this.deps.supportersService.getBenefitsOfAllDiscordUsers
-      >
-    >
-  > {
-    const allBenefits =
-      await this.deps.supportersService.getBenefitsOfAllDiscordUsers();
-
-    return allBenefits.filter(({ isSupporter }) => isSupporter);
-  }
-
-  async enforceUserFeedLimits(): Promise<void> {
-    // With supporters off there is no supporter list. The enforcement below
-    // would read that as "nobody is a supporter" and turn off every personal
-    // webhook connection.
-    if (!isBillingEnabled(this.deps.config)) {
-      throw new Error(
-        "enforce-limits did nothing: supporter plans are gone. " +
-          "Without a supporter list it would turn off every personal webhook " +
-          "connection. Feed limits still apply when feeds are added or changed.",
-      );
-    }
-
-    const benefits =
-      await this.deps.supportersService.getBenefitsOfAllDiscordUsers();
-
-    await this.deps.userFeedsService.enforceAllUserFeedLimits(
-      benefits.map(({ discordUserId, maxUserFeeds, refreshRateSeconds }) => ({
-        discordUserId,
-        maxUserFeeds,
-        refreshRateSeconds,
-      })),
-    );
-
-    await this.deps.userFeedsService.enforceAllWorkspaceFeedLimits();
-  }
-
-  // Workspace benefits are resolved per workspace, then grouped by value so the
-  // repo can sync each distinct rate/limit with one update.
-  private async buildWorkspaceSyncInputs(): Promise<{
-    refreshRates: WorkspaceRefreshRateSyncInput;
-    maxDailyArticles: WorkspaceMaxDailyArticlesSyncInput;
-  }> {
-    const workspaceIds =
-      await this.deps.userFeedRepository.getDistinctWorkspaceIdsWithFeeds();
-
-    const workspaceIdsByRate = new Map<number, string[]>();
-    const workspaceIdsByArticles = new Map<number, string[]>();
-
-    await Promise.all(
-      workspaceIds.map(async (workspaceId) => {
-        const { refreshRateSeconds, maxDailyArticles } =
-          await this.deps.supportersService.getWorkspaceBenefits(workspaceId);
-
-        const byRate = workspaceIdsByRate.get(refreshRateSeconds);
-        if (byRate) {
-          byRate.push(workspaceId);
-        } else {
-          workspaceIdsByRate.set(refreshRateSeconds, [workspaceId]);
-        }
-
-        const byArticles = workspaceIdsByArticles.get(maxDailyArticles);
-        if (byArticles) {
-          byArticles.push(workspaceId);
-        } else {
-          workspaceIdsByArticles.set(maxDailyArticles, [workspaceId]);
-        }
-      }),
-    );
-
-    return {
-      refreshRates: {
-        workspaceLimits: Array.from(workspaceIdsByRate.entries()).map(
-          ([refreshRateSeconds, ids]) => ({
-            workspaceIds: ids,
-            refreshRateSeconds,
-          }),
-        ),
-        premiumFloorSeconds:
-          this.deps.config.BACKEND_API_PREMIUM_FEEDS_MIN_REFRESH_RATE_SECONDS,
-      },
-      maxDailyArticles: {
-        workspaceLimits: Array.from(workspaceIdsByArticles.entries()).map(
-          ([maxDailyArticles, ids]) => ({
-            workspaceIds: ids,
-            maxDailyArticles,
-          }),
-        ),
-      },
-    };
-  }
-
-  private buildRefreshRateSyncInput(
-    benefits: Awaited<
-      ReturnType<
-        typeof this.deps.supportersService.getBenefitsOfAllDiscordUsers
-      >
-    >,
-  ): RefreshRateSyncInput {
-    const validSupporters = benefits.filter(({ isSupporter }) => isSupporter);
-
-    const supportersByRate = new Map<number, string[]>();
-    for (const s of validSupporters) {
-      const existing = supportersByRate.get(s.refreshRateSeconds);
-      if (existing) {
-        existing.push(s.discordUserId);
-      } else {
-        supportersByRate.set(s.refreshRateSeconds, [s.discordUserId]);
-      }
-    }
-
-    return {
-      supporterLimits: Array.from(supportersByRate.entries()).map(
-        ([refreshRateSeconds, discordUserIds]) => ({
-          discordUserIds,
-          refreshRateSeconds,
-        }),
-      ),
-      defaultRefreshRateSeconds: this.defaultRefreshRateSeconds,
-      premiumFloorSeconds:
-        this.deps.config.BACKEND_API_PREMIUM_FEEDS_MIN_REFRESH_RATE_SECONDS,
-      defaultPremiumFloorSeconds: isBillingEnabled(this.deps.config)
-        ? FREE_PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS
-        : 0,
-      supporterPremiumFloorSeconds: isBillingEnabled(this.deps.config)
-        ? PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS
-        : 0,
-    };
-  }
-
-  private buildMaxDailyArticlesSyncInput(
-    benefits: Awaited<
-      ReturnType<
-        typeof this.deps.supportersService.getBenefitsOfAllDiscordUsers
-      >
-    >,
-  ): MaxDailyArticlesSyncInput {
-    const validSupporters = benefits.filter(({ isSupporter }) => isSupporter);
-
-    const supportersByArticles = new Map<number, string[]>();
-    for (const s of validSupporters) {
-      const existing = supportersByArticles.get(s.maxDailyArticles);
-      if (existing) {
-        existing.push(s.discordUserId);
-      } else {
-        supportersByArticles.set(s.maxDailyArticles, [s.discordUserId]);
-      }
-    }
-
-    return {
-      supporterLimits: Array.from(supportersByArticles.entries()).map(
-        ([maxDailyArticles, discordUserIds]) => ({
-          discordUserIds,
-          maxDailyArticles,
-        }),
-      ),
-      defaultMaxDailyArticles:
-        this.deps.supportersService.maxDailyArticlesDefault,
-    };
-  }
-
-  private async recalculateSlotOffsetsForChangedRates(
-    input: RefreshRateSyncInput,
-  ): Promise<void> {
-    await this.recalculateSlotOffsets(
-      this.deps.userFeedRepository.iterateFeedsForRefreshRateSync(input),
-    );
   }
 
   private async recalculateSlotOffsets(

@@ -103,10 +103,6 @@ export const CREATE_CONNECTION_EXCEPTION_ERROR_CODES: ExceptionErrorCodes = {
     status: 403,
     code: ApiErrorCode.WEBHOOKS_MANAGE_MISSING_PERMISSIONS,
   },
-  InsufficientSupporterLevelException: {
-    status: 400,
-    code: ApiErrorCode.INSUFFICIENT_SUPPORTER_LEVEL,
-  },
   DiscordChannelMissingViewPermissionsException: {
     status: 400,
     code: ApiErrorCode.FEED_MISSING_VIEW_CHANNEL_PERMISSION,
@@ -149,10 +145,6 @@ export const UPDATE_CONNECTION_EXCEPTION_ERROR_CODES: ExceptionErrorCodes = {
   WebhookMissingPermissionsException: {
     status: 403,
     code: ApiErrorCode.WEBHOOKS_MANAGE_MISSING_PERMISSIONS,
-  },
-  InsufficientSupporterLevelException: {
-    status: 400,
-    code: ApiErrorCode.INSUFFICIENT_SUPPORTER_LEVEL,
   },
   InvalidFilterExpressionException: {
     status: 400,
