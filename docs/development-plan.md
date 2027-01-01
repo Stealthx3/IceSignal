@@ -225,7 +225,7 @@ If upstream's platform-provider hook is in the fork, decide on fork day whether 
 |---|---|---|
 | **Atom** | Existing parser | `feedparser` already reads Atom. The work is tests and making Atom visible as a source type in the control panel. |
 | **JSON Feed 1.1** | Pull | Small; proves the adapter contract. |
-| **YouTube** | Pull | The official Data API, with each operator's own key; off without one. No fallback to the channel's Atom feed, which YouTube's robots.txt disallows. WebSub may come later as a trigger. Waits on two open points in YouTube's terms. |
+| **YouTube** | Pull | The official Data API, with each operator's own key; off without one. No fallback to the channel's Atom feed, which YouTube's robots.txt disallows. WebSub may come later as a trigger. Everyone who uses an instance agrees to its terms at sign-in. Comes after the billing removal ([decision](decisions/2026-12-31-youtube-data-api.md)). |
 | **Reddit** | Pull | IceSignal's own adapter, independent of upstream's private platform package (see the Reddit note in chapter 3). |
 | **GitHub** | Pull | Releases and tags through the GitHub API, using conditional requests to stay within rate limits. |
 | **Mastodon** | Push or pull | An account's public posts through the Mastodon API or streaming. A full ActivityPub follower can come later. |
@@ -283,6 +283,7 @@ Upstream already isolates Discord in `delivery/discord/`, which is the branching
 | 2026-11-28 | Production runs the all-in-one app image. |
 | 2026-11-28 | If upstream's platform-provider hook is in `main` on fork day, it is evaluated then, and IceSignal either builds on it or removes it. |
 | 2026-12-31 | YouTube goes through the official Data API with each operator's own key, not through WebSub with the channel's Atom feed as fallback. |
+| 2026-12-31 | YouTube is built and released, with two open points in its terms accepted. Everyone who uses an instance, with or without YouTube, agrees to its terms and privacy policy at sign-in, and the old channel addresses are no longer fetched from the same release on ([decision](decisions/2026-12-31-youtube-data-api.md)). |
 
 # Open items
 
