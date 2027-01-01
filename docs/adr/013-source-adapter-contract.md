@@ -38,7 +38,7 @@ The owner chose option C: keep upstream's fetch seam, put an in-repo registry be
 | 1 | `user-feeds-next` reads JSON Feed 1.0 and 1.1, so JSON Feed sources work end to end. This ADR. |
 | 2 | An in-repo registry replaces `require('@synzen/platform-adapters')`. Adapter routing no longer depends on `usePlatformProvider`, and the private optional dependency goes. |
 | 3 | GitHub (releases and tags) and Reddit as pull adapters that return JSON Feed. |
-| 4 | YouTube as a pull adapter on the official Data API, with the operator's own key and off without one. It never falls back to the channel's Atom feed: YouTube's robots.txt disallows that path (corrected 31 Dec 2026). No code until the owner has decided on two open points in YouTube's terms. |
+| 4 | YouTube as a pull adapter on the official Data API, with the operator's own key and off without one. It never falls back to the channel's Atom feed: YouTube's robots.txt disallows that path (corrected 31 Dec 2026). The owner accepted the two open points in YouTube's terms on 31 Dec 2026 ([decision](../decisions/2026-12-31-youtube-data-api.md)). It comes after the billing removal. |
 | 5 | Source kind and configuration on the feed, and web page changes. |
 | 6 | `ingest-gateway`, then Mastodon and Bluesky. |
 
