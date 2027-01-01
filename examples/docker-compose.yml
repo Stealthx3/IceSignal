@@ -12,8 +12,6 @@ services:
         condition: service_healthy
       mongo:
         condition: service_started
-    environment:
-    - BOT_PRESENCE_RABBITMQ_URL=${BOT_PRESENCE_RABBITMQ_URL:-amqp://rabbitmq-broker:5672}
     networks:
     - monitorss-default
     image: ghcr.io/stealthx3/icesignal-bot-presence:${ICESIGNAL_VERSION:?Set ICESIGNAL_VERSION to an IceSignal release, for example 0.1.0}
