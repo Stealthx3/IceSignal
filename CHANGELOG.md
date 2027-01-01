@@ -18,4 +18,5 @@ What operators need to know, newest first. Each release's full list of changes i
 ### Changed
 
 - The control panel no longer asks Google for the icons of the sites people follow. It shows the first letter of the site in a coloured circle instead.
+- The control panel has no billing pages any more: no plans, checkout, billing settings or Patreon notices. A link to one of them shows "not found".
 - The message preview shows the browser's own emoji. It used to load a picture of each one from `twemoji.maxcdn.com`.

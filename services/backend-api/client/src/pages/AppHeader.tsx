@@ -7,11 +7,7 @@ import { LogoutButton } from "@/features/auth";
 import { useDiscordBot, useDiscordUserMe } from "@/features/discordUser";
 import { SearchFeedsModal, useFeedScope } from "@/features/feed";
 import { useInstanceLinks } from "@/features/instance";
-import {
-  CreateWorkspaceDialog,
-  WorkspaceDormantBanner,
-  WorkspaceSwitcher,
-} from "@/features/workspaces";
+import { CreateWorkspaceDialog, WorkspaceSwitcher } from "@/features/workspaces";
 import { pages } from "../constants";
 import RouteParams from "../types/RouteParams";
 import { NewHeader } from "../components";
@@ -64,10 +60,6 @@ export const AppHeader = ({ invertBackground }: Props) => {
           />
         }
       />
-      {/* Workspace-level (account-scope) banner sits below the global header, above page
-          content — it self-gates via useCurrentWorkspace(), which is null outside a
-          workspace scope, so personal routes render nothing here. */}
-      <WorkspaceDormantBanner />
       <CreateWorkspaceDialog
         isOpen={createWorkspaceDisclosure.open}
         onClose={createWorkspaceDisclosure.onClose}

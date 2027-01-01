@@ -11,8 +11,7 @@ export const useDeleteWorkspace = () => {
       queryClient.invalidateQueries({ queryKey: ["workspaces"], exact: false });
       // Evict (not just invalidate) the per-slug detail cache so a workspace
       // later created with the same slug cannot read the deleted workspace's
-      // id from cache. That stale id would flow into checkout custom_data and
-      // bill a subscription to a workspace that no longer exists.
+      // id from cache.
       queryClient.removeQueries({ queryKey: ["workspace", { workspaceSlug }] });
     },
   });

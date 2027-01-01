@@ -1,6 +1,5 @@
 export * from "./useWorkspaces";
 export * from "./useWorkspace";
-export * from "./useOwnedWorkspace";
 export * from "./useCreateWorkspace";
 export * from "./useUpdateWorkspace";
 export * from "./useSendEmailVerification";
@@ -21,7 +20,4 @@ export * from "./useTransferWorkspaceOwnership";
 export * from "./useLeaveWorkspace";
 export * from "./useDeleteWorkspace";
 export * from "./useDisconnectWorkspaceReddit";
-export * from "./useWorkspaceBilling";
-export * from "./useWorkspaceActivationPolling";
-export * from "./useRefetchFeedsOnWorkspaceActivation";
 export * from "./useMovePersonalFeedsToWorkspace";

@@ -9,7 +9,6 @@ import {
   DialogFooter,
   DialogCloseTrigger,
 } from "@/components/ui/dialog";
-import { Alert } from "@/components/ui/alert";
 import { Field } from "@/components/ui/field";
 import { InlineErrorAlert } from "@/components/InlineErrorAlert";
 import { PrimaryActionButton } from "@/components/PrimaryActionButton";
@@ -17,7 +16,7 @@ import { DestructiveActionButton } from "@/components/DestructiveActionButton";
 import { SettingsSection } from "@/components/SettingsSection";
 import { getStandardErrorCodeMessage, ApiErrorCode } from "@/utils/getStandardErrorCodeMessage";
 import type ApiAdapterError from "@/utils/ApiAdapterError";
-import { pages, ProductKey } from "@/constants";
+import { pages } from "@/constants";
 import { useUserMe } from "../../../discordUser";
 import { getLogout } from "../../../auth";
 import { useSendAccountDeletionCode, useDeleteMyAccount } from "../../hooks";
@@ -72,14 +71,6 @@ export const DeleteAccountSection = () => {
 
   const user = data?.result;
   const verifiedEmail = user?.verifiedEmail;
-  // Mirrors the server-side ACCOUNT_DELETE_ACTIVE_SUBSCRIPTION guard so the
-  // blocker is explained up front instead of as a failed request. A guardrail
-  // only — the server re-checks at send and delete time.
-  const hasBlockingSubscription =
-    !!user?.enableBilling &&
-    user.subscription.product.key !== ProductKey.Free &&
-    user.subscription.status !== "CANCELLED" &&
-    !user.subscription.cancellationDate;
 
   return (
     <SettingsSection
@@ -99,8 +90,6 @@ export const DeleteAccountSection = () => {
         isOpen={isOpen}
         onClose={() => setIsOpen(false)}
         verifiedEmail={verifiedEmail}
-        hasBlockingSubscription={hasBlockingSubscription}
-        isOnPatreon={!!user?.isOnPatreon}
       />
     </SettingsSection>
   );
@@ -110,17 +99,9 @@ interface DialogProps {
   isOpen: boolean;
   onClose: () => void;
   verifiedEmail?: string;
-  hasBlockingSubscription: boolean;
-  isOnPatreon: boolean;
 }
 
-const DeleteAccountDialog = ({
-  isOpen,
-  onClose,
-  verifiedEmail,
-  hasBlockingSubscription,
-  isOnPatreon,
-}: DialogProps) => {
+const DeleteAccountDialog = ({ isOpen, onClose, verifiedEmail }: DialogProps) => {
   const [stage, setStage] = useState<Stage>("consequences");
   const [code, setCode] = useState("");
   const [confirmAttempted, setConfirmAttempted] = useState(false);
@@ -146,7 +127,6 @@ const DeleteAccountDialog = ({
   const isSending = sendStatus === "pending";
   const isDeleting = deleteStatus === "pending";
   const inCooldown = cooldownRemaining > 0;
-  const blocked = hasBlockingSubscription;
 
   useEffect(() => {
     if (cooldownRemaining <= 0) {
@@ -180,7 +160,7 @@ const DeleteAccountDialog = ({
   const handleSendCode = async (event: React.SyntheticEvent) => {
     event.preventDefault();
 
-    if (isSending || inCooldown || blocked) {
+    if (isSending || inCooldown) {
       return;
     }
 
@@ -248,27 +228,14 @@ const DeleteAccountDialog = ({
           Financial records required for legal compliance are retained with your email address
           removed. This cannot be undone.
         </Text>
-        {isOnPatreon && (
-          <Alert status="warning" role={undefined} title="You have a Patreon pledge">
-            Deleting your account does not cancel your Patreon pledge. Cancel it on patreon.com to
-            avoid further charges.
-          </Alert>
+        {verifiedEmail ? (
+          <Text>
+            To continue, we&apos;ll send a one-time confirmation code to{" "}
+            <chakra.strong>{verifiedEmail}</chakra.strong>.
+          </Text>
+        ) : (
+          <Text>To continue, confirm the permanent deletion below.</Text>
         )}
-        {hasBlockingSubscription && (
-          <Alert status="warning" role={undefined} title="Active subscription">
-            You have an active subscription. Cancel it in the Billing section of this page; once it
-            is cancelled, you can delete your account.
-          </Alert>
-        )}
-        {!blocked &&
-          (verifiedEmail ? (
-            <Text>
-              To continue, we&apos;ll send a one-time confirmation code to{" "}
-              <chakra.strong>{verifiedEmail}</chakra.strong>.
-            </Text>
-          ) : (
-            <Text>To continue, confirm the permanent deletion below.</Text>
-          ))}
         {sendError && (
           <InlineErrorAlert
             title="Failed to send code"
@@ -288,26 +255,21 @@ const DeleteAccountDialog = ({
         <Button variant="ghost" onClick={onClose}>
           Cancel
         </Button>
-        {!blocked &&
-          (verifiedEmail ? (
-            <PrimaryActionButton
-              loading={isSending}
-              loadingText="Sending..."
-              onClick={handleSendCode}
-            >
-              Send confirmation code
-            </PrimaryActionButton>
-          ) : (
-            <Button
-              variant="solid"
-              colorPalette="red"
-              loading={isDeleting}
-              loadingText="Deleting..."
-              onClick={handleDeleteWithoutEmail}
-            >
-              Permanently delete account
-            </Button>
-          ))}
+        {verifiedEmail ? (
+          <PrimaryActionButton loading={isSending} loadingText="Sending..." onClick={handleSendCode}>
+            Send confirmation code
+          </PrimaryActionButton>
+        ) : (
+          <Button
+            variant="solid"
+            colorPalette="red"
+            loading={isDeleting}
+            loadingText="Deleting..."
+            onClick={handleDeleteWithoutEmail}
+          >
+            Permanently delete account
+          </Button>
+        )}
       </>
     );
   } else if (stage === "code") {

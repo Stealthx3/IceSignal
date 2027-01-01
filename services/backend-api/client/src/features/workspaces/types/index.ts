@@ -1,4 +1,4 @@
-import { array, boolean, InferType, mixed, number, object, string } from "yup";
+import { boolean, InferType, mixed, number, object, string } from "yup";
 
 export const WORKSPACE_ROLES = ["owner", "admin"] as const;
 
@@ -20,11 +20,6 @@ export const WorkspaceSchema = object({
     .oneOf([...WORKSPACE_ROLES])
     .nullable()
     .defined(),
-  // Whether the workspace has no usable subscription and so needs billing,
-  // whether it never activated one or had it cancelled. Present on the list
-  // endpoint so callers can route an owner to billing without a per-slug detail
-  // fetch. Always false when billing is disabled (self-host).
-  needsBilling: boolean().optional().default(false),
   // The workspace's feed limit. Present on the detail endpoint; the list endpoint
   // omits it, so it is optional.
   maxFeeds: number().optional(),
@@ -41,49 +36,9 @@ export const WorkspaceSchema = object({
     .nullable()
     .optional()
     .default(undefined),
-  // The workspace's own Paddle subscription (detail endpoint only). `null`
-  // means the workspace has no active subscription (dormant when billing is
-  // enabled; simply absent when self-hosted without Paddle).
-  subscription: object({
-    productKey: string().required(),
-    status: string().required(),
-    cancellationDate: string().nullable(),
-    nextBillDate: string().nullable(),
-    billingInterval: string().oneOf(["month", "year"]).required(),
-    billingPeriodEnd: string().required(),
-    currencyCode: string().required(),
-    // The workspace's billing email (per-workspace, owner-editable). Present
-    // only for the owner (the detail endpoint omits it for other roles).
-    billingEmail: string().optional(),
-    addons: array(
-      object({
-        key: string().required(),
-        quantity: number().required(),
-      }).required(),
-    ).optional(),
-  })
-    .nullable()
-    .optional()
-    .default(undefined),
-  // Whether the viewer can convert their personal subscription into this
-  // workspace (detail endpoint only). `null` when conversion is not on offer
-  // (not the owner, the workspace is already funded, or billing is disabled).
-  // `eligible: false` with a reason marks an owner whose personal plan is too
-  // low (Free / Tier 1) to fund a workspace.
-  conversion: object({
-    eligible: boolean().required(),
-    // Present when eligible: the moving plan's feed limit (base tier + carried
-    // add-ons), used for the "Selected N / M slots" capacity counter.
-    feedLimit: number().optional(),
-    ineligibleReason: string().oneOf(["PERSONAL_PLAN_INELIGIBLE"]).optional(),
-  })
-    .nullable()
-    .optional()
-    .default(undefined),
 }).required();
 
 export type Workspace = InferType<typeof WorkspaceSchema>;
-export type WorkspaceSubscription = NonNullable<Workspace["subscription"]>;
 
 /**
  * The fuller workspace document returned by create/update (`POST`/`PATCH /workspaces`),

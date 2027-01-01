@@ -231,7 +231,6 @@ describe("MovePersonalFeedsAction", () => {
   it("explains full workspace capacity in the disabled menu action", async () => {
     const { user } = renderAction({
       allowance: 0,
-      workspaceRole: "owner",
       presentation: "menu",
       workspaceHasActiveRedditGrant: true,
     });
@@ -243,29 +242,6 @@ describe("MovePersonalFeedsAction", () => {
         name: "Move personal feeds — workspace full",
       }),
     ).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByRole("menuitem", { name: "Manage feed capacity" })).toHaveAttribute(
-      "href",
-      "/workspaces/workspace-one/settings/billing",
-    );
-  });
-
-  it("directs admins to the owner when the workspace is full", async () => {
-    const { user } = renderAction({
-      allowance: 0,
-      workspaceRole: "admin",
-      presentation: "menu",
-    });
-
-    await user.click(screen.getByRole("button", { name: "More ways to add feeds" }));
-
-    expect(
-      await screen.findByRole("menuitem", {
-        name: "Move personal feeds — contact the owner for capacity",
-      }),
-    ).toHaveAttribute("aria-disabled", "true");
-    expect(
-      screen.queryByRole("menuitem", { name: "Manage feed capacity" }),
-    ).not.toBeInTheDocument();
   });
 
   it("opens the move dialog from the menu presentation", async () => {

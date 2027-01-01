@@ -8,7 +8,6 @@ import { pages } from "@/constants";
 import { InlineErrorAlert } from "@/components/InlineErrorAlert";
 import { PrimaryActionButton } from "@/components/PrimaryActionButton";
 import { useUserMe } from "@/features/discordUser";
-import { usePaddleContext } from "@/features/subscriptionProducts";
 import { isReservedSlug, SLUG_PATTERN, slugifyPreview } from "@/utils/slugify";
 import ApiAdapterError from "@/utils/ApiAdapterError";
 import { isServerWordedErrorCode } from "@/utils/serverWordedErrorCodes";
@@ -47,11 +46,6 @@ type FormData = InferType<typeof formSchema>;
 interface Props {
   isOpen: boolean;
   onClose: () => void;
-  // Override where the user lands after the workspace is created. Defaults to
-  // the new workspace's feeds page. The pricing dialog supplies one that routes
-  // to billing carrying the capacity the user picked on the slider, so the count
-  // shown on the CTA is not silently dropped.
-  onCreated?: (workspaceSlug: string) => void;
 }
 
 const FORM_ID = "create-workspace-form";
@@ -59,26 +53,14 @@ const FORM_ID = "create-workspace-form";
 const WORKSPACE_VALUE_EXPLAINER =
   "A workspace is a shared space where you and your team manage feeds together.";
 
-// Short, honest billing line shown from the first screen so a "this is free"
-// assumption can't form before the user invests any effort.
-const WORKSPACE_BILLING_CAVEAT =
-  "Creating one is free. Adding feeds needs a separate workspace plan.";
-
-// Fuller reassurance shown once the user is committing (naming the workspace),
-// where the "your personal feeds aren't affected" comfort matters most.
-const WORKSPACE_BILLING_EXPLAINER =
-  `${WORKSPACE_VALUE_EXPLAINER} Creating one is free. Your personal feeds stay free and aren't` +
-  " affected. Adding feeds to a workspace needs a separate workspace plan.";
-
 const VERIFY_EMAIL_INTRO =
   "Workspaces let you invite people by email, so first let's confirm yours.";
 
-export const CreateWorkspaceDialog = ({ isOpen, onClose, onCreated }: Props) => {
+export const CreateWorkspaceDialog = ({ isOpen, onClose }: Props) => {
   const navigate = useNavigate();
   const { data: userMe } = useUserMe();
   const verifiedEmail = userMe?.result.verifiedEmail;
   const discordEmail = userMe?.result.email;
-  const { isConfigured: billingConfigured } = usePaddleContext();
 
   const { mutateAsync, error, reset } = useCreateWorkspace();
   const [slugTouched, setSlugTouched] = useState(false);
@@ -128,12 +110,7 @@ export const CreateWorkspaceDialog = ({ isOpen, onClose, onCreated }: Props) => 
     try {
       const { result } = await mutateAsync({ details: { name, slug } });
       onClose();
-
-      if (onCreated) {
-        onCreated(result.slug);
-      } else {
-        navigate(pages.userFeeds({ workspaceSlug: result.slug }));
-      }
+      navigate(pages.userFeeds({ workspaceSlug: result.slug }));
     } catch (err: unknown) {
       const apiError = err as ApiAdapterError;
 
@@ -146,20 +123,6 @@ export const CreateWorkspaceDialog = ({ isOpen, onClose, onCreated }: Props) => 
     }
   };
 
-  // Before verification, lead with the value one-liner plus a short billing caveat;
-  // the fuller reassurance ("personal feeds aren't affected") is reserved for the
-  // naming step, where the user is committing. With billing unconfigured (self-host),
-  // no billing copy is shown at all.
-  const resolveExplainer = () => {
-    if (!billingConfigured) {
-      return WORKSPACE_VALUE_EXPLAINER;
-    }
-
-    return verifiedEmail
-      ? WORKSPACE_BILLING_EXPLAINER
-      : `${WORKSPACE_VALUE_EXPLAINER} ${WORKSPACE_BILLING_CAVEAT}`;
-  };
-
   return (
     <DialogRoot open={isOpen} onOpenChange={(e) => !e.open && onClose()}>
       <DialogContent>
@@ -170,7 +133,7 @@ export const CreateWorkspaceDialog = ({ isOpen, onClose, onCreated }: Props) => 
           <DialogCloseTrigger />
           <DialogBody>
             <Text color="fg.muted" mb={4}>
-              {resolveExplainer()}
+              {WORKSPACE_VALUE_EXPLAINER}
             </Text>
             {!verifiedEmail ? (
               <VerifyEmailStep

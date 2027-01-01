@@ -201,11 +201,6 @@ const MemberRow = ({
   // gate the client cannot see, so this only governs whether the affordance is
   // offered, not the authorization itself.
   const showTransfer = !isSelf && canManageOthers && member.role === "admin";
-  // The workspace's subscription stays on the previous owner's payment method
-  // after a transfer until the new owner updates it, so warn only when there is
-  // actually a live subscription to bill.
-  const hasSubscription = !!workspace?.subscription;
-
   const onOpenChange = (open: boolean) => {
     setConfirmOpen(open);
 
@@ -286,20 +281,7 @@ const MemberRow = ({
           open={transferOpen}
           onOpenChange={onTransferOpenChange}
           title="Transfer ownership?"
-          descriptionNode={
-            <Stack gap={3}>
-              <Text>
-                This member will become the owner of this workspace, and you will become an admin.
-                Only the owner can delete the workspace or manage its billing.
-              </Text>
-              {hasSubscription && (
-                <Text>
-                  This workspace&apos;s subscription will keep billing your payment method until the
-                  new owner updates it from the billing settings.
-                </Text>
-              )}
-            </Stack>
-          }
+          description="This member will become the owner of this workspace, and you will become an admin. Only the owner can delete the workspace."
           confirmationPhrase={workspace?.name}
           okText="Transfer ownership"
           error={resolveErrorMessage(transferError)}

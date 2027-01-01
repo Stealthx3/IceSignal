@@ -1,7 +1,6 @@
 /* eslint-disable import/no-extraneous-dependencies */
 import { setupServer } from "msw/node";
 import { http, HttpResponse } from "msw";
-import premiumFeedPolicy from "@/shared/premium-feed-policy.json";
 
 /**
  * MSW node server for the unit/component test environment.
@@ -22,13 +21,6 @@ import premiumFeedPolicy from "@/shared/premium-feed-policy.json";
 const handlers = [
   http.get("/api/v1/curated-feeds/discovery-hints", () =>
     HttpResponse.json({ result: { hints: [] } }),
-  ),
-  http.get("/api/v1/subscription-products/premium-feed-policy", () =>
-    HttpResponse.json({ data: {
-      freeMinimumIntervalSeconds: Math.max(premiumFeedPolicy.freePersonal.minimumIntervalSeconds, premiumFeedPolicy.defaultProviderMinimumIntervalSeconds),
-      personalMinimumIntervalSeconds: Math.max(premiumFeedPolicy.personal.minimumIntervalSeconds, premiumFeedPolicy.defaultProviderMinimumIntervalSeconds),
-      workspaceMinimumIntervalSeconds: Math.max(premiumFeedPolicy.paidPlanMinimumIntervalSeconds, premiumFeedPolicy.defaultProviderMinimumIntervalSeconds),
-    } }),
   ),
   http.get("/api/v1/users/@me", () => HttpResponse.json({ result: {} })),
   http.get("/api/v1/discord-users/@me", () => HttpResponse.json({ result: {} })),

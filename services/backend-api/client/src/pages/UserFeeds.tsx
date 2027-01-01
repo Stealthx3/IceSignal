@@ -51,7 +51,6 @@ import { ApiErrorCode } from "../utils/getStandardErrorCodeMessage";
 import ApiAdapterError from "../utils/ApiAdapterError";
 import { pages } from "../constants";
 import { BoxConstrained, ConfirmModal, Panel } from "../components";
-import { DismissableAlert } from "../components/DismissableAlert";
 import { PrimaryActionButton } from "@/components/PrimaryActionButton";
 import { UserFeedStatusFilterContext, useMultiSelectUserFeedContext } from "@/features/feed";
 
@@ -63,12 +62,7 @@ import {
 import { CopyUserFeedSettingsDialog } from "../features/feed/components/CopyUserFeedSettingsDialog";
 import { SetupChecklist } from "../features/feed/components/SetupChecklist";
 import { useUnconfiguredFeeds } from "../features/feed/hooks/useUnconfiguredFeeds";
-import {
-  useCurrentWorkspace,
-  useJustConvertedWorkspace,
-  MovePersonalFeedsAction,
-  WorkspaceActivationEmptyState,
-} from "@/features/workspaces";
+import { useCurrentWorkspace, MovePersonalFeedsAction } from "@/features/workspaces";
 import { MenuRoot, MenuTrigger, MenuContent, MenuItem, MenuSeparator } from "@/components/ui/menu";
 import { WorkspaceFeedDiscoveryEmptyState } from "./WorkspaceFeedDiscoveryEmptyState";
 
@@ -95,8 +89,7 @@ const UserFeedsInner: React.FC = () => {
   const { t } = useTranslation();
   const { state } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { workspaceId, workspaceSlug, workspaceDormant, redditConnection } =
-    useFeedScope();
+  const { workspaceId, workspaceSlug, redditConnection } = useFeedScope();
   const scope = useMemo(() => (workspaceSlug ? { workspaceSlug } : undefined), [workspaceSlug]);
   const currentWorkspace = useCurrentWorkspace();
   const { data: userMeData } = useUserMe();
@@ -144,7 +137,7 @@ const UserFeedsInner: React.FC = () => {
       },
     },
     {
-      enabled: !!workspaceId && !workspaceDormant,
+      enabled: !!workspaceId,
     },
   );
   const { mutateAsync: retryFailedFeeds } = useRetryFailedFeeds();
@@ -287,11 +280,6 @@ const UserFeedsInner: React.FC = () => {
   // positive count gave way to 0 and no add-session is in progress. It is NOT cleared
   // when a transient/lagging refetch re-delivers total === 0 mid add-session, which would
   // otherwise wipe the "N feeds added" badges for feeds whose own refetch hasn't landed.
-  //
-  // A dormant workspace is excluded: its empty feed list shows the activation pitch, not
-  // discovery, so there is no add-first-feeds session to keep open. Starting one here would
-  // outlive the dormant->active transition and suppress the table once a personal-plan
-  // conversion re-homes feeds into the workspace (the feeds would not appear until reload).
   useEffect(() => {
     if (userFeedsResultsAreStale || userFeedsResults?.total === undefined) {
       return;
@@ -301,47 +289,14 @@ const UserFeedsInner: React.FC = () => {
     const wentPositiveToEmpty = total === 0 && (prevTotalRef.current ?? 0) > 0;
     prevTotalRef.current = total;
 
-    if (total === 0 && !workspaceDormant) {
+    if (total === 0) {
       setAddingSessionScope(scopeKey);
     }
 
     if (wentPositiveToEmpty && !isAddingSession) {
       resetSessionState();
     }
-  }, [
-    userFeedsResults,
-    userFeedsResultsAreStale,
-    isAddingSession,
-    resetSessionState,
-    scopeKey,
-    workspaceDormant,
-  ]);
-
-  // When a workspace activates (its subscription first appears, e.g. a personal-plan
-  // conversion), end any add-first-feeds session for this scope. The feeds that arrive
-  // came from the conversion, not from the user adding them in discovery, so discovery
-  // must give way to the table. This also defends against the brief settling window
-  // where dormancy has cleared but the empty feed count has not yet refetched: a session
-  // started in that window would otherwise latch discovery open over the re-homed feeds.
-  const wasWorkspaceSubscribedRef = useRef(!!currentWorkspace?.subscription);
-  useEffect(() => {
-    const isSubscribed = !!currentWorkspace?.subscription;
-
-    if (isSubscribed && !wasWorkspaceSubscribedRef.current) {
-      setAddingSessionScope((current) => (current === scopeKey ? null : current));
-    }
-
-    wasWorkspaceSubscribedRef.current = isSubscribed;
-  }, [currentWorkspace?.subscription, scopeKey]);
-
-  // One-time confirmation that a personal-plan conversion just landed: without it
-  // the activation pitch silently gives way to the feed table, leaving the owner
-  // unsure the move worked or which scope they are now viewing. Set when the owner
-  // confirms the move; read here once the workspace has activated and the table
-  // (this active return) renders.
-  const { justConverted: showConvertedBanner, clearConverted: dismissConvertedBanner } =
-    useJustConvertedWorkspace();
-
+  }, [userFeedsResults, userFeedsResultsAreStale, isAddingSession, resetSessionState, scopeKey]);
 
   const addedFeedKeys = useMemo(
     () =>
@@ -706,7 +661,7 @@ const UserFeedsInner: React.FC = () => {
 
   // In-scope settings affordance: once inside a workspace, its name, a one-line
   // description, and its settings are shown on-page rather than buried in the header
-  // switcher menu. Shared between the dormant and active returns so the two stay in sync.
+  // switcher menu.
   const workspaceHeader = currentWorkspace && (
     <Flex alignItems="center" justifyContent="space-between" gap={4} flexWrap="wrap" mt={4}>
       <Stack gap={0}>
@@ -726,19 +681,6 @@ const UserFeedsInner: React.FC = () => {
     </Flex>
   );
 
-  // Pay-at-blocked-intent: a dormant workspace with no feeds shows the
-  // activation empty state instead of the add-feed experience (which the
-  // server would reject anyway). With existing (disabled) feeds, the list
-  // stays visible so nothing looks deleted; the banner carries the message.
-  if (workspaceDormant && userFeedsResults && userFeedsResults.total === 0) {
-    return (
-      <Stack gap={4}>
-        {workspaceHeader}
-        <WorkspaceActivationEmptyState />
-      </Stack>
-    );
-  }
-
   return (
     <>
       <Stack gap={4}>
@@ -746,14 +688,6 @@ const UserFeedsInner: React.FC = () => {
           {failedFeedsAnnouncement}
         </VisuallyHidden>
         {workspaceHeader}
-        {showConvertedBanner && (
-          <DismissableAlert
-            status="success"
-            title="Your plan moved to this workspace."
-            description="Your feeds are now here and shared with the workspace's members."
-            onClosed={dismissConvertedBanner}
-          />
-        )}
         <Stack gap={2}>
           <PageAlertContextOutlet
             containerProps={{
@@ -1052,19 +986,16 @@ const UserFeedsInner: React.FC = () => {
                           Add multiple feeds
                         </Link>
                       </MenuItem>
-                      {currentWorkspace &&
-                        currentWorkspace.myRole !== null &&
-                        !workspaceDormant && (
-                          <MovePersonalFeedsAction
-                            workspaceName={currentWorkspace.name}
-                            workspaceSlug={currentWorkspace.slug}
-                            allowance={remainingWorkspaceFeedCapacity}
-                            workspaceHasActiveRedditGrant={redditConnection?.status === "ACTIVE"}
-                            workspaceRole={currentWorkspace.myRole}
-                            presentation="menu"
-                            onMoved={handlePersonalFeedsMoved}
-                          />
-                        )}
+                      {currentWorkspace && currentWorkspace.myRole !== null && (
+                        <MovePersonalFeedsAction
+                          workspaceName={currentWorkspace.name}
+                          workspaceSlug={currentWorkspace.slug}
+                          allowance={remainingWorkspaceFeedCapacity}
+                          workspaceHasActiveRedditGrant={redditConnection?.status === "ACTIVE"}
+                          presentation="menu"
+                          onMoved={handlePersonalFeedsMoved}
+                        />
+                      )}
                     </MenuContent>
                   </MenuRoot>
                 </HStack>
@@ -1090,7 +1021,6 @@ const UserFeedsInner: React.FC = () => {
                   workspaceSlug={currentWorkspace.slug}
                   allowance={remainingWorkspaceFeedCapacity}
                   workspaceHasActiveRedditGrant={redditConnection?.status === "ACTIVE"}
-                  workspaceRole={currentWorkspace.myRole}
                   onMoved={handlePersonalFeedsMoved}
                 />
               }

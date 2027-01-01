@@ -23,8 +23,8 @@ describe("fetchRest", () => {
 
   it("does not set a JSON content type on a bodiless POST", async () => {
     // A bodiless POST with Content-Type: application/json is rejected by Fastify's
-    // JSON parser ("Body cannot be empty"), which previously broke billing cancel/resume.
-    await fetchRest("/api/v1/workspaces/foo/billing/cancel", {
+    // JSON parser ("Body cannot be empty"), which broke bodiless requests.
+    await fetchRest("/api/v1/workspaces/foo/leave", {
       requestOptions: { method: "POST" },
       skipJsonParse: true,
     });
@@ -33,7 +33,7 @@ describe("fetchRest", () => {
   });
 
   it("sets a JSON content type on a POST with a body", async () => {
-    await fetchRest("/api/v1/workspaces/foo/billing/update", {
+    await fetchRest("/api/v1/workspaces/foo/invites", {
       requestOptions: { method: "POST", body: JSON.stringify({ prices: [] }) },
       skipJsonParse: true,
     });

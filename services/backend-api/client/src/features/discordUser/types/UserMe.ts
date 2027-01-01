@@ -1,5 +1,4 @@
 import { InferType, array, bool, number, object, string } from "yup";
-import { ProductKey } from "../../../constants";
 
 export const UserMeSchema = object({
   id: string().required(),
@@ -34,38 +33,6 @@ export const UserMeSchema = object({
     feedListPageSize: number().oneOf([50, 100]).optional(),
     lastActiveWorkspaceSlug: string().nullable().optional(),
   }).default({}),
-  subscription: object({
-    subscriptionId: string().optional().nullable(),
-    product: object({
-      key: string().oneOf(Object.values(ProductKey)).required(),
-      name: string().required(),
-    }).required(),
-    addons: array(
-      object({
-        key: string().required(),
-        quantity: number().required(),
-      }).required(),
-    )
-      .optional()
-      .nullable(),
-    status: string()
-      .oneOf(["ACTIVE", "CANCELLED", "PAST_DUE", "PAUSED"])
-      .required(),
-    nextBillDate: string().nullable(),
-    cancellationDate: string().nullable(),
-    billingInterval: string().oneOf(["month", "year"]).nullable(),
-    billingPeriod: object({
-      start: string().required(),
-      end: string().required(),
-    }).nullable(),
-    updatedAt: string().required(),
-    pastDueGracePeriodEndDate: string().nullable(),
-  }).required(),
-  creditBalance: object({
-    availableFormatted: string().required(),
-  }).required(),
-  isOnPatreon: bool(),
-  enableBilling: bool(),
   featureFlags: object({
     externalProperties: bool(),
     workspaces: bool(),
@@ -74,11 +41,6 @@ export const UserMeSchema = object({
     workspaces: bool(),
     redditAccounts: bool().optional(),
     emailVerification: bool().optional(),
-  }).optional(),
-  supporterFeatures: object({
-    exrternalProperties: object({
-      enabled: bool(),
-    }).optional(),
   }).optional(),
   externalAccounts: array(
     object({

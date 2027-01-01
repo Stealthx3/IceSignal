@@ -17,23 +17,14 @@ RUN npm run build:compile
 FROM node:24 AS client-build
 WORKDIR /usr/src/app
 
-ARG VITE_PADDLE_PW_AUTH
-ARG VITE_PADDLE_CLIENT_TOKEN
-ARG VITE_PADDLE_ENVIRONMENT=production
-ARG MONITORRSS_HOSTED_BUILD=false
-
 COPY services/backend-api/client/package*.json ./client/
 RUN cd client && npm install
 
 COPY services/backend-api/client ./client
 
 ENV SKIP_PREFLIGHT_CHECK=true
-ENV VITE_PADDLE_PW_AUTH=$VITE_PADDLE_PW_AUTH
-ENV VITE_PADDLE_CLIENT_TOKEN=$VITE_PADDLE_CLIENT_TOKEN
-ENV VITE_PADDLE_ENVIRONMENT=$VITE_PADDLE_ENVIRONMENT
 
 RUN cd client && npm run build:compile
-RUN if [ "$MONITORRSS_HOSTED_BUILD" = "true" ]; then cd client && node scripts/verify-hosted-build.cjs; fi
 
 FROM node:24 AS policy-check
 WORKDIR /usr/src/app

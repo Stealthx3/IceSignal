@@ -1,13 +1,10 @@
 import { Button, Flex, Skeleton, Stack, Text } from "@chakra-ui/react";
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { FaArrowRightArrowLeft, FaGaugeHigh } from "react-icons/fa6";
+import { FaArrowRightArrowLeft } from "react-icons/fa6";
 import { ConfirmModal, InlineErrorAlert } from "@/components";
 import { MenuItem, MenuSeparator } from "@/components/ui/menu";
 import { OwnedPersonalFeedPicker, useOwnedPersonalFeeds } from "@/features/feed";
-import { pages } from "@/constants";
 import { useMovePersonalFeedsToWorkspace } from "../../hooks";
-import type { WorkspaceRole } from "../../types";
 import {
   PersonalFeedMoveWarnings,
   type PersonalFeedSharingInfo,
@@ -18,7 +15,6 @@ interface Props {
   workspaceSlug: string;
   allowance: number;
   workspaceHasActiveRedditGrant: boolean;
-  workspaceRole?: WorkspaceRole | null;
   presentation?: "banner" | "menu";
   onMoved: (movedCount: number) => void;
 }
@@ -28,7 +24,6 @@ export const MovePersonalFeedsAction = ({
   workspaceSlug,
   allowance,
   workspaceHasActiveRedditGrant,
-  workspaceRole,
   presentation = "banner",
   onMoved,
 }: Props) => {
@@ -133,20 +128,8 @@ export const MovePersonalFeedsAction = ({
         <MenuSeparator />
         <MenuItem value="move-personal-feeds" disabled={capacityFull} onClick={() => setOpen(true)}>
           <FaArrowRightArrowLeft />
-          {capacityFull
-            ? `Move personal feeds — ${
-                workspaceRole === "owner" ? "workspace full" : "contact the owner for capacity"
-              }`
-            : "Move personal feeds"}
+          {capacityFull ? "Move personal feeds — workspace full" : "Move personal feeds"}
         </MenuItem>
-        {capacityFull && workspaceRole === "owner" && (
-          <MenuItem value="manage-feed-capacity" asChild>
-            <Link to={pages.workspaceBilling(workspaceSlug)}>
-              <FaGaugeHigh />
-              Manage feed capacity
-            </Link>
-          </MenuItem>
-        )}
       </>
     ) : (
       <Flex
@@ -197,9 +180,6 @@ export const MovePersonalFeedsAction = ({
             <Text>
               These feeds become owned by {workspaceName}. Everyone on the team can manage them, and
               they stay with {workspaceName} if you leave.
-            </Text>
-            <Text color="fg.muted" fontSize="sm">
-              Your personal subscription and this team&apos;s subscription do not change.
             </Text>
             <PersonalFeedMoveWarnings
               sharing={sharing}

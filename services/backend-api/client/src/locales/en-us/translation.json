@@ -22,9 +22,7 @@
       "somethingWentWrong": "Something went wrong.",
       "tryAgainLater": "Please try again later, or contact the administrator of this instance for assistance.",
       "detailsTitle": "Details",
-      "failedToSave": "Failed to save changes",
-      "supporterRequiredAccess": "This server needs to be backed by a supporter to access this.",
-      "supporterRequiredAccessV2": "You must be a supporter to access this."
+      "failedToSave": "Failed to save changes"
     },
     "success": {
       "deleted": "Successfully deleted",
@@ -222,7 +220,6 @@
       "title": "Webhooks",
       "addNew": "Add New",
       "notEnabledTitle": "This server does not have webhooks enabled",
-      "notEnabledDescription": "This server must be backed by a supporter to access this.",
       "description": "Only webhooks that are created and managed by the bot will be listed here."
     },
     "miscOptions": {
@@ -327,8 +324,6 @@
       "logout": "Logout"
     },
     "sidebar": {
-      "supporterUserTag": "Supporter",
-      "regularUserTag": "Regular User",
       "userDropdown": {
         "settings": "Settings",
         "logout": "Logout"
@@ -424,7 +419,6 @@
           "titleFormHint": "Used to identify the feed.",
           "channelFormLabel": "Channel",
           "webhookFormLabel": "Webhook",
-          "webhooksPremiumDisabled": "This server must be backed by a supporter to access this.",
           "webhooksInputHelperText": "If enabled webhooks, the channel of the feed will only ever be used if the webhook fails.",
           "failedToGetWebhooks": "Failed to get server webhooks",
           "updateSuccess": "Successfully updated feed",
@@ -595,16 +589,6 @@
         },
         "backupButton": {
           "text": "Download backup"
-        }
-      }
-    },
-    "discordUsers": {
-      "components": {
-        "settingsDialog": {
-          "title": "Supporter Settings",
-          "description": "The server IDs below will receive your benefits.",
-          "serverInputPlaceholder": "Discord Server ID",
-          "serversUpdatedSuccess": "Successfully updated servers"
         }
       }
     },

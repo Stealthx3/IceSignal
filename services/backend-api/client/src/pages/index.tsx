@@ -41,16 +41,8 @@ const UserSettings = lazyWithRetries(() =>
   import("./UserSettings").then(({ UserSettings: c }) => ({ default: c })),
 );
 
-const Checkout = lazyWithRetries(() =>
-  import("./Checkout").then(({ Checkout: c }) => ({ default: c })),
-);
-
 const WorkspaceSettingsPage = lazyWithRetries(() =>
   import("./WorkspaceSettings").then(({ WorkspaceSettingsPage: c }) => ({ default: c })),
-);
-
-const WorkspaceBillingPage = lazyWithRetries(() =>
-  import("./WorkspaceBilling").then(({ WorkspaceBillingPage: c }) => ({ default: c })),
 );
 
 const Pages: React.FC = () => (
@@ -62,20 +54,6 @@ const Pages: React.FC = () => (
       element={
         <RequireAuth waitForUserFetch>
           <ScopeAwareLanding />
-        </RequireAuth>
-      }
-    />
-    <Route
-      path={pages.checkout(":priceId")}
-      element={
-        <RequireAuth>
-          <PageContentV2 header={<AppHeader invertBackground />}>
-            <SuspenseErrorBoundary>
-              <Suspense fallback={<LoadingFallback />}>
-                <Checkout cancelUrl={pages.userFeeds()} />
-              </Suspense>
-            </SuspenseErrorBoundary>
-          </PageContentV2>
         </RequireAuth>
       }
     />
@@ -222,7 +200,6 @@ const Pages: React.FC = () => (
           }
         />
         <Route path="settings" element={<WorkspaceSettingsPage />} />
-        <Route path="settings/billing" element={<WorkspaceBillingPage />} />
       </Route>
       <Route element={<WorkspaceScopeLayout header={<AppHeader invertBackground />} />}>
         <Route

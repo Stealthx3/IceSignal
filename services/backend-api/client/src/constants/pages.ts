@@ -21,8 +21,6 @@ const scopePrefix = (scope?: RouteScope) =>
   scope?.workspaceSlug ? `/workspaces/${scope.workspaceSlug}` : "";
 
 export const pages = {
-  checkout: (priceId: string, feeds?: { quantity: number; priceId: string }) =>
-    `/paddle-checkout/${priceId}?${feeds ? `feeds=${feeds.quantity},${feeds.priceId}` : ""}`,
   messageBuilder: (data: {
     feedId: string;
     connectionType: FeedConnectionType;
@@ -32,11 +30,6 @@ export const pages = {
   addFeeds: (scope?: RouteScope) => `${scopePrefix(scope)}/add-feeds`,
   userSettings: () => "/settings",
   workspaceSettings: (workspaceSlug: string) => `/workspaces/${workspaceSlug}/settings`,
-  workspaceBilling: (workspaceSlug: string, opts?: { feeds?: number }) => {
-    const path = `/workspaces/${workspaceSlug}/settings/billing`;
-
-    return opts?.feeds ? `${path}?feeds=${opts.feeds}` : path;
-  },
   workspaceInvite: (inviteId: string) => `/invites/${inviteId}`,
   // Landing for the "this wasn't me, revert" link in the verified-email-changed
   // email. The signed revert token is carried in the `token` query parameter.
@@ -45,7 +38,6 @@ export const pages = {
   notFound: () => "/not-found",
   signedOut: (options?: { accountDeleted?: boolean }) =>
     `/signed-out${options?.accountDeleted ? "?accountDeleted=true" : ""}`,
-  testPaddle: () => "/test-paddle",
   userFeed: (
     feedId: string,
     opts?: { tab?: UserFeedTabSearchParam; new?: boolean; scope?: RouteScope },

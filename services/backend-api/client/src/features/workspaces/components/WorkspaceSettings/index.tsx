@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-import { Box, Button, Input, InputGroup, Stack, StackSeparator } from "@chakra-ui/react";
-import { FaChevronRight } from "react-icons/fa6";
+import { Box, Input, InputGroup, Stack, StackSeparator } from "@chakra-ui/react";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { Controller, useForm } from "react-hook-form";
-import { Link as RouterLink, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { InferType, object, string } from "yup";
 import { InlineErrorAlert } from "@/components/InlineErrorAlert";
 import { PrimaryActionButton } from "@/components/PrimaryActionButton";
@@ -14,7 +13,6 @@ import { isReservedSlug, SLUG_PATTERN } from "@/utils/slugify";
 import ApiAdapterError from "@/utils/ApiAdapterError";
 import { ApiErrorCode, getStandardErrorCodeMessage } from "@/utils/getStandardErrorCodeMessage";
 import { Field } from "@/components/ui/field";
-import { usePaddleContext } from "@/features/subscriptionProducts";
 import { useCurrentWorkspace } from "../../contexts";
 import { useUpdateWorkspace } from "../../hooks";
 import { WorkspaceRedditConnectionSetting } from "../WorkspaceRedditConnectionSetting";
@@ -37,7 +35,6 @@ type FormData = InferType<typeof formSchema>;
 export const WorkspaceSettings = () => {
   const workspace = useCurrentWorkspace();
   const redditAccountsEnabled = useRedditAccountsEnabled();
-  const { isConfigured: isPaddleConfigured } = usePaddleContext();
   const navigate = useNavigate();
   const { createSuccessAlert } = usePageAlertContext();
   const { mutateAsync, error } = useUpdateWorkspace();
@@ -190,21 +187,6 @@ export const WorkspaceSettings = () => {
             description="Third-party connections that feeds in this workspace fetch with. Any member can manage them."
           >
             <WorkspaceRedditConnectionSetting workspaceSlug={workspace.slug} />
-          </SettingsSection>
-        )}
-        {/* Absent entirely when Paddle is not configured (self-host posture). */}
-        {isPaddleConfigured && (
-          <SettingsSection
-            title="Billing"
-            description="Manage the workspace's subscription, plan, and payment."
-          >
-            <Box>
-              <Button asChild variant="outline">
-                <RouterLink to={pages.workspaceBilling(workspace.slug)}>
-                  Manage billing <FaChevronRight aria-hidden />
-                </RouterLink>
-              </Button>
-            </Box>
           </SettingsSection>
         )}
       </Stack>
