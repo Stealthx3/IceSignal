@@ -460,7 +460,9 @@ async function cleanup(): Promise<void> {
         "--rmi",
         "local",
       ]),
-      { env: context.env, logPath: context.runnerLog, timeoutMs: 60_000 },
+      // Removing the images alone can take most of a minute on a CI runner, and
+      // a teardown that runs out of time fails a run whose tests all passed.
+      { env: context.env, logPath: context.runnerLog, timeoutMs: 180_000 },
     ).catch((error) => {
       cleanupFailed = true;
       appendLog(
