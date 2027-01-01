@@ -22,6 +22,7 @@ import type {
   WorkspacePersonalFeedMovesBody,
   WorkspaceSlugParams,
 } from "./workspaces.schemas";
+import { logPaddleIdsBeforeDeletion } from "../../shared/utils/billing";
 
 // Whether the request's user is a site admin (an id in
 // BACKEND_API_ADMIN_USER_IDS, matched against either the internal user id or the
